@@ -54,7 +54,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   const live = await app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: ' VIP1 ' })
 
   if (!live.ok) throw new Error(live.reason)
-  const tournament = { tournamentId, slotNumber: 1, title: 'Cup', tableLabel: 'VIP1' }
+  const tournament = { tournamentId, slotNumber: 1, roundKey: 'R1', title: 'Cup', tableLabel: 'VIP1' }
   expect((await sparring.listLiveMatches('en')).matches).toMatchObject([
     { tournament, participants: { A: { shortDisplayName: 'Team1 + Partner' } } },
   ])
