@@ -17,15 +17,15 @@ import {
 
 const CARD_W = TREE_CARD_WIDTH
 
-const GAP_X = 34
+const GAP_X = 25.5
 
-const ROW_GAP = 16
+const ROW_GAP = 12
 
-const HEADING_H = 40
+const HEADING_H = 30
 
-const LABEL_H = 40
+const LABEL_H = 30
 
-const BAND_GAP = 56
+const BAND_GAP = 42
 
 /** Desktop bracket: upper bracket and playoff on top, lower bracket below, both flowing left to right. */
 export function BracketTree({
@@ -70,8 +70,8 @@ export function BracketTree({
     layout.positions.get(from)?.group !== layout.positions.get(to)?.group
 
   return (
-    <div className="overflow-x-auto pb-4">
-      <div className="relative" style={{ width, height }}>
+    <div className="overflow-x-auto pb-3">
+      <div className="relative text-xs" style={{ width, height }}>
         <svg className="absolute inset-0" width={width} height={height} aria-hidden>
           {hasBottom ? (
             <line
@@ -107,18 +107,18 @@ export function BracketTree({
         {headings.map((h) => (
           <h3
             key={h.key}
-            className="absolute flex h-8 items-center gap-2 font-semibold text-muted-foreground"
+            className="absolute flex h-6 items-center gap-1.5 font-semibold text-muted-foreground"
             style={{ left: h.x, top: h.y, width: CARD_W }}
           >
             {t(keys.tournament.rounds[h.key])}
             {h.live ? (
-              <span className="size-2 rounded-full bg-primary" aria-label={t(keys.tournament.liveInRound)} />
+              <span className="size-1.5 rounded-full bg-primary" aria-label={t(keys.tournament.liveInRound)} />
             ) : null}
           </h3>
         ))}
         {hasBottom ? (
           <p
-            className="absolute flex h-8 items-center text-lg font-semibold"
+            className="absolute flex h-6 items-center text-sm font-semibold"
             style={{ left: 0, top: bottomTop, width }}
           >
             {t(keys.tournament.sections.lower)}
