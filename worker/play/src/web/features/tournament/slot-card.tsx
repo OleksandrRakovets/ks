@@ -68,13 +68,11 @@ export function SlotCard({
       >
         #{slot.slotNumber}
       </span>
-      {slot.tableLabel !== null ? (
+      {/* The table only matters while the match is being played. */}
+      {phase === 'live' && slot.tableLabel !== null ? (
         <span
           title={t(keys.tournament.table, { table: slot.tableLabel })}
-          className={cn(
-            'min-w-0 truncate rounded-md px-1.5 font-semibold',
-            phase === 'live' ? 'bg-primary/15 text-primary' : 'bg-muted text-foreground',
-          )}
+          className="min-w-0 truncate rounded-md bg-primary/15 px-[0.375em] font-semibold text-primary"
         >
           {t(keys.tournament.table, { table: slot.tableLabel })}
         </span>
@@ -88,15 +86,15 @@ export function SlotCard({
       aria-label={`#${slot.slotNumber} ${t(keys.tournament.rounds[slot.roundKey])}`}
       style={tree ? { width: TREE_CARD_WIDTH, height: TREE_CARD_HEIGHT } : undefined}
       className={cn(
-        'scroll-mt-32 rounded-xl border border-border bg-card',
-        tree ? 'flex flex-col gap-1 px-2.5 py-2' : 'flex flex-col gap-1.5 px-3.5 py-2.5',
+        'flex scroll-mt-32 flex-col rounded-[0.75em] border border-border bg-card',
+        tree ? 'justify-center px-2 text-xs leading-[18px]' : 'gap-1.5 px-3.5 py-2.5 text-base leading-6',
         phase === 'bye' && 'bg-transparent',
       )}
     >
-      <header className="flex h-6 shrink-0 items-center gap-2 text-base leading-6 text-muted-foreground">
+      <header className="flex h-6 shrink-0 items-center gap-[0.5em] text-muted-foreground">
         {link !== null ? (
           <Link
-            className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-6 min-w-0 items-center gap-[0.5em] rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
             to={matchUrl(context.gameKey, link, locale)}
           >
             {matchLabel}
@@ -112,11 +110,11 @@ export function SlotCard({
         </span>
       </header>
 
-      {/* In the tree, any height the rows do not need sits between the two sides. */}
+      {/* Three 24px rows keep tree controls clickable without overlapping adjacent targets. */}
       <div
         className={cn(
-          'grid grid-cols-[1.25rem_minmax(0,1fr)_auto] grid-rows-[auto_auto] items-baseline gap-x-1.5',
-          tree ? 'min-h-0 flex-1 content-between' : 'gap-y-1',
+          'grid grid-cols-[1.25em_minmax(0,1fr)_auto] items-baseline gap-x-[0.375em]',
+          tree ? 'grid-rows-[24px_24px] [&>span]:mt-0.5' : 'grid-rows-[auto_auto] gap-y-1',
         )}
       >
         {(['A', 'B'] as const).map((seat) => (
@@ -138,10 +136,10 @@ export function SlotCard({
 }
 
 /** Header, two one-line sides, padding and border; every tree card has it, so connectors meet card centres. */
-export const TREE_CARD_HEIGHT = 100
+export const TREE_CARD_HEIGHT = 75
 
-/** Five columns (16-4, 16-8) fit a 1440px window beside the page padding and connector gutters. */
-export const TREE_CARD_WIDTH = 244
+/** Five columns share 1376px of content after four 25.5px connector gutters. */
+export const TREE_CARD_WIDTH = 254.8
 
 function ManualResult({ slot }: { slot: TournamentSlot }) {
   const { t } = useTranslation()
@@ -186,7 +184,7 @@ function DestinationChip({
         title={t(loser ? keys.tournament.destination.loserPlace : keys.tournament.destination.winnerPlace, {
           place,
         })}
-        className="h-6 rounded-md bg-muted px-1.5 text-base leading-6 tabular-nums"
+        className="rounded-md bg-muted px-[0.375em] tabular-nums"
       >
         {loser ? `${arrow} ${place}` : `🏆 ${place}`}
       </span>
@@ -203,12 +201,18 @@ function DestinationChip({
       onClick={() => onJump(to.slot)}
       aria-label={label}
       title={label}
-      className={cn(
-        'h-6 rounded-md px-1.5 text-base leading-6 font-medium tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-        loser ? 'bg-info-dim text-info hover:bg-info/20' : 'bg-secondary text-foreground hover:bg-muted',
-      )}
+      className="group h-6 rounded-md font-medium tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {arrow} #{to.slot}
+      <span
+        className={cn(
+          'block rounded-md px-[0.375em]',
+          loser
+            ? 'bg-info-dim text-info group-hover:bg-info/20'
+            : 'bg-secondary text-foreground group-hover:bg-muted',
+        )}
+      >
+        {arrow} #{to.slot}
+      </span>
     </button>
   )
 }
@@ -239,12 +243,12 @@ function SideRow({
       <>
         <span />
         {side.kind === 'bye' ? (
-          <span className="truncate leading-6 text-muted-foreground italic">{t(keys.tournament.byeSide)}</span>
+          <span className="truncate text-muted-foreground italic">{t(keys.tournament.byeSide)}</span>
         ) : (
           <button
             type="button"
             onClick={() => context.onJump(side.fromSlot)}
-            className="w-fit max-w-full truncate rounded-sm text-left leading-6 text-muted-foreground underline decoration-dotted underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="h-6 w-fit max-w-full truncate rounded-sm text-left text-muted-foreground underline decoration-dotted underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t(side.outcome === 'winner' ? keys.tournament.source.winner : keys.tournament.source.loser, {
               slot: side.fromSlot,
@@ -260,7 +264,7 @@ function SideRow({
   return (
     <>
       <span
-        className="text-right text-sm leading-6 text-muted-foreground tabular-nums"
+        className="text-right text-[0.875em] text-muted-foreground tabular-nums"
         aria-label={t(keys.tournament.seed, { seed: side.seed })}
       >
         {side.seed}
@@ -268,19 +272,19 @@ function SideRow({
       <span
         title={entrant?.displayName}
         className={cn(
-          'min-w-0 truncate text-base leading-6',
+          'min-w-0 truncate',
           won && 'font-bold text-[var(--bone)]',
           lost && 'text-muted-foreground',
         )}
       >
         {entrant?.displayName}
       </span>
-      <span className="flex items-baseline justify-end gap-2 leading-6 tabular-nums">
-        {frame === undefined ? null : <span className="text-[17px] text-amber">{frame}</span>}
+      <span className="flex items-baseline justify-end gap-[0.5em] tabular-nums">
+        {frame === undefined ? null : <span className="text-[1.0625em] text-amber">{frame}</span>}
         {score === undefined ? null : (
           <span
             className={cn(
-              'text-xl leading-6 font-semibold',
+              'text-[1.25em] font-semibold',
               lost ? 'text-muted-foreground' : 'text-[var(--bone)]',
             )}
           >
