@@ -101,8 +101,6 @@ export const keys = {
       winnerPlace: 'tournament.destination.winnerPlace',
       loserPlace: 'tournament.destination.loserPlace',
     },
-    watch: 'tournament.watch',
-    result: 'tournament.result',
     manualCaption: 'tournament.manualCaption',
     frameDetails: 'tournament.frameDetails',
     seed: 'tournament.seed',

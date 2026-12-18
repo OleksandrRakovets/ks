@@ -58,7 +58,29 @@ export function SlotCard({
     return to.kind === 'slot' ? (crossBand?.(to.slot) ?? false) : loser
   })
 
-  const number = <span className="font-semibold text-foreground tabular-nums">#{slot.slotNumber}</span>
+  const matchLabel = (
+    <>
+      <span
+        className={cn(
+          'shrink-0 font-semibold text-foreground tabular-nums',
+          link !== null && 'underline underline-offset-4',
+        )}
+      >
+        #{slot.slotNumber}
+      </span>
+      {slot.tableLabel !== null ? (
+        <span
+          title={t(keys.tournament.table, { table: slot.tableLabel })}
+          className={cn(
+            'min-w-0 truncate rounded-md px-1.5 font-semibold',
+            phase === 'live' ? 'bg-primary/15 text-primary' : 'bg-muted text-foreground',
+          )}
+        >
+          {t(keys.tournament.table, { table: slot.tableLabel })}
+        </span>
+      ) : null}
+    </>
+  )
 
   return (
     <article
@@ -72,26 +94,17 @@ export function SlotCard({
       )}
     >
       <header className="flex h-6 shrink-0 items-center gap-2 text-base leading-6 text-muted-foreground">
-        {tree && link !== null ? (
-          <Link className="underline underline-offset-4" to={matchUrl(context.gameKey, link, locale)}>
-            {number}
+        {link !== null ? (
+          <Link
+            className="flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            to={matchUrl(context.gameKey, link, locale)}
+          >
+            {matchLabel}
           </Link>
         ) : (
-          number
+          matchLabel
         )}
         <span className="sr-only">{t(keys.tournament.slotStatus[phase])}</span>
-        {slot.tableLabel !== null ? (
-          <span
-            title={t(keys.tournament.table, { table: slot.tableLabel })}
-            className={cn(
-              'min-w-0 truncate rounded-md px-1.5 font-normal',
-              // Green marks a match being played now; a finished match keeps its table in neutral.
-              phase === 'live' ? 'bg-primary/15 text-primary' : 'bg-muted text-foreground',
-            )}
-          >
-            {t(keys.tournament.table, { table: slot.tableLabel })}
-          </span>
-        ) : null}
         <span className="ml-auto flex shrink-0 items-center gap-1">
           {chips.map(({ to, loser }) => (
             <DestinationChip key={loser ? 'loser' : 'winner'} to={to} loser={loser} onJump={context.onJump} />
@@ -102,7 +115,7 @@ export function SlotCard({
       {/* In the tree, any height the rows do not need sits between the two sides. */}
       <div
         className={cn(
-          'grid grid-cols-[1.25rem_minmax(0,1fr)_auto] grid-rows-[auto_auto] items-center gap-x-1.5',
+          'grid grid-cols-[1.25rem_minmax(0,1fr)_auto] grid-rows-[auto_auto] items-baseline gap-x-1.5',
           tree ? 'min-h-0 flex-1 content-between' : 'gap-y-1',
         )}
       >
@@ -119,7 +132,7 @@ export function SlotCard({
         ))}
       </div>
 
-      {tree ? null : <SlotFooter slot={slot} link={link} gameKey={context.gameKey} />}
+      {!tree && slot.resultSource === 'manual' ? <ManualResult slot={slot} /> : null}
     </article>
   )
 }
@@ -130,50 +143,25 @@ export const TREE_CARD_HEIGHT = 100
 /** Five columns (16-4, 16-8) fit a 1440px window beside the page padding and connector gutters. */
 export const TREE_CARD_WIDTH = 244
 
-function SlotFooter({
-  slot,
-  link,
-  gameKey,
-}: {
-  slot: TournamentSlot
-  link: TournamentSlot['liveMatchId']
-  gameKey: GameKey
-}) {
+function ManualResult({ slot }: { slot: TournamentSlot }) {
   const { t } = useTranslation()
-  const locale = useRootLocale()
-  const live = slotPhase(slot) === 'live'
-
-  if (link === null && slot.resultSource !== 'manual') return null
 
   return (
-    <div className="flex flex-col gap-1">
-      {link === null ? null : (
-        <Link
-          to={matchUrl(gameKey, link, locale)}
-          className="inline-flex min-h-10 w-fit items-center gap-2 rounded-md bg-secondary px-3 font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40"
-        >
-          {t(live ? keys.tournament.watch : keys.tournament.result)}
-          <span aria-hidden>→</span>
-        </Link>
-      )}
-      {slot.resultSource === 'manual' ? (
-        slot.manualFrames !== null && slot.manualFrames.length > 0 ? (
-          <details className="group text-muted-foreground">
-            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
-              <span className="transition-transform group-open:rotate-90" aria-hidden>
-                ›
-              </span>
-              {t(keys.tournament.frameDetails)}
-            </summary>
-            <p className="text-foreground tabular-nums">
-              {slot.manualFrames.map((frame) => `${frame.A}:${frame.B}`).join(' · ')}
-            </p>
-            <p>{t(keys.tournament.manualCaption)}</p>
-          </details>
-        ) : (
-          <p className="text-muted-foreground">{t(keys.tournament.manualCaption)}</p>
-        )
+    <div className="text-muted-foreground">
+      {slot.manualFrames !== null && slot.manualFrames.length > 0 ? (
+        <details className="group">
+          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
+            <span className="transition-transform group-open:rotate-90" aria-hidden>
+              ›
+            </span>
+            {t(keys.tournament.frameDetails)}
+          </summary>
+          <p className="text-foreground tabular-nums">
+            {slot.manualFrames.map((frame) => `${frame.A}:${frame.B}`).join(' · ')}
+          </p>
+        </details>
       ) : null}
+      <p>{t(keys.tournament.manualCaption)}</p>
     </div>
   )
 }
