@@ -81,7 +81,7 @@ export const resources = {
           waiting: 'Очікує',
           bye: 'Автопрохід',
         },
-        source: { winner: 'Переможець #{{slot}}', loser: 'Програв #{{slot}}' },
+        source: { winner: 'Переможець #{{slot}}', loser: 'Поступився у #{{slot}}' },
         byeSide: 'Без суперника',
         place: 'Місце {{place}}',
         destination: {
