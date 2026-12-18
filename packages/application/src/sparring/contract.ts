@@ -20,6 +20,7 @@ import * as v from 'valibot'
 import type { LastCommandPresentation } from '../match/last-command-projection'
 import type { ProtocolRow } from '../match/protocol-projection'
 import { DisplayName } from '../player/contract'
+import type { TournamentLink } from '../tournament/contract'
 
 export type { HydratedMatchParticipants } from '@ks/core'
 
@@ -49,6 +50,7 @@ export type DiscardMatchResult =
   | { readonly ok: false; readonly reason: 'unknown-match' | 'match-locked' }
 
 type MatchListEntryIdentity = {
+  tournament?: TournamentLink
   matchId: MatchId
   gameKey: GameKey
   shortGameTitle: string
@@ -128,6 +130,7 @@ export type ReadMatchScoresResult =
   | ReadMatchFailure
 
 export type MatchReadFacts<K extends GameKey = GameKey> = Readonly<{
+  tournament?: TournamentLink
   ok: true
   matchId: MatchId
   gameKey: K

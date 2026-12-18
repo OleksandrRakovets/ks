@@ -1,0 +1,276 @@
+import {
+  type Application,
+  BracketFormatKey,
+  type RecordManualSlotResultInput,
+  RoundTargets,
+  type StartSlotLiveMatchInput,
+} from '@ks/application'
+import {
+  MatchId,
+  NonNegativeInteger,
+  PositiveInteger,
+  type Seat,
+  TournamentEntrantId,
+  type TournamentId,
+} from '@ks/core'
+import { redirect } from 'react-router'
+import * as v from 'valibot'
+
+import type { ActionResult } from '@/features/superadmin/ui'
+
+type Tournaments = Application['tournaments']
+
+type FormValue = string | Readonly<Record<string, number>>
+
+/** A malformed field: the console's forms cannot produce one, so it maps to one generic 400. */
+class InvalidFormError extends Error {
+  override name = 'InvalidFormError'
+}
+
+/** Builds an input whose optional fields are added only when given, as `exactOptional` requires. */
+type Mutable<T> = { -readonly [K in keyof T]: T[K] }
+
+type Reason = Extract<Awaited<ReturnType<Tournaments[keyof Tournaments]>>, { ok: false }>['reason']
+
+type Failure = Readonly<{ ok: false; reason: Reason }>
+
+// Absent fields read as empty; file fields are never valid here.
+const FormText = v.pipe(
+  v.nullable(v.string()),
+  v.transform((value) => value?.trim() ?? ''),
+)
+
+const Count = v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), NonNegativeInteger)
+
+const Positive = v.pipe(v.string(), v.regex(/^[1-9]\d*$/), v.transform(Number), PositiveInteger)
+
+/**
+ * Organizer console form actions. Malformed fields return a 400 like Setup's; application failures
+ * return Ukrainian copy for the form that caused them.
+ */
+export async function tournamentAction(
+  tournaments: Tournaments,
+  id: TournamentId,
+  form: FormData,
+): Promise<ActionResult | Response> {
+  try {
+    return await runAction(tournaments, id, form)
+  } catch (error) {
+    if (error instanceof InvalidFormError) return new Response(error.message, { status: 400 })
+    throw error
+  }
+}
+
+/** Decodes a console form body; a body the browser forms cannot produce is a 400. */
+export async function readForm(request: Request): Promise<FormData> {
+  try {
+    return await request.formData()
+  } catch (error) {
+    if (error instanceof TypeError) throw new Response('Invalid form body', { status: 400 })
+    throw error
+  }
+}
+
+async function runAction(tournaments: Tournaments, id: TournamentId, form: FormData) {
+  const text = (name: string) => formText(form.get(name))
+
+  const optional = (name: string) => text(name) || undefined
+  const slot = () => parse(Positive, text('slot'))
+
+  const memberNames = () => {
+    const names = [text('member1'), text('member2')].filter(Boolean)
+
+    return names.length === 2 ? ([names[0], names[1]] as const) : ([names[0] ?? ''] as const)
+  }
+
+  const entrantInput = () => {
+    const displayName = optional('displayName')
+
+    return displayName === undefined
+      ? { memberNames: memberNames() }
+      : { memberNames: memberNames(), displayName }
+  }
+
+  const intent = text('intent')
+
+  switch (intent) {
+    case 'settings': {
+      const bracketFormat = parse(BracketFormatKey, text('bracketFormat'))
+
+      return outcome(await tournaments.updateTournamentSettings(id, { title: text('title'), bracketFormat }))
+    }
+
+    case 'targets': {
+      const roundTargets = Object.fromEntries(
+        [...form.keys()].flatMap((key) =>
+          key.startsWith('round.') ? [[key.slice(6), parse(Positive, text(key))]] : [],
+        ),
+      )
+
+      return outcome(
+        await tournaments.updateTournamentSettings(id, {
+          roundTargets: parse(RoundTargets, roundTargets),
+        }),
+      )
+    }
+
+    case 'add-entrant':
+      return outcome(await tournaments.addEntrant(id, entrantInput()))
+    case 'update-entrant':
+      return outcome(
+        await tournaments.updateEntrant(id, parse(TournamentEntrantId, text('entrantId')), entrantInput()),
+      )
+    case 'remove-entrant':
+      return outcome(await tournaments.removeEntrant(id, parse(TournamentEntrantId, text('entrantId'))))
+    case 'draw': {
+      const mode = text('mode')
+
+      return outcome(
+        await tournaments.generateDraw(
+          id,
+          mode === 'seeded'
+            ? { mode, seededCount: parse(Count, text('seededCount')) }
+            : parse(v.picklist(['random', 'manual']), mode) === 'random'
+              ? { mode: 'random' }
+              : { mode: 'manual' },
+        ),
+      )
+    }
+
+    case 'swap': {
+      const a = parse(Positive, text('a'))
+      const b = parse(Positive, text('b'))
+      const current = await tournaments.readAdminTournament(id, 'uk')
+
+      if (!current.ok) return outcome(current)
+      const seeds = [...(current.tournament.drawSeeds ?? [])]
+
+      if (a > seeds.length || b > seeds.length) throw new InvalidFormError('Invalid seed')
+      ;[seeds[a - 1], seeds[b - 1]] = [seeds[b - 1]!, seeds[a - 1]!]
+
+      return outcome(await tournaments.setManualDraw(id, seeds))
+    }
+
+    case 'start':
+      return outcome(await tournaments.startTournament(id))
+    case 'delete': {
+      const result = await tournaments.deleteTournament(id)
+
+      if (result.ok) throw redirect('/superadmin/tournaments/')
+
+      return outcome(result)
+    }
+
+    case 'start-live': {
+      const breaker = text('firstBreakerSeat')
+
+      const seat: Seat =
+        breaker === 'random' ? (Math.random() < 0.5 ? 'A' : 'B') : parse(v.picklist(['A', 'B']), breaker)
+
+      const race = optional('matchTargetFrames')
+      const targetA = optional('targetA')
+      const targetB = optional('targetB')
+
+      if ((targetA === undefined) !== (targetB === undefined))
+        return {
+          ok: false,
+          error: 'Вкажіть очки для обох сторін або залиште обидва поля порожніми.',
+        } satisfies ActionResult
+
+      // The contract's optional fields reject explicit undefined, so add only the overrides given.
+      const input: Mutable<StartSlotLiveMatchInput> = {
+        firstBreakerSeat: seat,
+        tableLabel: text('tableLabel'),
+      }
+
+      if (race !== undefined) input.matchTargetFrames = parse(Positive, race)
+
+      if (targetA !== undefined && targetB !== undefined)
+        input.frameTargetPointsBySeat = { A: parse(Positive, targetA), B: parse(Positive, targetB) }
+
+      return outcome(await tournaments.startSlotLiveMatch(id, slot(), input))
+    }
+
+    case 'table':
+      return outcome(await tournaments.updateSlotTableLabel(id, slot(), optional('tableLabel') ?? null))
+    case 'discard':
+      return outcome(await tournaments.discardSlotLiveMatch(id, slot(), parse(MatchId, text('liveMatchId'))))
+    case 'manual': {
+      const framesWonA = parse(Count, text('framesWonA'))
+      const framesWonB = parse(Count, text('framesWonB'))
+
+      if (framesWonA === framesWonB)
+        return { ok: false, error: 'Рахунок партій не може бути нічийним.' } satisfies ActionResult
+      const a = form.getAll('frameA').map((x) => parse(Count, formText(x)))
+      const b = form.getAll('frameB').map((x) => parse(Count, formText(x)))
+
+      if (a.length !== b.length) throw new InvalidFormError('Invalid frames')
+
+      const input: Mutable<RecordManualSlotResultInput> = {
+        winnerSide: framesWonA > framesWonB ? 'A' : 'B',
+        framesWonA,
+        framesWonB,
+      }
+
+      if (form.has('liveMatchId')) input.liveMatchId = parse(MatchId, text('liveMatchId'))
+      else input.tableLabel = optional('tableLabel') ?? null
+
+      if (a.length > 0) input.manualFrames = a.map((A, i) => ({ A, B: b[i] }))
+
+      return outcome(await tournaments.recordManualSlotResult(id, slot(), input))
+    }
+
+    case 'clear':
+      return outcome(await tournaments.clearSlotResult(id, slot()))
+    default:
+      throw new InvalidFormError('Unknown intent')
+  }
+}
+
+function formText(value: FormDataEntryValue | null): string {
+  const result = v.safeParse(FormText, value)
+
+  if (!result.success) throw new InvalidFormError('Invalid form field')
+
+  return result.output
+}
+
+function parse<const TSchema extends v.GenericSchema<FormValue, unknown>>(
+  schema: TSchema,
+  value: FormValue,
+): v.InferOutput<TSchema> {
+  const result = v.safeParse(schema, value)
+
+  if (!result.success) throw new InvalidFormError('Invalid form field')
+
+  return result.output
+}
+
+function outcome(result: Readonly<{ ok: true }> | Failure): ActionResult {
+  return result.ok ? { ok: true } : { ok: false, error: failureCopy(result.reason) }
+}
+
+const FAILURES: Readonly<Record<Reason, string>> = {
+  'unknown-tournament': 'Турнір не знайдено.',
+  'invalid-input': 'Перевірте поля: деякі значення некоректні.',
+  'invalid-status': 'Ця дія недоступна на поточному етапі турніру.',
+  'round-started': 'Тур уже розпочався. Його дистанцію змінити не можна.',
+  'tournament-changed': 'Турнір щойно змінили в іншій вкладці. Оновіть сторінку й повторіть.',
+  'slot-changed': 'Матч щойно змінили в іншій вкладці. Оновіть сторінку й повторіть.',
+  'unknown-entrant': 'Учасника не знайдено.',
+  'duplicate-display-name': 'Учасник з такою назвою вже є.',
+  'entrants-present': 'Спершу приберіть учасників.',
+  'invalid-draw': 'Для цього формату замало або забагато учасників.',
+  'slot-not-ready': 'Матч ще не готовий: чекає на суперників.',
+  'live-match-active': 'Матч уже грають наживо.',
+  'no-live-match': 'Цей матч не грають наживо.',
+  'no-result': 'У матчу немає результату.',
+  'downstream-locked': 'Наступні матчі вже почались або завершились.',
+  'initialization-conflict': 'Не вдалося створити матч. Спробуйте ще раз.',
+  'unknown-match': 'Матч уже не існує.',
+  'match-locked': 'Матч уже завершується, його не скасувати.',
+}
+
+function failureCopy(reason: Reason): string {
+  return FAILURES[reason]
+}

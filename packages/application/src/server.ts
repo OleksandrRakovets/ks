@@ -7,7 +7,10 @@ import type { Application } from './index'
 import type { MatchRoomNamespace } from './match/match-room'
 import { PlayerStorage } from './player/storage/player-storage'
 import { createSparringApplication } from './sparring/sparring-application'
+import type { SparringDependencies } from './sparring/sparring-application'
 import { SparringMatchStorage } from './sparring/storage/sparring-match-storage'
+import { TournamentStorage } from './tournament/storage/tournament-storage'
+import { createTournamentApplication, tournamentHooks } from './tournament/tournament-application'
 
 export type ApplicationBindings = {
   DB: D1Database
@@ -17,16 +20,19 @@ export type ApplicationBindings = {
 export function createApplication(bindings: ApplicationBindings, clock: Clock): Application {
   const db = createApplicationDatabaseClient(bindings.DB)
 
-  const sparring = createSparringApplication({
+  const storage = new TournamentStorage(db)
+
+  const deps: SparringDependencies = {
+    ...tournamentHooks(storage, clock),
     clock,
     newMatchId,
     newControlSecret,
     players: new PlayerStorage(db, clock),
     matches: new SparringMatchStorage(db),
     matchRoomClient: (matchId) => bindings.MATCH_ROOM.getByName(matchId),
-  })
+  }
 
-  return { sparring }
+  return { sparring: createSparringApplication(deps), tournaments: createTournamentApplication(storage, deps) }
 }
 
 function newControlSecret(): string {

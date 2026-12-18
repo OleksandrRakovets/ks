@@ -1,7 +1,9 @@
-import type { Clock, MatchId } from '@ks/core'
+import type { Clock, MatchId, UnixEpochMilliseconds } from '@ks/core'
 
+import type { MatchRoomArchiveTransfer } from '../match/match-room'
 import type { MatchRoomClient } from '../match/match-room'
 import type { PlayerStorage } from '../player/storage/player-storage'
+import type { TournamentLink } from '../tournament/contract'
 import { admitMatchLive } from './admit-live'
 import type { SparringApplication } from './contract'
 import { createMatch } from './create-match'
@@ -12,6 +14,13 @@ import type { SparringMatchStorage } from './storage/sparring-match-storage'
 import { submitMatchCommand } from './submit-command'
 
 export type SparringDependencies = {
+  onMatchFinished?(
+    matchId: MatchId,
+    state: MatchRoomArchiveTransfer['finalState'],
+    endedAt: UnixEpochMilliseconds,
+  ): Promise<void>
+  onMatchDiscarded?(matchId: MatchId): Promise<void>
+  tournamentLinks?(ids: readonly MatchId[]): Promise<ReadonlyMap<MatchId, TournamentLink>>
   clock: Clock
   newMatchId(): MatchId
   newControlSecret(): string
@@ -28,7 +37,14 @@ export function createSparringApplication(deps: SparringDependencies): SparringA
     latestFinishedMatchDay: () => latestFinishedMatchDay(deps),
     listFinishedMatches: (locale, day) => listFinishedMatches(deps, locale, day),
     readMatchScores: (matchIds) => readMatchScores(deps, matchIds),
-    readMatch: (matchId, locale, expectedGameKey) => readMatch(deps, matchId, locale, expectedGameKey),
+    readMatch: async (matchId, locale, expectedGameKey) => {
+      const result = await readMatch(deps, matchId, locale, expectedGameKey)
+
+      if (!result.ok) return result
+      const tournament = (await deps.tournamentLinks?.([matchId]))?.get(matchId)
+
+      return tournament ? { ...result, tournament } : result
+    },
     submitMatchCommand: (matchId, command, expectedGameKey) =>
       submitMatchCommand(deps, matchId, command, expectedGameKey),
     readMatchProtocol: (matchId, locale, expectedGameKey) =>

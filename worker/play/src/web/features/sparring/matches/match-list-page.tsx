@@ -211,6 +211,10 @@ function MatchRow({ match, locale }: { match: MatchListEntry; locale: 'uk' | 'en
       to={matchUrl(match.gameKey, match.matchId, locale)}
       className="block rounded-xl border border-border bg-card px-4 py-3.5 transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/30"
     >
+      {match.tournament ? (
+        <TournamentLine tournament={match.tournament} showTable={match.status === 'active'} />
+      ) : null}
+
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1">
         <PlayerName
           name={match.participants.A.displayName}
@@ -265,6 +269,31 @@ function MatchRow({ match, locale }: { match: MatchListEntry; locale: 'uk' | 'en
   )
 }
 
+/** The round label never wraps; a long table label or tournament title wraps instead of crowding it. */
+function TournamentLine({
+  tournament,
+  showTable,
+}: {
+  tournament: NonNullable<MatchListEntry['tournament']>
+  showTable: boolean
+}) {
+  const { t } = useTranslation()
+
+  return (
+    <div className="mb-3 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-border pb-3 text-muted-foreground">
+      {showTable && tournament.tableLabel !== null ? (
+        <span className="min-w-0 rounded-md bg-primary/15 px-1.5 font-semibold [overflow-wrap:anywhere] text-primary">
+          {t(keys.tournament.table, { table: tournament.tableLabel })}
+        </span>
+      ) : null}
+      <span className="shrink-0 font-semibold text-foreground">
+        {t(keys.tournament.rounds[tournament.roundKey])}
+      </span>
+      <span className="min-w-0 break-words">{tournament.title}</span>
+    </div>
+  )
+}
+
 function LiveDot({ className }: { className?: string }) {
   return (
     <span
@@ -294,7 +323,7 @@ function PlayerName({
           : 'text-muted-foreground',
       )}
     >
-      <span className="truncate">{name}</span>
+      <span className="break-words">{name}</span>
       {target === undefined ? null : (
         <span className="shrink-0 text-sm font-normal text-muted-foreground tabular-nums">/{target}</span>
       )}

@@ -23,6 +23,7 @@ export async function submitMatchCommand(
   const result = await callRoom(deps, matchId, (room) => room.submitCommand(command))
 
   if (result._tag === 'discarded') {
+    await deps.onMatchDiscarded?.(matchId)
     await deps.matches.markDiscarded(matchId, result.endedAt)
 
     return { ok: false, reason: 'unknown-match' }
@@ -102,6 +103,9 @@ async function archiveAndMarkFinished(deps: SparringDependencies, matchId: Match
     const transfer = await callRoom(deps, matchId, (room) => room.prepareArchive())
     stage = 'archive-in-d1'
     await deps.matches.archiveFinished(transfer)
+    // Keep the catalog retryable until the bracket has accepted the result.
+    stage = 'sync-tournament'
+    await deps.onMatchFinished?.(matchId, transfer.finalState, transfer.endedAt)
     stage = 'mark-d1-finished'
     await deps.matches.markFinished(transfer)
   } catch (error) {
