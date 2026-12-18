@@ -40,6 +40,22 @@ export const PlayerRef = v.pipe(
 
 export const MatchId = ulidBranded<'MatchId'>()
 
+export const TournamentId = ulidBranded<'TournamentId'>()
+
+export type TournamentId = v.InferOutput<typeof TournamentId>
+
+export const TournamentEntrantId = ulidBranded<'TournamentEntrantId'>()
+
+export type TournamentEntrantId = v.InferOutput<typeof TournamentEntrantId>
+
+export function newTournamentId(): TournamentId {
+  return v.parse(TournamentId, ulid())
+}
+
+export function newTournamentEntrantId(): TournamentEntrantId {
+  return v.parse(TournamentEntrantId, ulid())
+}
+
 export const CommandId = ulidBranded<'CommandId'>()
 
 export function newGuestPlayerId(): GuestPlayerId {
