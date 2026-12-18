@@ -15,7 +15,7 @@ Read the owning component's `AGENTS.md` before changing it:
 - [MatchRoom](../../do/match-room/AGENTS.md): active/finalizing execution, receipts, SQLite, checkpoints, Protocol persistence, and socket fan-out—even when changing a caller outside that directory.
 - [Browser E2E](../../packages/play-e2e/README.md): Playwright journeys against the built Worker.
 
-For cross-component changes, read the [architecture map](docs/decisions/current-architecture.md). For schema/data migrations, read [database operations](docs/db.md). Read [design rules](docs/design.md) before changing UI appearance or interaction.
+For cross-component changes, read the [architecture map](docs/decisions/current-architecture.md). For production data edits or schema/data migrations, read [database operations](docs/db.md). Read [design rules](docs/design.md) before changing UI appearance or interaction.
 
 ## Commands
 

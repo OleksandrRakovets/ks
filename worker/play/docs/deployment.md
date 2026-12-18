@@ -27,7 +27,11 @@ bunx wrangler d1 execute DB --remote --config wrangler.jsonc \
   --command 'SELECT name FROM d1_migrations ORDER BY id;'
 ```
 
-Confirm Play Account, `ks` serving `play.ks.ua`, and `DB` pointing to the existing `ks-prod` in `wrangler.jsonc`. Record the live version for rollback. Use the configured account token, not an interactive login. Routine releases need Workers Editor on `ks` and read access to `ks-prod` for preflight. Keep route changes and D1 writes out of routine credentials.
+Confirm Play Account, `ks` serving `play.ks.ua`, and `DB` pointing to the existing `ks-prod` in `wrangler.jsonc`. Record the live version for rollback. Use the configured account token, not an interactive login. Its standing permissions are intentional:
+
+- Specified Workers → `ks` → Editor for publishing the Worker and assets.
+- Specified Domains → `play.ks.ua` → Workers Routes Write for Wrangler to reconcile the configured custom domain during deployment.
+- Entire Account → D1 Write for approved migrations and [one-off data edits](db.md#one-off-production-data-edits). Leave it enabled between releases. Keep preflight read-only and obtain separate owner approval before applying migrations.
 
 Compare applied names with `../../packages/application/drizzle/*/migration.sql` relative to the Drizzle directory. Investigate unexpected history. Wrangler's `d1 migrations list` can issue `CREATE TABLE IF NOT EXISTS`, so use the SELECT above for read-only checks.
 

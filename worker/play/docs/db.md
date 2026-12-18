@@ -11,6 +11,14 @@ Run commands from the repository root.
 
 The stores have independent migration histories. Application owns D1 tooling; Play supplies the binding and Wrangler configuration. See the [architecture map](decisions/current-architecture.md) for data authority and component guidance for storage boundaries. Do not rewrite applied migration history.
 
+## One-off Production Data Edits
+
+A direct owner request authorizes a one-off production data edit within the requested scope without a migration, deployment or second approval. Schema changes and bulk data migrations still follow [production migration planning](#production-migration-planning).
+
+Inspect the current state and any related records the edit would affect. Clarify the scope before writing if the intended result is ambiguous or the effects would extend beyond the request.
+
+Check the [production window](../AGENTS.md#deployment-safety). Limit the write to the intended records and guard against changes since inspection. Verify the resulting state and report what changed.
+
 ## Production Migration Planning
 
 Follow the [root authorization rules](../../../AGENTS.md#deployment) and [Play deployment runbook](deployment.md). Before proposing remote application, identify which schema/data changes the running Worker can tolerate and state whether each migration precedes or follows deployment.
