@@ -121,6 +121,8 @@ async function projectListEntries(
   formattedNow: InstantPresentation,
   label: (formattedCreatedAt: InstantPresentation) => string,
 ): Promise<MatchListEntry[]> {
+  const links = await deps.tournamentLinks?.(records.map((r) => r.matchId))
+
   const matches = await Promise.all(
     records.map(async (record) => {
       const score = await readMatchScoreForList(deps, record)
@@ -128,7 +130,7 @@ async function projectListEntries(
       if (score === null) return null
       const formattedCreatedAt = deps.clock.instantPresentation(record.createdAt)
 
-      return presentListEntry(
+      const entry = presentListEntry(
         record,
         score,
         locale,
@@ -136,6 +138,10 @@ async function projectListEntries(
         formattedNow,
         label(formattedCreatedAt),
       )
+
+      const tournament = links?.get(record.matchId)
+
+      return tournament ? { ...entry, tournament } : entry
     }),
   )
 

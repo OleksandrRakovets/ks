@@ -1,0 +1,644 @@
+import {
+  BracketSeedAssignments,
+  createBracketDraw,
+  getBracketTemplate,
+  InvalidBracketError,
+  MatchCreationDefinition,
+  type MatchScoreProjection,
+} from '@ks/competition/definitions'
+import {
+  type Clock,
+  type MatchId,
+  newTournamentEntrantId,
+  newTournamentId,
+  type TournamentEntrantId,
+  type TournamentId,
+  type UnixEpochMilliseconds,
+} from '@ks/core'
+import { registry } from '@ks/gameplay/definitions'
+import type { SupportedLocale } from '@ks/i18n'
+import * as v from 'valibot'
+
+import { splitGuestDisplayName } from '../player/participant'
+import { initializeMatch } from '../sparring/create-match'
+import { discardMatch } from '../sparring/discard-match'
+import type { SparringDependencies } from '../sparring/sparring-application'
+import {
+  AddTournamentEntrantInput,
+  CreateTournamentInput,
+  defaultEntrantDisplayName,
+  EntrantDisplayName,
+  GenerateTournamentDrawInput,
+  RecordManualSlotResultInput,
+  type RoundTargets,
+  StartSlotLiveMatchInput,
+  TableLabel,
+  type TournamentListEntry,
+  type TournamentView,
+  UpdateTournamentSettingsInput,
+} from './contract'
+import { bracket, projectTournament, targets } from './projections'
+import type { SlotRecord, TournamentSnapshot } from './storage/records'
+import type { TournamentStorage } from './storage/tournament-storage'
+
+type Storage = Pick<TournamentStorage, keyof TournamentStorage>
+
+const ok = { ok: true } as const
+
+const missing = fail('unknown-tournament')
+
+const invalid = fail('invalid-input')
+
+const locked = fail('invalid-status')
+
+const changed = fail('tournament-changed')
+
+const emptySlotFields = {
+  liveMatchId: null,
+  startedAt: null,
+  endedAt: null,
+  resultSource: null,
+  winnerSide: null,
+  framesWonA: null,
+  framesWonB: null,
+  manualFrames: null,
+  targetFramesOverride: null,
+  frameTargetsOverride: null,
+}
+
+export function createTournamentApplication(store: Storage, deps: SparringDependencies) {
+  const { clock } = deps
+
+  async function list(locale: SupportedLocale, admin: boolean): Promise<readonly TournamentListEntry[]> {
+    const records = await store.list(admin)
+
+    return records.map(
+      ({
+        tournamentId,
+        title,
+        gameKey,
+        entrantMode,
+        bracketFormat,
+        status,
+        createdAt,
+        startedAt,
+        endedAt,
+        entrantCount,
+      }) =>
+        ({
+          tournamentId,
+          title,
+          gameKey,
+          gameTitle: registry[gameKey].meta.title[locale],
+          entrantMode,
+          bracketFormat,
+          status,
+          createdAt,
+          startedAt,
+          endedAt,
+          entrantCount,
+        }) as const,
+    )
+  }
+
+  async function saveEntrant(
+    tournamentId: TournamentId,
+    input: AddTournamentEntrantInput,
+    editedEntrantId?: TournamentEntrantId,
+  ) {
+    const tournament = await store.find(tournamentId)
+
+    if (!tournament) return missing
+
+    if (tournament.status === 'finished' || (!editedEntrantId && tournament.status !== 'draft')) return locked
+    const existing = tournament.entrants.find((entrant) => entrant.entrantId === editedEntrantId)
+
+    if (editedEntrantId && !existing) return fail('unknown-entrant')
+    const parsed = v.safeParse(AddTournamentEntrantInput, input)
+
+    if (!parsed.success) return invalid
+    const { memberNames } = parsed.output
+    const displayName = parsed.output.displayName ?? defaultEntrantDisplayName(memberNames)
+
+    const expectedMembers = tournament.entrantMode === 'pairs' ? 2 : 1
+
+    if (memberNames.length !== expectedMembers || !v.is(EntrantDisplayName, displayName)) return invalid
+
+    if (
+      tournament.entrants.some(
+        (entrant) =>
+          entrant.entrantId !== editedEntrantId &&
+          entrant.displayName.toLowerCase() === displayName.toLowerCase(),
+      )
+    )
+      return fail('duplicate-display-name')
+    const entrantId = existing?.entrantId ?? newTournamentEntrantId()
+
+    const saved = await store.saveEntrant(
+      tournament,
+      {
+        tournamentId,
+        entrantId,
+        memberNames,
+        displayName,
+        createdAt: existing?.createdAt ?? clock.nowMs(),
+        seedOrder: existing?.seedOrder ?? (tournament.entrants.at(-1)?.seedOrder ?? 0) + 1,
+      },
+      !existing,
+    )
+
+    if (!saved) return changed
+
+    return { ...ok, entrantId } as const
+  }
+
+  async function saveDraw(
+    tournamentId: TournamentId,
+    request: { generate: GenerateTournamentDrawInput } | { manual: BracketSeedAssignments } | { start: true },
+  ) {
+    const tournament = await store.find(tournamentId)
+
+    if (!tournament) return missing
+
+    if (tournament.status !== 'draft') return locked
+    let drawSeeds = tournament.drawSeeds
+
+    if ('generate' in request) {
+      const parsed = v.safeParse(GenerateTournamentDrawInput, request.generate)
+
+      if (!parsed.success) return invalid
+
+      try {
+        drawSeeds = createBracketDraw(
+          tournament.bracketFormat,
+          tournament.entrants.map((entrant) => entrant.entrantId),
+          parsed.output,
+        )
+      } catch (error) {
+        if (error instanceof InvalidBracketError) return fail('invalid-draw')
+        throw error
+      }
+    }
+
+    if ('manual' in request) drawSeeds = request.manual
+    const format = getBracketTemplate(tournament.bracketFormat)
+
+    if (
+      !v.is(BracketSeedAssignments, drawSeeds) ||
+      drawSeeds.length !== format.size ||
+      tournament.entrants.length < format.minEntrants ||
+      drawSeeds.filter(Boolean).length !== tournament.entrants.length ||
+      !tournament.entrants.every((entrant) => drawSeeds.includes(entrant.entrantId))
+    )
+      return fail('invalid-draw')
+
+    const saved = await store.saveDraw(
+      'start' in request
+        ? { ...tournament, drawSeeds, status: 'active', startedAt: clock.nowMs() }
+        : { ...tournament, drawSeeds },
+    )
+
+    if (!saved) return changed
+
+    return { ...ok, drawSeeds } as const
+  }
+
+  return {
+    async createTournament(input: CreateTournamentInput) {
+      const parsed = v.safeParse(CreateTournamentInput, input)
+
+      if (!parsed.success) return invalid
+
+      const {
+        title,
+        gameKey,
+        entrantMode,
+        bracketFormat,
+        gameConfiguration,
+        defaultFrameTargetPoints,
+        defaultMatchTargetFrames,
+        roundTargets,
+      } = parsed.output
+
+      const tournamentId = newTournamentId()
+      await store.create({
+        revision: 0,
+        tournamentId,
+        title,
+        gameKey,
+        entrantMode,
+        bracketFormat,
+        status: 'draft',
+        drawSeeds: null,
+        createdAt: clock.nowMs(),
+        startedAt: null,
+        endedAt: null,
+        gameConfiguration: gameConfiguration ?? null,
+        defaultFrameTargetPoints:
+          defaultFrameTargetPoints ?? registry[gameKey].meta.defaultFrameTargetPointsBySeat.A,
+        roundTargets: rounds(
+          bracketFormat,
+          roundTargets,
+          defaultMatchTargetFrames ?? (gameKey === 'free-pyramid-long' ? 1 : 3),
+        ),
+      })
+
+      return { ...ok, tournamentId } as const
+    },
+
+    async updateTournamentSettings(tournamentId: TournamentId, input: UpdateTournamentSettingsInput) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+      const parsed = v.safeParse(UpdateTournamentSettingsInput, input)
+
+      if (!parsed.success) return invalid
+      const settings = parsed.output
+
+      if (tournament.status === 'finished' && Object.keys(settings).some((field) => field !== 'title'))
+        return locked
+
+      if (
+        tournament.status !== 'draft' &&
+        (settings.bracketFormat || settings.entrantMode || settings.gameConfiguration)
+      )
+        return locked
+
+      if (
+        settings.entrantMode &&
+        settings.entrantMode !== tournament.entrantMode &&
+        tournament.entrants.length
+      )
+        return fail('entrants-present')
+      const bracketFormat = settings.bracketFormat ?? tournament.bracketFormat
+      const gameConfiguration = settings.gameConfiguration ?? tournament.gameConfiguration
+      const isLongPyramid = tournament.gameKey === 'free-pyramid-long'
+
+      if (
+        isLongPyramid &&
+        (!gameConfiguration?.rackRollover ||
+          Object.values(settings.roundTargets ?? {}).some((targetFrames) => targetFrames !== 1))
+      )
+        return invalid
+
+      const resized =
+        getBracketTemplate(bracketFormat).size !== getBracketTemplate(tournament.bracketFormat).size
+
+      const saved = await store.updateSettings(
+        {
+          ...tournament,
+          title: settings.title ?? tournament.title,
+          entrantMode: settings.entrantMode ?? tournament.entrantMode,
+          defaultFrameTargetPoints: settings.defaultFrameTargetPoints ?? tournament.defaultFrameTargetPoints,
+          gameConfiguration,
+          bracketFormat,
+          roundTargets: rounds(
+            bracketFormat,
+            { ...tournament.roundTargets, ...settings.roundTargets },
+            isLongPyramid ? 1 : 3,
+          ),
+        },
+        resized,
+      )
+
+      return saved ? ok : changed
+    },
+
+    async deleteTournament(tournamentId: TournamentId) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+
+      if (tournament.status !== 'draft') return locked
+
+      return (await store.delete(tournament)) ? ok : changed
+    },
+
+    addEntrant: (tournamentId: TournamentId, input: AddTournamentEntrantInput) =>
+      saveEntrant(tournamentId, input),
+
+    updateEntrant: (
+      tournamentId: TournamentId,
+      entrantId: TournamentEntrantId,
+      input: AddTournamentEntrantInput,
+    ) => saveEntrant(tournamentId, input, entrantId),
+
+    async removeEntrant(tournamentId: TournamentId, entrantId: TournamentEntrantId) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+
+      if (tournament.status !== 'draft') return locked
+
+      if (!tournament.entrants.some((entrant) => entrant.entrantId === entrantId))
+        return fail('unknown-entrant')
+
+      return (await store.removeEntrant(tournament, entrantId)) ? ok : changed
+    },
+
+    generateDraw: (tournamentId: TournamentId, input: GenerateTournamentDrawInput) =>
+      saveDraw(tournamentId, { generate: input }),
+
+    setManualDraw: (tournamentId: TournamentId, seeds: BracketSeedAssignments) =>
+      saveDraw(tournamentId, { manual: seeds }),
+
+    startTournament: (tournamentId: TournamentId) => saveDraw(tournamentId, { start: true }),
+
+    async startSlotLiveMatch(tournamentId: TournamentId, slotNumber: number, input: StartSlotLiveMatchInput) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+
+      if (tournament.status !== 'active') return locked
+      const slot = bracket(tournament).evaluated?.slots[slotNumber - 1]
+
+      if (slot?.status !== 'ready' || slot.sides.A.kind !== 'entrant' || slot.sides.B.kind !== 'entrant')
+        return fail('slot-not-ready')
+      const now = clock.nowMs()
+      const row = slotRecord(tournament, slotNumber, now)
+
+      if (row.liveMatchId) return fail('live-match-active')
+      const parsed = v.safeParse(StartSlotLiveMatchInput, input)
+
+      if (!parsed.success) return invalid
+
+      const {
+        tableLabel = row.tableLabel,
+        firstBreakerSeat,
+        matchTargetFrames,
+        frameTargetPointsBySeat,
+      } = parsed.output
+
+      const defaults = targets(tournament, slotNumber)
+
+      const effective = {
+        matchTargetFrames: matchTargetFrames ?? defaults.matchTargetFrames,
+        frameTargetPointsBySeat: frameTargetPointsBySeat ?? defaults.frameTargetPointsBySeat,
+      }
+
+      const definition = v.safeParse(MatchCreationDefinition, {
+        gameKey: tournament.gameKey,
+        gameConfiguration: tournament.gameConfiguration ?? undefined,
+        firstBreakerSeat,
+        targets: effective,
+      })
+
+      if (!definition.success) return invalid
+
+      const name = (entrantId: TournamentEntrantId) => {
+        const { displayName } = tournament.entrants.find((entrant) => entrant.entrantId === entrantId)!
+
+        return tournament.entrantMode === 'singles'
+          ? splitGuestDisplayName(displayName)
+          : { firstName: '', lastName: displayName }
+      }
+
+      const result = await initializeMatch(
+        deps,
+        definition.output,
+        name(slot.sides.A.entrantId),
+        name(slot.sides.B.entrantId),
+      )
+
+      if (!result.ok) return result
+
+      // Freeze the room's actual targets even when the referee used the round defaults.
+      try {
+        const linked = await store.saveSlot(tournament, {
+          ...row,
+          liveMatchId: result.matchId,
+          tableLabel,
+          startedAt: now,
+          targetFramesOverride: effective.matchTargetFrames,
+          frameTargetsOverride: effective.frameTargetPointsBySeat,
+        })
+
+        if (linked) return result
+      } catch (error) {
+        try {
+          await discardMatch(deps, result.matchId, tournament.gameKey)
+        } catch (cleanupError) {
+          console.error({ event: 'tournament.cleanup-failed', matchId: result.matchId, cleanupError })
+        }
+
+        throw error
+      }
+
+      await discardMatch(deps, result.matchId, tournament.gameKey)
+
+      return fail('slot-changed')
+    },
+
+    async updateSlotTableLabel(tournamentId: TournamentId, slotNumber: number, label: string | null) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+
+      if (tournament.status !== 'active') return locked
+      const parsed = v.safeParse(v.nullable(TableLabel), label)
+
+      if (!parsed.success || !getBracketTemplate(tournament.bracketFormat).slots[slotNumber - 1])
+        return invalid
+
+      const saved = await store.saveSlot(tournament, {
+        ...slotRecord(tournament, slotNumber, clock.nowMs()),
+        tableLabel: parsed.output,
+      })
+
+      return saved ? ok : fail('slot-changed')
+    },
+
+    /** Takes the Live Match the caller saw, so a stale request cannot discard its replacement. */
+    async discardSlotLiveMatch(tournamentId: TournamentId, slotNumber: number, liveMatchId: MatchId) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+      const row = tournament.matches.find((match) => match.slotNumber === slotNumber)
+
+      if (!row?.liveMatchId || row.resultSource) return fail('no-live-match')
+
+      if (row.liveMatchId !== liveMatchId) return fail('slot-changed')
+
+      return discardMatch(deps, row.liveMatchId, tournament.gameKey)
+    },
+
+    async recordManualSlotResult(
+      tournamentId: TournamentId,
+      slotNumber: number,
+      input: RecordManualSlotResultInput,
+    ) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+
+      if (tournament.status === 'draft') return locked
+      const now = clock.nowMs()
+      const row = slotRecord(tournament, slotNumber, now)
+
+      if (row.liveMatchId && !row.resultSource) return fail('live-match-active')
+      const parsed = v.safeParse(RecordManualSlotResultInput, input)
+
+      if (!parsed.success) return invalid
+      const { winnerSide, framesWonA, framesWonB, manualFrames, tableLabel = row.tableLabel } = parsed.output
+      const { evaluated, canChange } = bracket(tournament)
+      const slot = evaluated?.slots[slotNumber - 1]
+
+      if (slot?.status === 'completed') {
+        if (winnerSide !== slot.winnerSide && !canChange(slotNumber)) return fail('downstream-locked')
+      } else if (tournament.status !== 'active' || slot?.status !== 'ready') return fail('slot-not-ready')
+
+      const saved = await finish(store, tournament, {
+        ...row,
+        resultSource: 'manual',
+        tableLabel,
+        winnerSide,
+        framesWonA,
+        framesWonB,
+        manualFrames: manualFrames ?? null,
+        startedAt: row.startedAt ?? now,
+        endedAt: row.endedAt ?? now,
+      })
+
+      return saved ? ok : fail('slot-changed')
+    },
+
+    async clearSlotResult(tournamentId: TournamentId, slotNumber: number) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+      const row = slotRecord(tournament, slotNumber, clock.nowMs())
+
+      if (!row.resultSource) return fail(row.liveMatchId ? 'live-match-active' : 'no-result')
+
+      if (!bracket(tournament).canChange(slotNumber)) return fail('downstream-locked')
+      const saved = await store.saveSlot(tournament, { ...row, ...emptySlotFields }, 'active', null)
+
+      return saved ? ok : fail('slot-changed')
+    },
+
+    listAdminTournaments: (locale: SupportedLocale) => list(locale, true),
+    listPublicTournaments: (locale: SupportedLocale) => list(locale, false),
+
+    readPublicTournament: (tournamentId: TournamentId, locale: SupportedLocale) =>
+      readTournament(tournamentId, locale, false),
+
+    readAdminTournament: (tournamentId: TournamentId, locale: SupportedLocale) =>
+      readTournament(tournamentId, locale, true),
+  }
+
+  async function readTournament(tournamentId: TournamentId, locale: SupportedLocale, admin: boolean) {
+    const snapshot = await store.find(tournamentId)
+
+    if (!snapshot || (!admin && snapshot.status === 'draft')) return missing
+    const scores = new Map<MatchId, MatchScoreProjection>()
+    await Promise.all(
+      snapshot.matches.map(async (row) => {
+        if (!row.liveMatchId || row.resultSource) return
+        const room = await deps.matchRoomClient(row.liveMatchId).getScore()
+
+        if (room._tag !== 'discarded') scores.set(row.liveMatchId, room.score)
+      }),
+    )
+
+    const tournament: TournamentView = projectTournament(snapshot, locale, clock.nowMs(), scores)
+
+    return { ...ok, tournament } as const
+  }
+}
+
+export function tournamentHooks(
+  store: Storage,
+  clock: Clock,
+): Required<Pick<SparringDependencies, 'tournamentLinks' | 'onMatchFinished' | 'onMatchDiscarded'>> {
+  async function linked(matchId: MatchId) {
+    const link = (await store.links([matchId])).get(matchId)
+
+    if (!link) return null
+    const tournament = await store.find(link.tournamentId)
+    const row = tournament?.matches.find((match) => match.liveMatchId === matchId && !match.resultSource)
+
+    return tournament && row ? { tournament, row } : null
+  }
+
+  async function sync(
+    matchId: MatchId,
+    save: (tournament: TournamentSnapshot, row: SlotRecord) => Promise<boolean>,
+  ) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await linked(matchId)
+
+      if (!current || (await save(current.tournament, current.row))) return
+    }
+
+    if (await linked(matchId)) throw new Error(`Tournament changed repeatedly during sync of ${matchId}`)
+  }
+
+  return {
+    tournamentLinks: (matchIds) => store.links(matchIds),
+
+    onMatchDiscarded: (matchId) =>
+      sync(matchId, (tournament, row) =>
+        store.saveSlot(tournament, { ...row, ...emptySlotFields, updatedAt: clock.nowMs() }),
+      ),
+
+    onMatchFinished: (matchId, state, endedAt) =>
+      sync(matchId, (tournament, row) => {
+        if (
+          tournament.status !== 'active' ||
+          bracket(tournament).evaluated?.slots[row.slotNumber - 1]?.status !== 'ready'
+        )
+          throw new Error(`Unplayable linked slot ${row.slotNumber} for ${matchId}`)
+
+        return finish(store, tournament, {
+          ...row,
+          updatedAt: clock.nowMs(),
+          endedAt,
+          resultSource: 'live',
+          winnerSide: state.winnerSeat,
+          framesWonA: state.framesWonBySeat.A,
+          framesWonB: state.framesWonBySeat.B,
+        })
+      }),
+  }
+}
+
+function finish(store: Storage, tournament: TournamentSnapshot, row: SlotRecord) {
+  const matches = tournament.matches.filter((match) => match.slotNumber !== row.slotNumber)
+  matches.push(row)
+  const complete = bracket(tournament, matches).evaluated!.isComplete
+
+  if (!complete) return store.saveSlot(tournament, row, 'active', null)
+
+  return store.saveSlot(tournament, row, 'finished', tournament.endedAt ?? row.endedAt)
+}
+
+function slotRecord(
+  tournament: TournamentSnapshot,
+  slotNumber: number,
+  updatedAt: UnixEpochMilliseconds,
+): SlotRecord {
+  const existing = tournament.matches.find((match) => match.slotNumber === slotNumber)
+
+  return {
+    ...emptySlotFields,
+    tournamentId: tournament.tournamentId,
+    slotNumber,
+    tableLabel: null,
+    ...existing,
+    updatedAt,
+  }
+}
+
+function rounds(
+  format: TournamentSnapshot['bracketFormat'],
+  input: RoundTargets | undefined,
+  fallback: number,
+): RoundTargets {
+  return Object.fromEntries(
+    getBracketTemplate(format).rounds.map(({ roundKey }) => [roundKey, input?.[roundKey] ?? fallback]),
+  )
+}
+
+function fail<R extends string>(reason: R) {
+  return { ok: false, reason } as const
+}

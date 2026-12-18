@@ -27,9 +27,9 @@ if (migrations.length === 0) throw new Error(`No D1 migrations found under ${mig
 export default defineConfig({
   plugins: [
     cloudflareTest({
+      main: '../../do/match-room/src/MatchRoom.ts',
+      wrangler: { configPath: '../../worker/play/wrangler.jsonc' },
       miniflare: {
-        compatibilityDate: '2026-08-11',
-        d1Databases: ['DB'],
         bindings: { TEST_MIGRATIONS: migrations },
       },
     }),
