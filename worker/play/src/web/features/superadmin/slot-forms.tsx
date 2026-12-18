@@ -55,6 +55,7 @@ export function StartLiveForm({
             name="tableLabel"
             defaultValue={slot.tableLabel ?? ''}
             placeholder="VIP1"
+            required
             maxLength={6}
             className={inputClass}
           />
@@ -128,7 +129,7 @@ export function StartLiveForm({
       <FormError error={error} />
       <div className="flex gap-2">
         <Button type="submit" tone="primary" disabled={busy}>
-          {busy ? 'Запускаємо…' : 'Запустити наживо'}
+          {busy ? 'Починаємо…' : 'Почати'}
         </Button>
         <Button tone="ghost" onClick={onDone}>
           Скасувати
@@ -235,10 +236,14 @@ export function ManualResultForm({
           + Додати партію
         </Button>
       </div>
-      <label className="flex max-w-60 flex-col gap-1">
-        <span className="font-medium">Стіл (необов’язково)</span>
-        <input name="tableLabel" defaultValue={slot.tableLabel ?? ''} maxLength={6} className={inputClass} />
-      </label>
+      {slot.resultSource === null ? (
+        <input type="hidden" name="liveMatchId" value={slot.liveMatchId!} />
+      ) : (
+        <label className="flex max-w-60 flex-col gap-1">
+          <span className="font-medium">Стіл (необов’язково)</span>
+          <input name="tableLabel" defaultValue={slot.tableLabel ?? ''} maxLength={6} className={inputClass} />
+        </label>
+      )}
       <FormError error={error} />
       <div className="flex gap-2">
         <Button type="submit" tone="primary" disabled={busy}>

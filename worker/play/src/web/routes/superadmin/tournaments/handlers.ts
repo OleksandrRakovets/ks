@@ -109,7 +109,6 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
 
       return outcome(
         await tournaments.updateTournamentSettings(id, {
-          defaultFrameTargetPoints: parse(Positive, text('defaultFrameTargetPoints')),
           roundTargets: parse(RoundTargets, roundTargets),
         }),
       )
@@ -157,7 +156,7 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
     case 'delete': {
       const result = await tournaments.deleteTournament(id)
 
-      if (result.ok) throw redirect('/superadmin/')
+      if (result.ok) throw redirect('/superadmin/tournaments/')
 
       return outcome(result)
     }
@@ -181,7 +180,7 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
       // The contract's optional fields reject explicit undefined, so add only the overrides given.
       const input: Mutable<StartSlotLiveMatchInput> = {
         firstBreakerSeat: seat,
-        tableLabel: optional('tableLabel') ?? null,
+        tableLabel: text('tableLabel'),
       }
 
       if (race !== undefined) input.matchTargetFrames = parse(Positive, race)
@@ -211,8 +210,10 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
         winnerSide: framesWonA > framesWonB ? 'A' : 'B',
         framesWonA,
         framesWonB,
-        tableLabel: optional('tableLabel') ?? null,
       }
+
+      if (form.has('liveMatchId')) input.liveMatchId = parse(MatchId, text('liveMatchId'))
+      else input.tableLabel = optional('tableLabel') ?? null
 
       if (a.length > 0) input.manualFrames = a.map((A, i) => ({ A, B: b[i] }))
 
@@ -253,6 +254,7 @@ const FAILURES: Readonly<Record<Reason, string>> = {
   'unknown-tournament': 'Турнір не знайдено.',
   'invalid-input': 'Перевірте поля: деякі значення некоректні.',
   'invalid-status': 'Ця дія недоступна на поточному етапі турніру.',
+  'round-started': 'Тур уже розпочався. Його дистанцію змінити не можна.',
   'tournament-changed': 'Турнір щойно змінили в іншій вкладці. Оновіть сторінку й повторіть.',
   'slot-changed': 'Матч щойно змінили в іншій вкладці. Оновіть сторінку й повторіть.',
   'unknown-entrant': 'Учасника не знайдено.',

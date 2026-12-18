@@ -1,8 +1,16 @@
 import type { TournamentStatus } from '@ks/application'
+import { keys } from '@ks/i18n'
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useFetcher } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
+
+export function RoundLabel({ roundKey }: { roundKey: keyof typeof keys.tournament.rounds }) {
+  const { t } = useTranslation(undefined, { lng: 'uk' })
+
+  return t(keys.tournament.rounds[roundKey])
+}
 
 /** Organizer console copy is Ukrainian JSX; it is not part of Play's localized surfaces. */
 export type ActionResult = { readonly ok: true } | { readonly ok: false; readonly error: string }
