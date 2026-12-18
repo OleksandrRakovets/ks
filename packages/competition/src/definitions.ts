@@ -12,6 +12,12 @@ import {
 import { GameKey } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
+export * from './tournament/contracts'
+
+export * from './tournament/templates'
+
+export * from './tournament/bracket'
+
 export const MatchCreationDefinition = v.pipe(
   v.object({
     gameKey: GameKey,

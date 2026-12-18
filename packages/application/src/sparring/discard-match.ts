@@ -23,6 +23,7 @@ export async function discardMatch(
 
   if (result._tag === 'finalizing') return { ok: false, reason: 'match-locked' }
 
+  await deps.onMatchDiscarded?.(matchId)
   await deps.matches.markDiscarded(matchId, result.endedAt)
 
   return { ok: true }

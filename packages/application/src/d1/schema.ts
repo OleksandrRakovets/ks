@@ -1,14 +1,82 @@
+import type { BracketFormatKey } from '@ks/competition/definitions'
 import type {
   GuestPlayerId,
   MatchId,
   NonNegativeInteger,
   PlayerRef,
+  PositiveInteger,
+  Seat,
+  TournamentEntrantId,
+  TournamentId,
   UnixEpochMilliseconds,
   VerifiedPlayerId,
 } from '@ks/core'
 import type { GameKey } from '@ks/gameplay/definitions'
 import { sql } from 'drizzle-orm'
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+
+import type { TournamentEntrantMode, TournamentStatus } from '../tournament/contract'
+
+export const tournaments = sqliteTable(
+  'tournaments',
+  {
+    tournamentId: text('tournament_id').$type<TournamentId>().primaryKey(),
+    revision: integer('revision').notNull().default(0),
+    title: text('title').notNull(),
+    gameKey: text('game_key').$type<GameKey>().notNull(),
+    entrantMode: text('entrant_mode').$type<TournamentEntrantMode>().notNull(),
+    bracketFormat: text('bracket_format').$type<BracketFormatKey>().notNull(),
+    status: text('status').$type<TournamentStatus>().notNull(),
+    defaultFrameTargetPoints: integer('default_frame_target_points').$type<PositiveInteger>().notNull(),
+    roundTargetsJson: text('round_targets_json').notNull(),
+    gameConfigurationJson: text('game_configuration_json'),
+    drawSeedsJson: text('draw_seeds_json'),
+    createdAt: integer('created_at').$type<UnixEpochMilliseconds>().notNull(),
+    startedAt: integer('started_at').$type<UnixEpochMilliseconds>(),
+    endedAt: integer('ended_at').$type<UnixEpochMilliseconds>(),
+  },
+  (t) => [index('tournaments_status_created_id_idx').on(t.status, t.createdAt, t.tournamentId)],
+)
+
+export const tournamentEntrants = sqliteTable(
+  'tournament_entrants',
+  {
+    entrantId: text('entrant_id').$type<TournamentEntrantId>().primaryKey(),
+    tournamentId: text('tournament_id')
+      .$type<TournamentId>()
+      .notNull()
+      .references(() => tournaments.tournamentId, { onDelete: 'cascade' }),
+    displayName: text('display_name').notNull(),
+    memberNamesJson: text('member_names_json').notNull(),
+    seedOrder: integer('seed_order').$type<PositiveInteger>().notNull(),
+    createdAt: integer('created_at').$type<UnixEpochMilliseconds>().notNull(),
+  },
+  (t) => [index('tournament_entrants_seed_idx').on(t.tournamentId, t.seedOrder)],
+)
+
+export const tournamentMatches = sqliteTable(
+  'tournament_matches',
+  {
+    tournamentId: text('tournament_id')
+      .$type<TournamentId>()
+      .notNull()
+      .references(() => tournaments.tournamentId, { onDelete: 'cascade' }),
+    slotNumber: integer('slot_number').$type<PositiveInteger>().notNull(),
+    tableLabel: text('table_label'),
+    liveMatchId: text('live_match_id').$type<MatchId>().unique(),
+    resultSource: text('result_source').$type<'live' | 'manual'>(),
+    winnerSide: text('winner_side').$type<Seat>(),
+    framesWonA: integer('frames_won_a').$type<NonNegativeInteger>(),
+    framesWonB: integer('frames_won_b').$type<NonNegativeInteger>(),
+    manualFramesJson: text('manual_frames_json'),
+    targetFramesOverride: integer('target_frames_override').$type<PositiveInteger>(),
+    frameTargetsOverrideJson: text('frame_targets_override_json'),
+    startedAt: integer('started_at').$type<UnixEpochMilliseconds>(),
+    endedAt: integer('ended_at').$type<UnixEpochMilliseconds>(),
+    updatedAt: integer('updated_at').$type<UnixEpochMilliseconds>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tournamentId, t.slotNumber] })],
+)
 
 export const StoredMatchStatus = {
   creating: 'creating',
