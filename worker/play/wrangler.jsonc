@@ -21,10 +21,9 @@
   },
   // Superadmin gate (src/superadmin-access.ts). Cloudflare Access team domain, e.g.
   // "https://<team>.cloudflareaccess.com", and the Access application's Audience (AUD) tag.
-  // Empty values reject every /superadmin/ request.
   "vars": {
-    "SUPERADMIN_ACCESS_TEAM_DOMAIN": "",
-    "SUPERADMIN_ACCESS_AUD": "",
+    "SUPERADMIN_ACCESS_TEAM_DOMAIN": "https://play-ua.cloudflareaccess.com",
+    "SUPERADMIN_ACCESS_AUD": "c32562df0727ec298e7065e76451420d0d6ecd3cc6ae37f62cb7a8b02eb063a9",
   },
   // Serve only play.ks.ua, behind the superadmin Access application; both are also off in the dashboard.
   "workers_dev": false,
