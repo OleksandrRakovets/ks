@@ -3,6 +3,7 @@ import { SystemClock } from '@ks/core'
 import { createRequestHandler, RouterContextProvider } from 'react-router'
 import * as v from 'valibot'
 
+import { checkSuperadminAccess } from '@/features/access-gate/superadmin-access'
 import {
   assetsContext,
   cloudflareContext,
@@ -11,7 +12,6 @@ import {
 } from '@/server/context.server'
 
 import { handleSparringMatchLiveRequest } from './sparring-match-live'
-import { checkSuperadminAccess } from './superadmin-access'
 
 export { MatchRoom } from '@ks/match-room'
 

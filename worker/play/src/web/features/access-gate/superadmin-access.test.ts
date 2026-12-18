@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { checkSuperadminAccess } from './superadmin-access'
+import { checkSuperadminAccess } from '@/features/access-gate/superadmin-access'
 
 type Claims = { aud: string[]; iss: string; exp: number; iat: number; nbf?: number; email?: string }
 
