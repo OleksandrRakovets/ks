@@ -2,8 +2,12 @@ import { keys } from '@ks/i18n'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { cn } from '@/components/ui/utils'
-import { type BracketTemplateView, type TournamentSlot, treeLayout } from '@/features/tournament/presentation'
+import {
+  type BracketTemplateView,
+  slotPhase,
+  type TournamentSlot,
+  treeLayout,
+} from '@/features/tournament/presentation'
 import {
   SlotCard,
   type SlotCardContext,
@@ -58,11 +62,7 @@ export function BracketTree({
       key: round.roundKey,
       x: p.column * (CARD_W + GAP_X),
       y: p.group === 'top' ? 0 : bottomTop + LABEL_H,
-      live: round.slotNumbers.some((n) => {
-        const slot = slots[n - 1]
-
-        return slot.liveMatchId !== null && slot.resultSource === null
-      }),
+      live: round.slotNumbers.some((n) => slotPhase(slots[n - 1]) === 'live'),
     }
   })
 
@@ -91,19 +91,14 @@ export function BracketTree({
             const x2 = b.x
             const y2 = b.y + cardHeight / 2
             const mid = x2 - GAP_X / 2
-            const onPath = context.path?.has(from) === true && context.path.has(to)
 
             return (
               <path
                 key={`${from}-${to}`}
                 d={`M${x1} ${y1}H${mid}V${y2}H${x2}`}
                 fill="none"
-                strokeWidth={onPath ? 3 : 1.5}
-                className={cn(
-                  'transition-[stroke,opacity]',
-                  onPath ? 'stroke-info' : 'stroke-input',
-                  context.path !== null && !onPath && 'opacity-40',
-                )}
+                strokeWidth={1.5}
+                className="stroke-input"
               />
             )
           })}
@@ -115,7 +110,7 @@ export function BracketTree({
             className="absolute flex h-8 items-center gap-2 font-semibold text-muted-foreground"
             style={{ left: h.x, top: h.y, width: CARD_W }}
           >
-            {h.key}
+            {t(keys.tournament.rounds[h.key])}
             {h.live ? (
               <span className="size-2 rounded-full bg-primary" aria-label={t(keys.tournament.liveInRound)} />
             ) : null}

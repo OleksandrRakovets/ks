@@ -1,0 +1,47 @@
+import { expect, test } from './browser'
+
+test('mobile tournament navigation survives refresh, revalidation and Back', async ({ page, request }) => {
+  const created = await request.post('/superadmin/tournaments/new/', {
+    form: {
+      title: 'Navigation Cup',
+      gameKey: 'combined-pyramid-old',
+      entrantMode: 'singles',
+      bracketFormat: '16-8',
+      defaultMatchTargetFrames: 3,
+      defaultFrameTargetPoints: 8,
+    },
+  })
+
+  const admin = new URL(created.url()).pathname
+  const path = admin.replace('/superadmin/', '/en/')
+
+  for (let i = 1; i <= 9; i++) {
+    await request.post(admin, { form: { intent: 'add-entrant', member1: `Player ${i}` } })
+  }
+
+  await request.post(admin, { form: { intent: 'draw', mode: 'seeded', seededCount: 4 } })
+  await request.post(admin, { form: { intent: 'start' } })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(path)
+  await expect(page.getByRole('article')).toHaveCount(8)
+  await page.getByRole('link', { name: 'Lower' }).click()
+  await expect(page).toHaveURL(`${path}round/LB1/`)
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Lower' })).toHaveAttribute('aria-current', 'page')
+  const trigger = page.getByRole('button', { name: 'Bracket' })
+  await trigger.press('Enter')
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  await trigger.click()
+  await page.getByRole('menuitem', { name: 'Live' }).click()
+  await expect(page).toHaveURL(`${path}live/`)
+  await expect(page.getByRole('article', { name: '#2 Round 1' })).toBeVisible()
+  await request.post(admin, { form: { intent: 'manual', slot: 2, framesWonA: 3, framesWonB: 1 } })
+  await page.clock.fastForward(61_000)
+  await expect(page.getByRole('article', { name: '#9 WB1' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'On tables' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(`${path}round/LB1/`)
+  expect((await request.get(`${path}round/LB4/`)).status()).toBe(404)
+})

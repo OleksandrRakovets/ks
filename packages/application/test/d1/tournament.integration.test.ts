@@ -56,7 +56,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   if (!live.ok) throw new Error(live.reason)
   const tournament = { tournamentId, slotNumber: 1, title: 'Cup', tableLabel: 'VIP1' }
   expect((await sparring.listLiveMatches('en')).matches).toMatchObject([
-    { tournament, participants: { A: { shortDisplayName: 'Team1 / Partner' } } },
+    { tournament, participants: { A: { shortDisplayName: 'Team1 + Partner' } } },
   ])
   const { matchId } = live
   // Interleave a real edit after the hook read its snapshot, before the first guarded write.

@@ -16,7 +16,9 @@ export default [
     route('tournaments/:tournamentId/', 'routes/superadmin/tournaments/detail.tsx'),
   ]),
   route('en?', 'routes/layout-locale.tsx', [
-    layout('routes/layout-wide.tsx', [route('tournaments/:tournamentId/', 'routes/tournaments/detail.tsx')]),
+    layout('routes/layout-wide.tsx', [
+      route('tournaments/:tournamentId/:tab?/:roundKey?/', 'routes/tournaments/detail.tsx'),
+    ]),
     layout('routes/layout-base.tsx', [
       index('routes/index.tsx'),
       route('now/', 'routes/now.ts'),
