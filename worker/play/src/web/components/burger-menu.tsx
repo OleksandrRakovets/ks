@@ -34,6 +34,7 @@ export function BurgerMenu({ placement }: { placement?: 'header' | 'navigation' 
 
   const liveMatchesPath = localizedPath('/sparring/matches/', currentLocale)
   const finishedMatchesPath = localizedPath('/sparring/matches/finished/', currentLocale)
+  const tournamentsPath = localizedPath('/tournaments/', currentLocale)
 
   function changeTheme(values: string[]) {
     const theme = values[0]
@@ -78,6 +79,17 @@ export function BurgerMenu({ placement }: { placement?: 'header' | 'navigation' 
               onClick={close}
             >
               {t(keys.nav.finishedMatches)}
+            </MenuLink>
+          </nav>
+
+          <nav className="mt-4 flex flex-col gap-1" aria-label={t(keys.nav.tournaments)}>
+            <h2 className="px-3 py-1 text-base font-semibold">{t(keys.nav.tournaments)}</h2>
+            <MenuLink
+              to={tournamentsPath}
+              current={location.pathname.startsWith(tournamentsPath)}
+              onClick={close}
+            >
+              {t(keys.nav.allTournaments)}
             </MenuLink>
           </nav>
 
