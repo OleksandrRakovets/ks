@@ -3,10 +3,9 @@ import type { TournamentEntrantId } from '@ks/core'
 import { useState } from 'react'
 
 import { useCloseOnSuccess } from '@/features/superadmin/slot-forms'
-import { Button, FormError, inputClass, useConsoleAction } from '@/features/superadmin/ui'
+import { Button, FormError, inputClass, RoundLabel, useConsoleAction } from '@/features/superadmin/ui'
 import { placeLabel } from '@/features/tournament/presentation'
 
-/** Per-round races and frame points. Live changes reach only matches that have not started yet. */
 export function RoundTargetsForm({
   tournament,
   compact = false,
@@ -15,49 +14,39 @@ export function RoundTargetsForm({
   compact?: boolean
 }) {
   const { fetcher, error, busy } = useConsoleAction()
-  const singleFrame = tournament.gameKey === 'free-pyramid-long'
+
+  const started = new Set(
+    tournament.slots.filter((slot) => slot.startedAt !== null).map((slot) => slot.roundKey),
+  )
 
   return (
     <fetcher.Form method="post" className="flex flex-col gap-3">
       <input type="hidden" name="intent" value="targets" />
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex w-28 flex-col gap-1">
-          <span className="font-medium">Очки в партії</span>
-          <input
-            name="defaultFrameTargetPoints"
-            type="number"
-            min={1}
-            required
-            defaultValue={tournament.defaultFrameTargetPoints}
-            className={inputClass}
-          />
-        </label>
-        {singleFrame
-          ? null
-          : tournament.template.rounds.map((round) => (
-              <label key={round.roundKey} className="flex w-20 flex-col gap-1">
-                <span className="font-medium">{round.roundKey}</span>
-                <input
-                  name={`round.${round.roundKey}`}
-                  type="number"
-                  min={1}
-                  required
-                  defaultValue={tournament.roundTargets[round.roundKey]}
-                  aria-label={`${round.roundKey}: до перемог`}
-                  className={inputClass}
-                />
-              </label>
-            ))}
-        <Button type="submit" tone={compact ? 'primary' : 'secondary'} disabled={busy}>
-          {busy ? 'Зберігаємо…' : 'Оновити цілі'}
+        {tournament.template.rounds.map((round) => (
+          <label key={round.roundKey} className="flex w-24 flex-col gap-1">
+            <span className="font-medium">
+              <RoundLabel roundKey={round.roundKey} />
+            </span>
+            <input
+              name={`round.${round.roundKey}`}
+              type="number"
+              min={1}
+              required
+              defaultValue={tournament.roundTargets[round.roundKey]}
+              disabled={started.has(round.roundKey)}
+              className={inputClass}
+            />
+          </label>
+        ))}
+        <Button
+          type="submit"
+          tone={compact ? 'primary' : 'secondary'}
+          disabled={busy || started.size === tournament.template.rounds.length}
+        >
+          Оновити
         </Button>
       </div>
-      <p className="text-slate-600">
-        {singleFrame
-          ? 'Довга піраміда — одна партія до очок.'
-          : 'Числа в турах — до скількох перемог іде матч.'}{' '}
-        {tournament.status === 'active' ? 'Зміни діють лише для матчів, які ще не почались.' : null}
-      </p>
       <FormError error={error} />
     </fetcher.Form>
   )

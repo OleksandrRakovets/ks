@@ -78,7 +78,7 @@ function SettingsPanel({ tournament }: { tournament: TournamentView }) {
           Зберегти
         </Button>
       </fetcher.Form>
-      <RoundTargetsForm tournament={tournament} />
+      {tournament.gameKey !== 'free-pyramid-long' ? <RoundTargetsForm tournament={tournament} /> : null}
     </Panel>
   )
 }
@@ -159,7 +159,7 @@ function EntrantsPanel({ tournament }: { tournament: TournamentView }) {
 function DrawPanel({ tournament }: { tournament: TournamentView }) {
   const { fetcher, error, busy } = useConsoleAction()
   const swap = useConsoleAction()
-  const [seeded, setSeeded] = useState(4)
+  // const [seeded, setSeeded] = useState(4)
   const names = entrantNames(tournament)
   const r1 = tournament.slots.filter((slot) => slot.roundKey === 'R1')
   const seeds = tournament.drawSeeds ?? []
@@ -171,6 +171,7 @@ function DrawPanel({ tournament }: { tournament: TournamentView }) {
         <Button type="submit" name="mode" value="random" tone="primary" disabled={busy}>
           Випадкове жеребкування
         </Button>
+        {/* Hidden until the seeding UX is polished.
         <div className="flex items-end gap-1">
           <label className="flex w-20 flex-col gap-1">
             <span className="text-slate-600">Топ-N</span>
@@ -188,6 +189,7 @@ function DrawPanel({ tournament }: { tournament: TournamentView }) {
             Посів топ-{seeded} + випадкові
           </Button>
         </div>
+        */}
         <Button type="submit" name="mode" value="manual" disabled={busy}>
           За порядком списку
         </Button>

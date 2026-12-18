@@ -217,6 +217,7 @@ export function sparringDependencies(
       },
       activate: async () => {
         events.push('activate')
+        status = 'active'
       },
       archiveFinished: async () => {
         events.push('archive')

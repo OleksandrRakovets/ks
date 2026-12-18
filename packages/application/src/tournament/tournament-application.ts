@@ -274,6 +274,18 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const gameConfiguration = settings.gameConfiguration ?? tournament.gameConfiguration
       const isLongPyramid = tournament.gameKey === 'free-pyramid-long'
 
+      if (settings.roundTargets) {
+        const { slots } = getBracketTemplate(tournament.bracketFormat)
+
+        for (const match of tournament.matches) {
+          if (match.startedAt === null) continue
+          const key = slots[match.slotNumber - 1]!.roundKey
+          const target = settings.roundTargets[key]
+
+          if (target !== undefined && target !== tournament.roundTargets[key]) return fail('round-started')
+        }
+      }
+
       if (
         isLongPyramid &&
         (!gameConfiguration?.rackRollover ||
@@ -362,12 +374,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!parsed.success) return invalid
 
-      const {
-        tableLabel = row.tableLabel,
-        firstBreakerSeat,
-        matchTargetFrames,
-        frameTargetPointsBySeat,
-      } = parsed.output
+      const { tableLabel, firstBreakerSeat, matchTargetFrames, frameTargetPointsBySeat } = parsed.output
 
       const defaults = targets(tournament, slotNumber)
 
@@ -475,27 +482,44 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const now = clock.nowMs()
       const row = slotRecord(tournament, slotNumber, now)
 
-      if (row.liveMatchId && !row.resultSource) return fail('live-match-active')
       const parsed = v.safeParse(RecordManualSlotResultInput, input)
 
       if (!parsed.success) return invalid
-      const { winnerSide, framesWonA, framesWonB, manualFrames, tableLabel = row.tableLabel } = parsed.output
+
+      const {
+        liveMatchId,
+        winnerSide,
+        framesWonA,
+        framesWonB,
+        manualFrames,
+        tableLabel = row.tableLabel,
+      } = parsed.output
+
       const { evaluated, canChange } = bracket(tournament)
       const slot = evaluated?.slots[slotNumber - 1]
 
-      if (slot?.status === 'completed') {
+      if (liveMatchId) {
+        if (row.liveMatchId !== liveMatchId || row.resultSource) return fail('slot-changed')
+
+        // The guarded result write replaces the usual discard hook, which clears the start time.
+        const withoutReset = { ...deps }
+        delete withoutReset.onMatchDiscarded
+        const discarded = await discardMatch(withoutReset, liveMatchId, tournament.gameKey)
+
+        if (!discarded.ok) return fail('slot-changed')
+      } else if (slot?.status === 'completed') {
         if (winnerSide !== slot.winnerSide && !canChange(slotNumber)) return fail('downstream-locked')
-      } else if (tournament.status !== 'active' || slot?.status !== 'ready') return fail('slot-not-ready')
+      } else return fail(row.liveMatchId ? 'slot-changed' : 'no-live-match')
 
       const saved = await finish(store, tournament, {
         ...row,
+        liveMatchId: liveMatchId ? null : row.liveMatchId,
         resultSource: 'manual',
         tableLabel,
         winnerSide,
         framesWonA,
         framesWonB,
         manualFrames: manualFrames ?? null,
-        startedAt: row.startedAt ?? now,
         endedAt: row.endedAt ?? now,
       })
 

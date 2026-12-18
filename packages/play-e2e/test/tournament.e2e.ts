@@ -37,7 +37,17 @@ test('mobile tournament navigation survives refresh, revalidation and Back', asy
   await page.getByRole('menuitem', { name: 'Live' }).click()
   await expect(page).toHaveURL(`${path}live/`)
   await expect(page.getByRole('article', { name: '#2 Round 1' })).toBeVisible()
-  await request.post(admin, { form: { intent: 'manual', slot: 2, framesWonA: 3, framesWonB: 1 } })
+  await request.post(admin, {
+    form: { intent: 'start-live', slot: 2, tableLabel: '1', firstBreakerSeat: 'A' },
+  })
+  const organizer = await page.context().newPage()
+  await organizer.goto(admin)
+  await organizer.getByRole('button', { name: 'Ввести рахунок вручну' }).click()
+  await organizer.getByLabel('Партій виграла сторона A').fill('3')
+  await organizer.getByLabel('Партій виграла сторона B').fill('1')
+  await organizer.getByRole('button', { name: 'Зберегти рахунок' }).click()
+  await expect(organizer.getByText('Жодного матчу наживо.')).toBeVisible()
+  await organizer.close()
   await page.clock.fastForward(61_000)
   await expect(page.getByRole('article', { name: '#9 WB1' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'On tables' })).toBeVisible()

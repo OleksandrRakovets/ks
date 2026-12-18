@@ -21,6 +21,7 @@ import {
   FormError,
   inputClass,
   Panel,
+  RoundLabel,
   useConsoleAction,
 } from '@/features/superadmin/ui'
 import { placeLabel, slotPhase, type SlotPhase, type TournamentSlot } from '@/features/tournament/presentation'
@@ -42,8 +43,8 @@ export function ActiveWorkspace({
 
   return (
     <div className="flex flex-col gap-6">
-      {active ? (
-        <Panel title="Цілі турів">
+      {active && tournament.gameKey !== 'free-pyramid-long' ? (
+        <Panel title="Дистанція турів">
           <RoundTargetsForm tournament={tournament} compact />
         </Panel>
       ) : null}
@@ -55,7 +56,7 @@ export function ActiveWorkspace({
             ) : (
               live.map((slot) => (
                 <LiveSlotRow
-                  key={slot.slotNumber}
+                  key={slot.liveMatchId}
                   tournament={tournament}
                   slot={slot}
                   names={names}
@@ -131,7 +132,9 @@ function SlotTitle({ slot }: { slot: TournamentSlot }) {
   return (
     <span className="flex items-center gap-2">
       <span className="text-lg font-bold tabular-nums">#{slot.slotNumber}</span>
-      <Chip>{slot.roundKey}</Chip>
+      <Chip>
+        <RoundLabel roundKey={slot.roundKey} />
+      </Chip>
     </span>
   )
 }
@@ -150,6 +153,7 @@ function LiveSlotRow({
   origin: string
 }) {
   const discard = useConsoleAction()
+  const [manual, setManual] = useState(false)
   const path = matchUrl(tournament.gameKey, slot.liveMatchId!, 'uk')
   const minutes = slot.startedAt === null ? null : Math.max(0, Math.floor((now - slot.startedAt) / 60_000))
 
@@ -181,6 +185,11 @@ function LiveSlotRow({
         <Link to={path} className={buttonClass('ghost', 'sm')}>
           Рахунок →
         </Link>
+        {!manual ? (
+          <Button size="sm" onClick={() => setManual(true)}>
+            Ввести рахунок вручну
+          </Button>
+        ) : null}
         <discard.fetcher.Form
           method="post"
           className="ml-auto"
@@ -202,6 +211,7 @@ function LiveSlotRow({
         </discard.fetcher.Form>
       </div>
       <FormError error={discard.error} />
+      {manual ? <ManualResultForm slot={slot} names={names} onDone={() => setManual(false)} /> : null}
     </article>
   )
 }
@@ -239,8 +249,7 @@ function QueueRow({
   names: EntrantNames
   singleFrame: boolean
 }) {
-  const [open, setOpen] = useState<'live' | 'manual' | null>(null)
-  const close = useCallback(() => setOpen(null), [])
+  const [open, setOpen] = useState(false)
   const wait = entry.longestWaitMs === null ? null : Math.floor(entry.longestWaitMs / 60_000)
 
   return (
@@ -254,18 +263,13 @@ function QueueRow({
         </span>
       </header>
       <Pairing slot={entry} names={names} />
-      {open === 'live' ? <StartLiveForm slot={entry} singleFrame={singleFrame} onDone={close} /> : null}
-      {open === 'manual' ? <ManualResultForm slot={entry} names={names} onDone={close} /> : null}
-      {open === null ? (
-        <div className="flex gap-2">
-          <Button size="sm" tone="primary" onClick={() => setOpen('live')}>
-            Запустити наживо
-          </Button>
-          <Button size="sm" onClick={() => setOpen('manual')}>
-            Ввести рахунок вручну
-          </Button>
-        </div>
-      ) : null}
+      {open ? (
+        <StartLiveForm slot={entry} singleFrame={singleFrame} onDone={() => setOpen(false)} />
+      ) : (
+        <Button className="w-fit" size="sm" tone="primary" onClick={() => setOpen(true)}>
+          Почати
+        </Button>
+      )}
     </article>
   )
 }
@@ -331,7 +335,6 @@ function AllMatchesPanel({ tournament, names }: { tournament: TournamentView; na
           {visible.map((slot) => (
             <SlotTableRow
               key={slot.slotNumber}
-              tournament={tournament}
               slot={slot}
               names={names}
               editing={editing === slot.slotNumber}
@@ -346,14 +349,12 @@ function AllMatchesPanel({ tournament, names }: { tournament: TournamentView; na
 }
 
 function SlotTableRow({
-  tournament,
   slot,
   names,
   editing,
   onEdit,
   onDone,
 }: {
-  tournament: TournamentView
   slot: TournamentSlot
   names: EntrantNames
   editing: boolean
@@ -363,10 +364,6 @@ function SlotTableRow({
   const clear = useConsoleAction()
   useCloseOnSuccess(clear.fetcher.state, clear.fetcher.data, onDone)
   const phase = slotPhase(slot)
-
-  const editable =
-    tournament.status !== 'draft' &&
-    (phase === 'completed' || (phase === 'ready' && tournament.status === 'active'))
 
   const next = [slot.winnerTo, slot.loserTo]
     .map((to, i) =>
@@ -378,7 +375,9 @@ function SlotTableRow({
     <>
       <tr className={cn('border-b border-slate-100 align-top', phase === 'bye' && 'text-slate-500')}>
         <td className="py-2.5 font-semibold tabular-nums">#{slot.slotNumber}</td>
-        <td className="py-2.5">{slot.roundKey}</td>
+        <td className="py-2.5">
+          <RoundLabel roundKey={slot.roundKey} />
+        </td>
         <td className="py-2.5">
           <Pairing slot={slot} names={names} />
           {slot.resultSource === 'manual' ? (
@@ -405,34 +404,32 @@ function SlotTableRow({
         </td>
         <td className="py-2.5 whitespace-nowrap text-slate-600 tabular-nums">{phase === 'bye' ? '' : next}</td>
         <td className="py-2.5">
-          {editable && !editing ? (
+          {phase === 'completed' && !editing ? (
             <div className="flex flex-col items-end gap-1">
               <div className="flex justify-end gap-1">
                 <Button size="sm" onClick={onEdit}>
-                  {phase === 'completed' ? 'Змінити рахунок' : 'Ввести рахунок'}
+                  Змінити рахунок
                 </Button>
-                {phase === 'completed' ? (
-                  <clear.fetcher.Form
-                    method="post"
-                    onSubmit={(event) => {
-                      if (!window.confirm(`Скинути результат #${slot.slotNumber}?`)) event.preventDefault()
-                    }}
+                <clear.fetcher.Form
+                  method="post"
+                  onSubmit={(event) => {
+                    if (!window.confirm(`Скинути результат #${slot.slotNumber}?`)) event.preventDefault()
+                  }}
+                >
+                  <input type="hidden" name="intent" value="clear" />
+                  <input type="hidden" name="slot" value={slot.slotNumber} />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    tone="danger"
+                    disabled={!slot.canChangeOutcome || clear.busy}
+                    title={slot.canChangeOutcome ? undefined : 'Наступні матчі вже почались або завершились'}
                   >
-                    <input type="hidden" name="intent" value="clear" />
-                    <input type="hidden" name="slot" value={slot.slotNumber} />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      tone="danger"
-                      disabled={!slot.canChangeOutcome || clear.busy}
-                      title={slot.canChangeOutcome ? undefined : 'Наступні матчі вже почались або завершились'}
-                    >
-                      Скинути результат
-                    </Button>
-                  </clear.fetcher.Form>
-                ) : null}
+                    Скинути результат
+                  </Button>
+                </clear.fetcher.Form>
               </div>
-              {phase === 'completed' && !slot.canChangeOutcome ? (
+              {!slot.canChangeOutcome ? (
                 <span className="text-right text-[15px] text-slate-500">
                   Переможця не змінити: наступні матчі вже грають
                 </span>
@@ -442,7 +439,7 @@ function SlotTableRow({
           ) : null}
         </td>
       </tr>
-      {editing ? (
+      {phase === 'completed' && editing ? (
         <tr className="border-b border-slate-100">
           <td colSpan={6} className="py-3">
             <ManualResultForm slot={slot} names={names} onDone={onDone} />

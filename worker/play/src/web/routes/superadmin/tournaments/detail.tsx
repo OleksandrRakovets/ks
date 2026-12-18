@@ -35,7 +35,7 @@ export default function SuperadminTournament() {
   return (
     <main className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link to="/superadmin/" className="text-slate-600 hover:text-slate-900">
+        <Link to="/superadmin/tournaments/" className="text-slate-600 hover:text-slate-900">
           ← Турніри
         </Link>
         <h1 className="w-full text-3xl font-bold tracking-tight">{tournament.title}</h1>
