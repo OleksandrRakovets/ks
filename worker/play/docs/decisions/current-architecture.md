@@ -30,7 +30,7 @@ Domain dependencies flow `core <- gameplay <- competition`. Application and Matc
 
 Colocation accepts a larger bundle and shared deployment lifecycle in exchange for removing cross-deployment compatibility, local Worker registry orchestration, and branch-preview namespace coupling. Local profiling did not establish a MatchRoom cold-start benefit from a separate Worker.
 
-A Play deployment can restart rooms and close sockets. Play's deployment policy therefore requires no Active Matches and no pending archival even for changes unrelated to gameplay. Finished reads use D1; retained rooms need no historical backfills or old-checkpoint routing. New rooms still require schema initialization.
+A Play deployment can restart rooms and close sockets even for changes unrelated to gameplay. Storage assumes a quiet deployment window under [Play's deployment policy](../../AGENTS.md#deployment-safety). Finished reads use D1; retained rooms need no historical backfills or old-checkpoint routing. New rooms still require schema initialization.
 
 ## Data Authority And Trust
 

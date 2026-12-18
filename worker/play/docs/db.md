@@ -13,7 +13,7 @@ The stores have independent migration histories. Application owns D1 tooling; Pl
 
 ## Production Migration Planning
 
-Follow the [root deployment policy](../AGENTS.md#deployment-safety). Before proposing remote application, identify which schema/data changes the running Worker can tolerate and state whether each migration precedes or follows deployment. Remote migrations require explicit authorization.
+Follow the [root authorization rules](../../../AGENTS.md#deployment) and [Play deployment runbook](deployment.md). Before proposing remote application, identify which schema/data changes the running Worker can tolerate and state whether each migration precedes or follows deployment.
 
 ## Local D1
 

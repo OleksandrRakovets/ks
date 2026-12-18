@@ -56,11 +56,9 @@ The repository has no GitHub CI, so these local checks are the only ones: do not
 
 ## Deployment
 
-The owner runs every deployment; agents never deploy, roll back, or apply remote migrations unless explicitly asked, and then verify the app's deployment preconditions first.
-
-- Annotated Git tags `<app>-deploy-NNN` (`play-deploy-001`, …) record actual, owner-confirmed production deployments of one app in sequence, not planned releases or every commit on `dev`. Tag the exact deployed commit, normally on `dev`; historical deployments may point outside its ancestry. Include the Cloudflare deployment timestamp (UTC) and Worker version ID in the annotation. Never move or reuse an existing deployment tag.
-- Agents use these tags as read-only reference points for production comparisons and investigations, not as deployment triggers or authorization. Do not create or push deployment tags unless explicitly requested. An app's highest tag is its latest recorded deployment, not proof of the currently running Cloudflare version.
-- Prefer explicit schema/data migrations over legacy runtime branches. State migration/deployment ordering against the running Worker; report every added migration and its ordering to the user and in PR descriptions. Remote migrations require explicit authorization.
+- Deploy or roll back only when the owner explicitly requests that operation. Shipping to `dev` ends at GitHub. Follow the app's deployment runbook; a deploy request includes verifying production and pushing the deployment tag, not rolling back or applying remote migrations.
+- Record each confirmed production deployment with the next annotated `<app>-deploy-NNN` tag on the exact deployed commit, normally on `dev`. Include the Cloudflare deployment timestamp (UTC) and Worker version ID. Never move or reuse a tag. Historical tags can point outside `dev`; the latest tag does not prove what's running. Backfill tags only on explicit request.
+- Prefer explicit schema/data migrations over legacy runtime branches. Report every added migration and its ordering against the running Worker to the owner and in PR descriptions. Before applying remote migrations, show the pending changes and rollout order and obtain separate owner approval for that plan.
 - Do not rewrite applied migration history. If migrations cannot safely resolve compatibility, explain the limitation, scope, and removal condition before adding legacy code.
 
 ## Maintaining Guidance

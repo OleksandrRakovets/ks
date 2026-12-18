@@ -29,7 +29,9 @@ Run from the repository root:
 
 ## Deployment Safety
 
-The owner deploys Play only when no Active Matches and no finalization/archival are pending; if asked to deploy, verify that first. Storage changes may rely on this precondition: no deployment interrupts an Active Match or pending archival, so retained MatchRoom state needs no legacy runtime compatibility (see [MatchRoom](../../do/match-room/AGENTS.md)). Production deployments are tagged `play-deploy-NNN` under the root deployment rules. The Cloudflare Worker is named `ks`; renaming it would create a new Worker and Durable Object namespace.
+- Follow the [root authorization rules](../../AGENTS.md#deployment) and [Play runbook](docs/deployment.md). Keep the Worker name `ks`; renaming it creates a new Worker and Durable Object namespace.
+- Check for Matches being created, played, finalized or archived before production changes. If clear, proceed without asking the owner to confirm the window. During alpha the owner may explicitly waive a busy window for one release. Report the affected Matches and risk of interruption or lost progress; an override covers only the window, not migration approval.
+- Design storage changes for a quiet window. Retained [MatchRooms](../../do/match-room/AGENTS.md) need no legacy runtime compatibility, even if the owner accepts interruption during alpha.
 
 ## Worker
 
