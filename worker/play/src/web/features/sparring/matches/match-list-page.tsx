@@ -236,6 +236,8 @@ function MatchRow({ match, locale }: { match: MatchListEntry; locale: 'uk' | 'en
         />
       </div>
 
+      {match.tournament ? <TournamentLine tournament={match.tournament} /> : null}
+
       <div className="mt-3 flex items-start gap-2 border-t border-border pt-3 leading-6 text-muted-foreground">
         {match.status === 'active' ? <LiveDot className="mt-2" /> : null}
         <span className="min-w-0">
@@ -262,6 +264,23 @@ function MatchRow({ match, locale }: { match: MatchListEntry; locale: 'uk' | 'en
         </span>
       </div>
     </Link>
+  )
+}
+
+/** The slot number never wraps; a long table label or tournament title wraps instead of crowding it. */
+function TournamentLine({ tournament }: { tournament: NonNullable<MatchListEntry['tournament']> }) {
+  const { t } = useTranslation()
+
+  return (
+    <div className="mt-2.5 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-muted-foreground">
+      {tournament.tableLabel === null ? null : (
+        <span className="min-w-0 rounded-md bg-primary/15 px-1.5 font-semibold [overflow-wrap:anywhere] text-primary">
+          {t(keys.tournament.table, { table: tournament.tableLabel })}
+        </span>
+      )}
+      <span className="shrink-0 font-semibold text-foreground tabular-nums">#{tournament.slotNumber}</span>
+      <span className="min-w-0 break-words">{tournament.title}</span>
+    </div>
   )
 }
 
@@ -294,7 +313,7 @@ function PlayerName({
           : 'text-muted-foreground',
       )}
     >
-      <span className="truncate">{name}</span>
+      <span className="break-words">{name}</span>
       {target === undefined ? null : (
         <span className="shrink-0 text-sm font-normal text-muted-foreground tabular-nums">/{target}</span>
       )}

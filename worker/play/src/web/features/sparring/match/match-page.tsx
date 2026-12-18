@@ -99,7 +99,7 @@ function ResultPage({ data }: { data: FinishedMatchData }) {
 
   return (
     <FinishedSurface active="primary" data={data} footer={<RematchLink data={data} />}>
-      <ResultPanel presentation={presentResult(data, t)} />
+      <ResultPanel presentation={presentResult(data, t)} tournament={data.tournament} />
     </FinishedSurface>
   )
 }
