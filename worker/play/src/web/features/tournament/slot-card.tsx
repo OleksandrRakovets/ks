@@ -16,15 +16,11 @@ export type Entrant = TournamentView['entrants'][number]
 export type SlotCardContext = Readonly<{
   gameKey: GameKey
   entrants: ReadonlyMap<TournamentEntrantId, Entrant>
-  path: ReadonlySet<number> | null
-  pathEntrant: TournamentEntrantId | null
-  flashSlot: number | null
-  onPickEntrant: (entrantId: TournamentEntrantId) => void
   onJump: (slotNumber: number) => void
 }>
 
 /**
- * One bracket slot. State reads from the card itself: a pulsing dot and table badge while live, bold
+ * One bracket slot. State reads from the card itself: a table badge while live, bold
  * and muted scores when finished, source hints while waiting; the phase word is only for screen
  * readers. Names take one line and truncate, with the full label in `title`. The list variant shows
  * every route; the tree variant has the fixed `TREE_CARD_WIDTH` and `TREE_CARD_HEIGHT` and shows only routes that leave its
@@ -45,7 +41,6 @@ export function SlotCard({
   const phase = slotPhase(slot)
   const locale = useRootLocale()
   const tree = variant === 'tree'
-  const dimmed = context.path !== null && !context.path.has(slot.slotNumber)
 
   const scores = scoreFor(slot, phase, context.gameKey)
 
@@ -68,16 +63,12 @@ export function SlotCard({
   return (
     <article
       id={`slot-${variant}-${slot.slotNumber}`}
-      aria-label={`#${slot.slotNumber} ${slot.roundKey}`}
+      aria-label={`#${slot.slotNumber} ${t(keys.tournament.rounds[slot.roundKey])}`}
       style={tree ? { width: TREE_CARD_WIDTH, height: TREE_CARD_HEIGHT } : undefined}
       className={cn(
-        'scroll-mt-32 rounded-xl border bg-card transition-[opacity,box-shadow] duration-300',
+        'scroll-mt-32 rounded-xl border border-border bg-card',
         tree ? 'flex flex-col gap-1 px-2.5 py-2' : 'flex flex-col gap-1.5 px-3.5 py-2.5',
-        phase === 'live' ? 'border-primary/50' : 'border-border',
         phase === 'bye' && 'bg-transparent',
-        dimmed && 'opacity-35',
-        context.path?.has(slot.slotNumber) === true && 'ring-2 ring-info',
-        context.flashSlot === slot.slotNumber && 'ring-4 ring-amber',
       )}
     >
       <header className="flex h-6 shrink-0 items-center gap-2 text-base leading-6 text-muted-foreground">
@@ -89,15 +80,12 @@ export function SlotCard({
           number
         )}
         <span className="sr-only">{t(keys.tournament.slotStatus[phase])}</span>
-        {phase === 'live' ? (
-          <span className="size-2 shrink-0 animate-pulse rounded-full bg-primary" aria-hidden />
-        ) : null}
-        {phase === 'live' && slot.tableLabel !== null ? (
+        {slot.tableLabel !== null ? (
           <span
             title={t(keys.tournament.table, { table: slot.tableLabel })}
-            className="min-w-0 truncate rounded-md bg-primary/15 px-1.5 font-semibold text-primary"
+            className="min-w-0 truncate rounded-md bg-muted px-1.5 font-normal text-foreground"
           >
-            {tree ? slot.tableLabel : t(keys.tournament.table, { table: slot.tableLabel })}
+            {t(keys.tournament.table, { table: slot.tableLabel })}
           </span>
         ) : null}
         <span className="ml-auto flex shrink-0 items-center gap-1">
@@ -158,10 +146,7 @@ function SlotFooter({
       {link === null ? null : (
         <Link
           to={matchUrl(gameKey, link, locale)}
-          className={cn(
-            'inline-flex min-h-10 w-fit items-center gap-2 rounded-md px-3 font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-            live ? 'bg-action text-action-foreground hover:bg-action-hover' : 'bg-secondary hover:bg-muted',
-          )}
+          className="inline-flex min-h-10 w-fit items-center gap-2 rounded-md bg-secondary px-3 font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           {t(live ? keys.tournament.watch : keys.tournament.result)}
           <span aria-hidden>→</span>
@@ -279,7 +264,6 @@ function SideRow({
     )
 
   const entrant = context.entrants.get(side.entrantId)
-  const onPath = context.pathEntrant === side.entrantId
 
   return (
     <>
@@ -289,20 +273,16 @@ function SideRow({
       >
         {side.seed}
       </span>
-      <button
-        type="button"
-        onClick={() => context.onPickEntrant(side.entrantId)}
-        aria-pressed={onPath}
+      <span
         title={entrant?.displayName}
         className={cn(
-          'min-w-0 truncate rounded-sm text-left text-base leading-6 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/40',
+          'min-w-0 truncate text-base leading-6',
           won && 'font-bold text-[var(--bone)]',
           lost && 'text-muted-foreground',
-          onPath && 'text-info',
         )}
       >
         {entrant?.displayName}
-      </button>
+      </span>
       <span className="flex items-baseline justify-end gap-2 leading-6 tabular-nums">
         {frame === undefined ? null : <span className="text-[17px] text-amber">{frame}</span>}
         {score === undefined ? null : (

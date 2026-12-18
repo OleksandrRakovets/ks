@@ -1,5 +1,4 @@
 import type { TournamentView } from '@ks/application'
-import type { TournamentEntrantId } from '@ks/core'
 
 export type TournamentSlot = TournamentView['slots'][number]
 
@@ -31,10 +30,10 @@ export function placeLabel(place: PlaceRange): string {
  * Opens the bracket where play is happening: the earliest round with a live or ready slot, then the
  * earliest round still waiting, else the Final.
  */
-export function currentRoundKey(
+export function currentRound(
   template: Pick<BracketTemplateView, 'rounds'>,
   slots: readonly Pick<TournamentSlot, 'status' | 'liveMatchId' | 'resultSource'>[],
-): BracketTemplateView['rounds'][number]['roundKey'] {
+): BracketTemplateView['rounds'][number] {
   const ordered = [...template.rounds].sort((a, b) => a.roundOrder - b.roundOrder)
 
   const phases = (round: (typeof ordered)[number]) => round.slotNumbers.map((n) => slotPhase(slots[n - 1]))
@@ -42,48 +41,7 @@ export function currentRoundKey(
   const playing = ordered.find((round) => phases(round).some((p) => p === 'live' || p === 'ready'))
   const waiting = ordered.find((round) => phases(round).includes('waiting'))
 
-  return (playing ?? waiting ?? ordered.at(-1)!).roundKey
-}
-
-export type EntrantPath = Readonly<{
-  slotNumbers: ReadonlySet<number>
-  steps: readonly Readonly<{ slotNumber: number; roundKey: string; won: boolean }>[]
-  current: Readonly<{ kind: 'live' | 'ready' | 'waiting'; slotNumber: number }> | null
-  place: PlaceRange | null
-}>
-
-/** Where an entrant has been, where they play next, and where they finished. */
-export function entrantPath(
-  slots: readonly TournamentSlot[],
-  standings: readonly Readonly<{ entrantId: TournamentEntrantId; place: PlaceRange }>[],
-  entrantId: TournamentEntrantId,
-): EntrantPath {
-  const slotNumbers = new Set<number>()
-  const steps: { slotNumber: number; roundKey: string; won: boolean }[] = []
-  let current: EntrantPath['current'] = null
-
-  for (const slot of slots) {
-    const plays = [slot.sides.A, slot.sides.B].some(
-      (side) => side.kind === 'entrant' && side.entrantId === entrantId,
-    )
-
-    if (!plays) continue
-    slotNumbers.add(slot.slotNumber)
-    const phase = slotPhase(slot)
-
-    if (phase === 'completed')
-      steps.push({
-        slotNumber: slot.slotNumber,
-        roundKey: slot.roundKey,
-        won: slot.winnerEntrantId === entrantId,
-      })
-    else if (phase === 'live' || phase === 'ready' || phase === 'waiting')
-      current ??= { kind: phase, slotNumber: slot.slotNumber }
-  }
-
-  const place = standings.find((s) => s.entrantId === entrantId)?.place ?? null
-
-  return { slotNumbers, steps, current: place ? null : current, place }
+  return playing ?? waiting ?? ordered.at(-1)!
 }
 
 export type TreeLayout = Readonly<{
