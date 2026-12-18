@@ -1,0 +1,259 @@
+import type { TournamentView } from '@ks/application'
+import type { TournamentEntrantId } from '@ks/core'
+import { useEffect, useState } from 'react'
+
+import { Button, FormError, inputClass, useConsoleAction } from '@/features/superadmin/ui'
+import type { SlotSide, TournamentSlot } from '@/features/tournament/presentation'
+
+export type EntrantNames = ReadonlyMap<TournamentEntrantId, string>
+
+export function entrantNames(tournament: Pick<TournamentView, 'entrants'>): EntrantNames {
+  return new Map(tournament.entrants.map((e) => [e.entrantId, e.displayName]))
+}
+
+export function sideName(side: SlotSide, names: EntrantNames): string {
+  switch (side.kind) {
+    case 'entrant':
+      return names.get(side.entrantId) ?? '—'
+    case 'bye':
+      return 'Без суперника'
+    case 'pending':
+      return side.outcome === 'winner' ? `Переможець #${side.fromSlot}` : `Програв #${side.fromSlot}`
+    default:
+      throw new Error('Unknown slot side', { cause: side satisfies never })
+  }
+}
+
+/**
+ * Starts a slot's Live Match. Blank race and point fields keep the round defaults; single-frame games
+ * such as long pyramid always race to 1.
+ */
+export function StartLiveForm({
+  slot,
+  singleFrame,
+  onDone,
+}: {
+  slot: TournamentSlot
+  singleFrame: boolean
+  onDone: () => void
+}) {
+  const { fetcher, error, busy } = useConsoleAction()
+  const targets = slot.effectiveTargets
+  useCloseOnSuccess(fetcher.state, fetcher.data, onDone)
+
+  return (
+    <fetcher.Form
+      method="post"
+      className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4"
+    >
+      <input type="hidden" name="intent" value="start-live" />
+      <input type="hidden" name="slot" value={slot.slotNumber} />
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+        <label className="flex flex-col gap-1">
+          <span className="font-medium">Стіл</span>
+          <input
+            name="tableLabel"
+            defaultValue={slot.tableLabel ?? ''}
+            placeholder="VIP1"
+            maxLength={6}
+            className={inputClass}
+          />
+        </label>
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-1 font-medium">Перший розбій</legend>
+          <div className="flex gap-1">
+            {(
+              [
+                ['A', 'A'],
+                ['B', 'B'],
+                ['random', 'Жереб'],
+              ] as const
+            ).map(([value, label]) => (
+              <label
+                key={value}
+                className="flex h-10 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 font-medium has-checked:border-emerald-600 has-checked:bg-emerald-600 has-checked:text-white"
+              >
+                <input
+                  type="radio"
+                  name="firstBreakerSeat"
+                  value={value}
+                  defaultChecked={value === 'random'}
+                  className="sr-only"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+      <details className="text-slate-700">
+        <summary className="cursor-pointer font-medium">Інші цілі для цього матчу</summary>
+        <div className="mt-2 grid grid-cols-3 gap-3">
+          <label className="flex flex-col gap-1">
+            <span>До перемог</span>
+            {singleFrame ? (
+              <input type="number" value={1} disabled aria-readonly className={inputClass} />
+            ) : (
+              <input
+                name="matchTargetFrames"
+                type="number"
+                min={1}
+                placeholder={String(targets.matchTargetFrames)}
+                className={inputClass}
+              />
+            )}
+          </label>
+          <label className="flex flex-col gap-1">
+            <span>Очки A</span>
+            <input
+              name="targetA"
+              type="number"
+              min={1}
+              placeholder={String(targets.frameTargetPointsBySeat.A)}
+              className={inputClass}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span>Очки B</span>
+            <input
+              name="targetB"
+              type="number"
+              min={1}
+              placeholder={String(targets.frameTargetPointsBySeat.B)}
+              className={inputClass}
+            />
+          </label>
+        </div>
+      </details>
+      <FormError error={error} />
+      <div className="flex gap-2">
+        <Button type="submit" tone="primary" disabled={busy}>
+          {busy ? 'Запускаємо…' : 'Запустити наживо'}
+        </Button>
+        <Button tone="ghost" onClick={onDone}>
+          Скасувати
+        </Button>
+      </div>
+    </fetcher.Form>
+  )
+}
+
+type FrameRow = { key: number; a: string; b: string }
+
+/** Records or edits a result without a Protocol; frame details are optional. */
+export function ManualResultForm({
+  slot,
+  names,
+  onDone,
+}: {
+  slot: TournamentSlot
+  names: EntrantNames
+  onDone: () => void
+}) {
+  const { fetcher, error, busy } = useConsoleAction()
+
+  const [rows, setRows] = useState<FrameRow[]>(() =>
+    (slot.manualFrames ?? []).map((f, key) => ({ key, a: String(f.A), b: String(f.B) })),
+  )
+
+  const [nextKey, setNextKey] = useState(rows.length)
+  useCloseOnSuccess(fetcher.state, fetcher.data, onDone)
+  const won = slot.resultSource === null ? null : slot.framesWonBySeat
+
+  return (
+    <fetcher.Form
+      method="post"
+      className="flex flex-col gap-3 rounded-lg border border-sky-200 bg-sky-50/60 p-4"
+    >
+      <input type="hidden" name="intent" value="manual" />
+      <input type="hidden" name="slot" value={slot.slotNumber} />
+      <div className="grid grid-cols-[minmax(0,1fr)_5rem_auto_5rem_minmax(0,1fr)] items-center gap-2">
+        <span className="text-right font-medium break-words">{sideName(slot.sides.A, names)}</span>
+        <input
+          name="framesWonA"
+          type="number"
+          min={0}
+          required
+          defaultValue={won?.A}
+          aria-label="Партій виграла сторона A"
+          className={inputClass}
+        />
+        <span className="text-xl font-semibold">:</span>
+        <input
+          name="framesWonB"
+          type="number"
+          min={0}
+          required
+          defaultValue={won?.B}
+          aria-label="Партій виграла сторона B"
+          className={inputClass}
+        />
+        <span className="font-medium break-words">{sideName(slot.sides.B, names)}</span>
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="font-medium">Деталі партій (необов’язково)</p>
+        {rows.map((row, index) => (
+          <div key={row.key} className="grid grid-cols-[4rem_5rem_auto_5rem_auto] items-center gap-2">
+            <span className="text-slate-500">Партія {index + 1}</span>
+            <input
+              name="frameA"
+              type="number"
+              min={0}
+              required
+              defaultValue={row.a}
+              aria-label={`Партія ${index + 1}, очки A`}
+              className={inputClass}
+            />
+            <span>:</span>
+            <input
+              name="frameB"
+              type="number"
+              min={0}
+              required
+              defaultValue={row.b}
+              aria-label={`Партія ${index + 1}, очки B`}
+              className={inputClass}
+            />
+            <Button
+              size="sm"
+              tone="ghost"
+              aria-label={`Прибрати партію ${index + 1}`}
+              onClick={() => setRows(rows.filter((r) => r.key !== row.key))}
+            >
+              ✕
+            </Button>
+          </div>
+        ))}
+        <Button
+          size="sm"
+          className="w-fit"
+          onClick={() => {
+            setRows([...rows, { key: nextKey, a: '', b: '' }])
+            setNextKey(nextKey + 1)
+          }}
+        >
+          + Додати партію
+        </Button>
+      </div>
+      <label className="flex max-w-60 flex-col gap-1">
+        <span className="font-medium">Стіл (необов’язково)</span>
+        <input name="tableLabel" defaultValue={slot.tableLabel ?? ''} maxLength={6} className={inputClass} />
+      </label>
+      <FormError error={error} />
+      <div className="flex gap-2">
+        <Button type="submit" tone="primary" disabled={busy}>
+          {busy ? 'Зберігаємо…' : 'Зберегти рахунок'}
+        </Button>
+        <Button tone="ghost" onClick={onDone}>
+          Скасувати
+        </Button>
+      </div>
+    </fetcher.Form>
+  )
+}
+
+export function useCloseOnSuccess(state: string, data: { ok: boolean } | undefined, close: () => void) {
+  useEffect(() => {
+    if (state === 'idle' && data?.ok === true) close()
+  }, [state, data, close])
+}

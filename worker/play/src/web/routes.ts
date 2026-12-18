@@ -9,6 +9,12 @@ export default [
   route('start/', 'routes/pwa/start.ts'),
   route('ui-preferences/theme/', 'routes/ui-preferences.ts'),
   route('api/sparring-matches/live-scores/', 'routes/sparring/matches/api-live-scores.ts'),
+  // The organizer console is its own unlocalized layout tree, independent of Play's App Shell.
+  route('superadmin/', 'routes/superadmin/layout.tsx', [
+    index('routes/superadmin/index.tsx'),
+    route('tournaments/new/', 'routes/superadmin/tournaments/new.tsx'),
+    route('tournaments/:tournamentId/', 'routes/superadmin/tournaments/detail.tsx'),
+  ]),
   route('en?', 'routes/layout-locale.tsx', [
     layout('routes/layout-wide.tsx', [route('tournaments/:tournamentId/', 'routes/tournaments/detail.tsx')]),
     layout('routes/layout-base.tsx', [
