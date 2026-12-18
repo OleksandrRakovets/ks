@@ -74,15 +74,33 @@ export function TournamentPage({
   useEffect(() => {
     const number = /^#slot-(\d+)$/.exec(location.hash)?.[1]
 
-    if (number === undefined) return
+    if (number === undefined) return undefined
 
     const target = ['tree', 'list']
       .map((view) => document.getElementById(`slot-${view}-${number}`))
       .find((el) => el !== null && el.offsetParent !== null)
 
     target?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' })
-    target?.animate([{ boxShadow: 'inset 0 0 0 3px var(--a-amber)' }, { boxShadow: 'none' }], 1600)
-  }, [location])
+
+    const flash = target?.animate(
+      [{ boxShadow: 'inset 0 0 0 3px var(--a-amber)' }, { boxShadow: 'none' }],
+      1600,
+    )
+
+    // A lingering hash re-anchors the viewport on live score updates, so drop it once the flash ends.
+    const clearHash = () => {
+      if (window.location.hash === location.hash)
+        void navigate(
+          { pathname: location.pathname, search: location.search },
+          { replace: true, preventScrollReset: true },
+        )
+    }
+
+    if (flash) flash.finished.then(clearHash, () => undefined)
+    else clearHash()
+
+    return () => flash?.cancel()
+  }, [location, navigate])
 
   return (
     <main className="mx-auto flex w-full max-w-app flex-1 flex-col gap-4 px-4 pt-2 lg:max-w-[1440px] lg:px-8 lg:pb-4">
@@ -116,9 +134,9 @@ export function TournamentPage({
       ) : (
         <StandingsTab tournament={tournament} entrants={entrants} />
       )}
-      <div className="sticky bottom-0 z-20 -mx-4 mt-auto border-t border-border bg-card px-4 pt-4 pb-[env(safe-area-inset-bottom,0px)] lg:hidden">
+      <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-background px-4 pt-4 pb-[env(safe-area-inset-bottom,0px)] lg:hidden">
         <Menu.Root>
-          <Menu.Trigger className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-muted-foreground bg-background px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring">
+          <Menu.Trigger className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-muted-foreground bg-card px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring">
             {tabs.find((item) => item.id === tab)?.label}
             <svg
               aria-hidden
