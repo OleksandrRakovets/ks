@@ -43,6 +43,8 @@ For dependency or toolchain changes, read [maintenance](docs/maintenance.md); Bu
 
 ## Verification
 
+For documentation-only changes (including `AGENTS.md`), skip both gates and the delivery review. Check the diff, links, and any documented commands relevant to the change instead.
+
 Install with `bun install`. Two gates check code changes; both apply formatting:
 
 - Fast gate: `bun run check` runs format, types, lint, and unit tests for every app. Unit tests are a cached per-workspace Turbo task, so workspaces a change does not affect are cache hits.
