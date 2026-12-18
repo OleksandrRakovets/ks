@@ -1,0 +1,183 @@
+import { BracketFormatKey, BracketRoundKey } from '@ks/competition/definitions'
+import {
+  BySeatNumber,
+  GameConfiguration,
+  NonNegativeInteger,
+  PositiveInteger,
+  Seat,
+  type TournamentId,
+} from '@ks/core'
+import { GameKey } from '@ks/gameplay/definitions'
+import * as v from 'valibot'
+
+import type { projectTournament } from './projections'
+import type { createTournamentApplication } from './tournament-application'
+
+export type TournamentApplication = ReturnType<typeof createTournamentApplication>
+
+type Projection = ReturnType<typeof projectTournament>
+
+export type TournamentView = {
+  readonly [K in keyof Projection]: Projection[K] extends Array<infer Item> ? readonly Item[] : Projection[K]
+}
+
+export type TournamentListEntry = Pick<
+  TournamentView,
+  | 'tournamentId'
+  | 'title'
+  | 'gameKey'
+  | 'gameTitle'
+  | 'entrantMode'
+  | 'bracketFormat'
+  | 'status'
+  | 'createdAt'
+  | 'startedAt'
+  | 'endedAt'
+> &
+  Readonly<{ entrantCount: NonNegativeInteger }>
+
+export type TournamentLink = Readonly<{
+  tournamentId: TournamentId
+  title: string
+  slotNumber: PositiveInteger
+  roundKey: BracketRoundKey
+  tableLabel: string | null
+}>
+
+function label(limit: number) {
+  return v.pipe(
+    v.string(),
+    v.trim(),
+    v.transform((value) => value.replace(/\s+/g, ' ')),
+    v.minLength(1),
+    v.maxLength(limit),
+  )
+}
+
+export const TournamentTitle = label(80)
+
+export type TournamentTitle = v.InferOutput<typeof TournamentTitle>
+
+export const EntrantDisplayName = label(80)
+
+export type EntrantDisplayName = v.InferOutput<typeof EntrantDisplayName>
+
+/** The label an entrant gets without a display name: each member's surname (last word), as in `Раковець / Ткаченко`. */
+export function defaultEntrantDisplayName(memberNames: readonly string[]) {
+  return memberNames.map((name) => name.trim().split(/\s+/).at(-1)!).join(' / ')
+}
+
+export const EntrantMemberName = label(40)
+
+export type EntrantMemberName = v.InferOutput<typeof EntrantMemberName>
+
+/** Short table names such as `VIP1` or `3`, so badges stay one line on bracket cards. */
+export const TableLabel = label(6)
+
+export type TableLabel = v.InferOutput<typeof TableLabel>
+
+export const TournamentEntrantMode = v.picklist(['singles', 'pairs'])
+
+export type TournamentEntrantMode = v.InferOutput<typeof TournamentEntrantMode>
+
+export const TournamentStatus = v.picklist(['draft', 'active', 'finished'])
+
+export type TournamentStatus = v.InferOutput<typeof TournamentStatus>
+
+export const RoundTargets = v.pipe(v.record(BracketRoundKey, PositiveInteger), v.readonly())
+
+export type RoundTargets = v.InferOutput<typeof RoundTargets>
+
+const settings = v.strictObject({
+  title: TournamentTitle,
+  entrantMode: TournamentEntrantMode,
+  bracketFormat: BracketFormatKey,
+  defaultFrameTargetPoints: v.exactOptional(PositiveInteger),
+  roundTargets: v.exactOptional(RoundTargets),
+  gameConfiguration: v.exactOptional(GameConfiguration),
+})
+
+export const CreateTournamentInput = v.pipe(
+  v.strictObject({
+    ...settings.entries,
+    gameKey: GameKey,
+    defaultMatchTargetFrames: v.exactOptional(PositiveInteger),
+  }),
+  v.check(
+    (input) =>
+      input.gameKey !== 'free-pyramid-long' ||
+      (input.gameConfiguration?.rackRollover !== undefined &&
+        (input.defaultMatchTargetFrames ?? 1) === 1 &&
+        Object.values(input.roundTargets ?? {}).every((targetFrames) => targetFrames === 1)),
+  ),
+  v.readonly(),
+)
+
+export type CreateTournamentInput = v.InferOutput<typeof CreateTournamentInput>
+
+export const UpdateTournamentSettingsInput = v.pipe(v.partial(settings), v.readonly())
+
+export type UpdateTournamentSettingsInput = v.InferOutput<typeof UpdateTournamentSettingsInput>
+
+export const MemberNames = v.pipe(
+  v.union([v.strictTuple([EntrantMemberName]), v.strictTuple([EntrantMemberName, EntrantMemberName])]),
+  v.readonly(),
+)
+
+export type MemberNames = v.InferOutput<typeof MemberNames>
+
+export const AddTournamentEntrantInput = v.pipe(
+  v.strictObject({ memberNames: MemberNames, displayName: v.exactOptional(EntrantDisplayName) }),
+  v.readonly(),
+)
+
+export type AddTournamentEntrantInput = v.InferOutput<typeof AddTournamentEntrantInput>
+
+export const GenerateTournamentDrawInput = v.pipe(
+  v.variant('mode', [
+    v.strictObject({ mode: v.literal('random') }),
+    v.strictObject({ mode: v.literal('manual') }),
+    v.strictObject({ mode: v.literal('seeded'), seededCount: v.pipe(v.number(), v.integer(), v.minValue(0)) }),
+  ]),
+  v.readonly(),
+)
+
+export type GenerateTournamentDrawInput = v.InferOutput<typeof GenerateTournamentDrawInput>
+
+export const FrameTargets = v.pipe(v.strictObject({ A: PositiveInteger, B: PositiveInteger }), v.readonly())
+
+export type FrameTargets = v.InferOutput<typeof FrameTargets>
+
+const tableLabel = v.exactOptional(v.nullable(TableLabel))
+
+export const StartSlotLiveMatchInput = v.pipe(
+  v.strictObject({
+    firstBreakerSeat: Seat,
+    tableLabel,
+    matchTargetFrames: v.exactOptional(PositiveInteger),
+    frameTargetPointsBySeat: v.exactOptional(FrameTargets),
+  }),
+  v.readonly(),
+)
+
+export type StartSlotLiveMatchInput = v.InferOutput<typeof StartSlotLiveMatchInput>
+
+export const ManualFrames = v.pipe(v.array(BySeatNumber), v.maxLength(50), v.readonly())
+
+export type ManualFrames = v.InferOutput<typeof ManualFrames>
+
+export const RecordManualSlotResultInput = v.pipe(
+  v.strictObject({
+    winnerSide: Seat,
+    framesWonA: NonNegativeInteger,
+    framesWonB: NonNegativeInteger,
+    manualFrames: v.exactOptional(ManualFrames),
+    tableLabel,
+  }),
+  v.check((input) =>
+    input.winnerSide === 'A' ? input.framesWonA > input.framesWonB : input.framesWonB > input.framesWonA,
+  ),
+  v.readonly(),
+)
+
+export type RecordManualSlotResultInput = v.InferOutput<typeof RecordManualSlotResultInput>

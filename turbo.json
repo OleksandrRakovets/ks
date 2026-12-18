@@ -27,6 +27,11 @@
       "dependsOn": ["^test:integration"],
       "outputs": []
     },
+    "@ks/application#test:integration": {
+      "dependsOn": ["^test:integration"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/worker/play/wrangler.jsonc"],
+      "outputs": []
+    },
     "@ks/match-room#test:integration": {
       "dependsOn": ["^test:integration"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/worker/play/wrangler.jsonc"],

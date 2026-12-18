@@ -144,7 +144,11 @@ export function selectedClient(overrides: Partial<MatchRoomClient> = {}): MatchR
   }
 }
 
-export function sparring(
+export function sparring(...args: Parameters<typeof sparringDependencies>) {
+  return createSparringApplication(sparringDependencies(...args))
+}
+
+export function sparringDependencies(
   room: MatchRoomClient,
   events: string[] = [],
   options: {
@@ -153,7 +157,7 @@ export function sparring(
     players?: Partial<SparringDependencies['players']>
     matches?: Partial<SparringDependencies['matches']>
   } = {},
-) {
+): SparringDependencies {
   let status = options.initialStatus ?? ('active' as const)
   let discardedAt = transfer.endedAt
 
@@ -178,7 +182,7 @@ export function sparring(
         : { ...identity, status }
   }
 
-  return createSparringApplication({
+  return {
     clock,
     newMatchId: () => matchId,
     newControlSecret: () => 'control-secret-1234567890',
@@ -234,5 +238,5 @@ export function sparring(
       return room
     },
     ...options.overrides,
-  })
+  }
 }

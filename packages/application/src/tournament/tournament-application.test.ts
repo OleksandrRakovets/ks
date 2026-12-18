@@ -1,0 +1,213 @@
+import { expect, test } from 'bun:test'
+
+import { projectMatchScore } from '@ks/competition/definitions'
+import { newCommandId, newMatchId } from '@ks/core'
+
+import { createSparringApplication } from '../sparring/sparring-application'
+import { matchId, selectedClient, sparringDependencies, transfer } from '../sparring/sparring.fixtures'
+import type { TournamentSnapshot } from './storage/records'
+import type { TournamentStorage } from './storage/tournament-storage'
+import { createTournamentApplication, tournamentHooks } from './tournament-application'
+
+const win = { winnerSide: 'A', framesWonA: 3, framesWonB: 1 } as const
+
+const flip = { winnerSide: 'B', framesWonA: 2, framesWonB: 3 } as const
+
+test('a waiting opponent changes dispatch priority hints; downstream play locks only the outcome', async () => {
+  const { app, tournamentId, read } = await setup()
+  expect((await read()).dispatchQueue.every((slot) => !slot.unblocksWaitingSlot)).toBe(true)
+
+  const manualFrames = [
+    { A: 8, B: 6 },
+    { A: 8, B: 0 },
+  ]
+
+  expect(
+    (await app.recordManualSlotResult(tournamentId, 1, { ...win, framesWonA: 2, framesWonB: 0, manualFrames }))
+      .ok,
+  ).toBe(true)
+  const after = await read()
+  expect(after.slots[0]?.manualFrames).toEqual(manualFrames)
+  expect(after.dispatchQueue[0]).toMatchObject({ slotNumber: 2, unblocksWaitingSlot: true, criticalDepth: 3 })
+  expect((await app.updateTournamentSettings(tournamentId, { roundTargets: { SF: 5 } })).ok).toBe(true)
+  await app.recordManualSlotResult(tournamentId, 2, win)
+  expect((await read()).slots[4]?.effectiveTargets.matchTargetFrames).toBe(5)
+  await app.recordManualSlotResult(tournamentId, 5, win)
+  expect(await app.recordManualSlotResult(tournamentId, 1, flip)).toEqual({
+    ok: false,
+    reason: 'downstream-locked',
+  })
+  expect((await app.recordManualSlotResult(tournamentId, 1, win)).ok).toBe(true)
+  expect((await app.clearSlotResult(tournamentId, 5)).ok).toBe(true)
+  expect((await app.recordManualSlotResult(tournamentId, 1, flip)).ok).toBe(true)
+})
+
+test('discard restores readiness without awarding a result', async () => {
+  const { app, tournamentId, read } = await setup()
+
+  for (let slotNumber = 1; slotNumber < 7; slotNumber++)
+    expect((await app.recordManualSlotResult(tournamentId, slotNumber, win)).ok).toBe(true)
+  // Table labels are capped at six characters after whitespace normalization.
+  expect(
+    (await app.startSlotLiveMatch(tournamentId, 7, { firstBreakerSeat: 'A', tableLabel: 'VIP 123' })).ok,
+  ).toBe(false)
+
+  const live = await app.startSlotLiveMatch(tournamentId, 7, {
+    firstBreakerSeat: 'A',
+    matchTargetFrames: 1,
+    tableLabel: ' VIP  12 ',
+  })
+
+  if (!live.ok) throw new Error(live.reason)
+  expect(await app.recordManualSlotResult(tournamentId, 7, win)).toEqual({
+    ok: false,
+    reason: 'live-match-active',
+  })
+  // A stale tab names the match it saw; a slot now holding another match must stay live.
+  expect(await app.discardSlotLiveMatch(tournamentId, 7, newMatchId())).toEqual({
+    ok: false,
+    reason: 'slot-changed',
+  })
+  expect((await read()).slots[6]).toMatchObject({ liveMatchId: live.matchId, tableLabel: 'VIP 12' })
+  expect((await app.discardSlotLiveMatch(tournamentId, 7, live.matchId)).ok).toBe(true)
+  expect((await read()).dispatchQueue[0]).toMatchObject({ slotNumber: 7, startedAt: null, liveMatchId: null })
+})
+
+test('a finalizing room stays read-only until archive, and a final can be corrected or reopened', async () => {
+  const { app, tournamentId, read, sparring } = await setup()
+
+  for (let slotNumber = 1; slotNumber < 7; slotNumber++)
+    expect((await app.recordManualSlotResult(tournamentId, slotNumber, win)).ok).toBe(true)
+  expect(
+    (await app.startSlotLiveMatch(tournamentId, 7, { firstBreakerSeat: 'A', matchTargetFrames: 1 })).ok,
+  ).toBe(true)
+  expect((await read()).slots[6]).toMatchObject({ liveScore: { winnerSeat: 'A' }, resultSource: null })
+  await sparring.submitMatchCommand(
+    matchId,
+    { source: 'match', commandId: newCommandId(), command: { type: 'frame.concede', seat: 'B' } },
+    'free-pyramid',
+  )
+  const final = await read()
+  expect(final.status).toBe('finished')
+  expect(final.standings[0]).toMatchObject({ displayName: 'Player1', memberNames: ['Ivan Player1'] })
+  expect((await app.recordManualSlotResult(tournamentId, 7, flip)).ok).toBe(true)
+  expect((await read()).slots[6]).toMatchObject({
+    resultSource: 'manual',
+    liveMatchId: matchId,
+    winnerSide: 'B',
+  })
+  expect((await app.clearSlotResult(tournamentId, 7)).ok).toBe(true)
+  expect(await read()).toMatchObject({ status: 'active', endedAt: null })
+})
+
+test('a failed slot write discards the newly activated room and preserves the D1 error', async () => {
+  const { app, tournamentId, store, events } = await setup()
+  store.saveSlot = async () => {
+    throw new Error('D1 unavailable')
+  }
+
+  expect(app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A' })).rejects.toThrow('D1 unavailable')
+  expect(events).toContain('discard')
+})
+
+async function setup() {
+  let snapshot: TournamentSnapshot
+
+  const unused = async (): Promise<never> => {
+    throw new Error('Unexpected storage call')
+  }
+
+  const store: Pick<TournamentStorage, keyof TournamentStorage> = {
+    create: async (record) => {
+      snapshot = { ...record, entrants: [], matches: [] }
+    },
+    find: async () => snapshot,
+    saveDraw: async (record) => {
+      snapshot = { ...snapshot, ...record }
+
+      return true
+    },
+    updateSettings: async (record) => {
+      snapshot = { ...snapshot, ...record }
+
+      return true
+    },
+    saveEntrant: async (_, entrant) => {
+      snapshot = { ...snapshot, entrants: [...snapshot.entrants, entrant], drawSeeds: null }
+
+      return true
+    },
+    removeEntrant: unused,
+    list: unused,
+    delete: unused,
+    saveSlot: async (before, row, status, endedAt) => {
+      snapshot = {
+        ...snapshot,
+        status: status ?? before.status,
+        endedAt: endedAt === undefined ? before.endedAt : endedAt,
+        matches: [...snapshot.matches.filter((match) => match.slotNumber !== row.slotNumber), row],
+      }
+
+      return true
+    },
+    links: async () =>
+      new Map([
+        [
+          matchId,
+          {
+            tournamentId: snapshot.tournamentId,
+            title: snapshot.title,
+            slotNumber: 7,
+            roundKey: 'F',
+            tableLabel: null,
+          },
+        ],
+      ]),
+  }
+
+  const room = selectedClient({
+    initialize: async () => ({ _tag: 'initialized', matchId }),
+    discard: async () => ({ _tag: 'discarded', endedAt: transfer.endedAt }),
+    getScore: async () => ({
+      _tag: 'finalizing',
+      latestSeq: 2,
+      endedAt: transfer.endedAt,
+      score: projectMatchScore(transfer.finalState),
+    }),
+    submitCommand: async () => ({ _tag: 'finalizing' }),
+    prepareArchive: async () => transfer,
+  })
+
+  const events: string[] = []
+  const base = sparringDependencies(room, events)
+  const deps = { ...base, ...tournamentHooks(store, base.clock) }
+  const app = createTournamentApplication(store, deps)
+
+  const created = await app.createTournament({
+    title: 'Cup',
+    bracketFormat: 's8',
+    gameKey: 'free-pyramid',
+    entrantMode: 'singles',
+  })
+
+  if (!created.ok) throw new Error(created.reason)
+  const tournamentId = created.tournamentId
+  expect((await app.startTournament(tournamentId)).ok).toBe(false)
+
+  for (let playerNumber = 1; playerNumber <= 8; playerNumber++)
+    await app.addEntrant(tournamentId, { memberNames: [`Ivan Player${playerNumber}`] })
+  // The default label is the surname, so a different first name still collides.
+  expect((await app.addEntrant(tournamentId, { memberNames: [' Petro  player1 '] })).ok).toBe(false)
+  expect((await app.generateDraw(tournamentId, { mode: 'manual' })).ok).toBe(true)
+  expect((await app.startTournament(tournamentId)).ok).toBe(true)
+
+  async function read() {
+    const result = await app.readAdminTournament(tournamentId, 'en')
+
+    if (!result.ok) throw new Error(result.reason)
+
+    return result.tournament
+  }
+
+  return { app, tournamentId, read, store, events, sparring: createSparringApplication(deps) }
+}

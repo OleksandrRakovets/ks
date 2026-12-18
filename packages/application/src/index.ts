@@ -1,7 +1,13 @@
 /** Browser/server shared application contracts; server adapters are exported from @ks/application/server. */
 import type { SparringApplication } from './sparring/contract'
+import type { TournamentApplication } from './tournament/contract'
 
-export type Application = { sparring: SparringApplication }
+export * from './tournament/contract'
+
+/** Browser-safe bracket format metadata for organizer forms. */
+export { BracketFormatKey, compatibleBracketFormats, listBracketTemplates } from '@ks/competition/definitions'
+
+export type Application = { sparring: SparringApplication; tournaments: TournamentApplication }
 
 export type {
   HydratedMatchParticipants,
