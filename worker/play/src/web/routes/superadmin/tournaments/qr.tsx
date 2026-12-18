@@ -5,7 +5,7 @@ import * as v from 'valibot'
 import { matchUrl } from '@/features/sparring/urls'
 import { QrCapacityError, qrSvg } from '@/features/superadmin/qr-svg'
 import { entrantNames, sideName } from '@/features/superadmin/slot-forms'
-import { CopyLinkButton } from '@/features/superadmin/ui'
+import { CopyLinkButton, RoundLabel } from '@/features/superadmin/ui'
 import { requireApplication } from '@/server/context.server'
 
 import type { Route } from './+types/qr'
@@ -55,7 +55,9 @@ export default function SlotQr() {
       <div className="flex items-center gap-3 text-2xl font-semibold text-slate-700">
         <span className="tabular-nums">#{data.slotNumber}</span>
         <span>·</span>
-        <span>{data.roundKey}</span>
+        <span>
+          <RoundLabel roundKey={data.roundKey} />
+        </span>
       </div>
       {data.tableLabel === null ? null : (
         <p className="text-6xl font-black tracking-tight">Стіл {data.tableLabel}</p>
