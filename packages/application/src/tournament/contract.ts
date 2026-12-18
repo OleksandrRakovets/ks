@@ -2,6 +2,7 @@ import { BracketFormatKey, BracketRoundKey } from '@ks/competition/definitions'
 import {
   BySeatNumber,
   GameConfiguration,
+  MatchId,
   NonNegativeInteger,
   PositiveInteger,
   Seat,
@@ -148,12 +149,10 @@ export const FrameTargets = v.pipe(v.strictObject({ A: PositiveInteger, B: Posit
 
 export type FrameTargets = v.InferOutput<typeof FrameTargets>
 
-const tableLabel = v.exactOptional(v.nullable(TableLabel))
-
 export const StartSlotLiveMatchInput = v.pipe(
   v.strictObject({
     firstBreakerSeat: Seat,
-    tableLabel,
+    tableLabel: TableLabel,
     matchTargetFrames: v.exactOptional(PositiveInteger),
     frameTargetPointsBySeat: v.exactOptional(FrameTargets),
   }),
@@ -172,7 +171,8 @@ export const RecordManualSlotResultInput = v.pipe(
     framesWonA: NonNegativeInteger,
     framesWonB: NonNegativeInteger,
     manualFrames: v.exactOptional(ManualFrames),
-    tableLabel,
+    liveMatchId: v.exactOptional(MatchId),
+    tableLabel: v.exactOptional(v.nullable(TableLabel)),
   }),
   v.check((input) =>
     input.winnerSide === 'A' ? input.framesWonA > input.framesWonB : input.framesWonB > input.framesWonA,

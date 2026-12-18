@@ -19,7 +19,11 @@ test('pair labels join surnames in registration order', () => {
 })
 
 test('a waiting opponent changes dispatch priority hints; downstream play locks only the outcome', async () => {
-  const { app, tournamentId, read } = await setup()
+  const { app, tournamentId, read, start } = await setup()
+  expect(await app.recordManualSlotResult(tournamentId, 1, win)).toMatchObject({ reason: 'no-live-match' })
+  expect(
+    await app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: '  ' }),
+  ).toMatchObject({ reason: 'invalid-input' })
   expect((await read()).dispatchQueue.every((slot) => !slot.unblocksWaitingSlot)).toBe(true)
 
   const manualFrames = [
@@ -28,16 +32,26 @@ test('a waiting opponent changes dispatch priority hints; downstream play locks 
   ]
 
   expect(
-    (await app.recordManualSlotResult(tournamentId, 1, { ...win, framesWonA: 2, framesWonB: 0, manualFrames }))
-      .ok,
+    (
+      await app.recordManualSlotResult(tournamentId, 1, {
+        ...win,
+        liveMatchId: await start(1),
+        framesWonA: 2,
+        framesWonB: 0,
+        manualFrames,
+      })
+    ).ok,
   ).toBe(true)
   const after = await read()
   expect(after.slots[0]?.manualFrames).toEqual(manualFrames)
   expect(after.dispatchQueue[0]).toMatchObject({ slotNumber: 2, unblocksWaitingSlot: true, criticalDepth: 3 })
   expect((await app.updateTournamentSettings(tournamentId, { roundTargets: { SF: 5 } })).ok).toBe(true)
-  await app.recordManualSlotResult(tournamentId, 2, win)
+  expect(await app.updateTournamentSettings(tournamentId, { roundTargets: { R1: 4 } })).toMatchObject({
+    reason: 'round-started',
+  })
+  await app.recordManualSlotResult(tournamentId, 2, { ...win, liveMatchId: await start(2) })
   expect((await read()).slots[4]?.effectiveTargets.matchTargetFrames).toBe(5)
-  await app.recordManualSlotResult(tournamentId, 5, win)
+  await app.recordManualSlotResult(tournamentId, 5, { ...win, liveMatchId: await start(5) })
   expect(await app.recordManualSlotResult(tournamentId, 1, flip)).toEqual({
     ok: false,
     reason: 'downstream-locked',
@@ -48,10 +62,17 @@ test('a waiting opponent changes dispatch priority hints; downstream play locks 
 })
 
 test('discard restores readiness without awarding a result', async () => {
-  const { app, tournamentId, read } = await setup()
+  const { app, tournamentId, read, start } = await setup()
 
   for (let slotNumber = 1; slotNumber < 7; slotNumber++)
-    expect((await app.recordManualSlotResult(tournamentId, slotNumber, win)).ok).toBe(true)
+    expect(
+      (
+        await app.recordManualSlotResult(tournamentId, slotNumber, {
+          ...win,
+          liveMatchId: await start(slotNumber),
+        })
+      ).ok,
+    ).toBe(true)
   // Table labels are capped at six characters after whitespace normalization.
   expect(
     (await app.startSlotLiveMatch(tournamentId, 7, { firstBreakerSeat: 'A', tableLabel: 'VIP 123' })).ok,
@@ -64,9 +85,12 @@ test('discard restores readiness without awarding a result', async () => {
   })
 
   if (!live.ok) throw new Error(live.reason)
-  expect(await app.recordManualSlotResult(tournamentId, 7, win)).toEqual({
+  expect(await app.updateTournamentSettings(tournamentId, { roundTargets: { F: 4 } })).toMatchObject({
+    reason: 'round-started',
+  })
+  expect(await app.recordManualSlotResult(tournamentId, 7, { ...win, liveMatchId: newMatchId() })).toEqual({
     ok: false,
-    reason: 'live-match-active',
+    reason: 'slot-changed',
   })
   // A stale tab names the match it saw; a slot now holding another match must stay live.
   expect(await app.discardSlotLiveMatch(tournamentId, 7, newMatchId())).toEqual({
@@ -79,12 +103,25 @@ test('discard restores readiness without awarding a result', async () => {
 })
 
 test('a finalizing room stays read-only until archive, and a final can be corrected or reopened', async () => {
-  const { app, tournamentId, read, sparring } = await setup()
+  const { app, tournamentId, read, sparring, start } = await setup()
 
   for (let slotNumber = 1; slotNumber < 7; slotNumber++)
-    expect((await app.recordManualSlotResult(tournamentId, slotNumber, win)).ok).toBe(true)
+    expect(
+      (
+        await app.recordManualSlotResult(tournamentId, slotNumber, {
+          ...win,
+          liveMatchId: await start(slotNumber),
+        })
+      ).ok,
+    ).toBe(true)
   expect(
-    (await app.startSlotLiveMatch(tournamentId, 7, { firstBreakerSeat: 'A', matchTargetFrames: 1 })).ok,
+    (
+      await app.startSlotLiveMatch(tournamentId, 7, {
+        firstBreakerSeat: 'A',
+        tableLabel: '1',
+        matchTargetFrames: 1,
+      })
+    ).ok,
   ).toBe(true)
   expect((await read()).slots[6]).toMatchObject({ liveScore: { winnerSeat: 'A' }, resultSource: null })
   await sparring.submitMatchCommand(
@@ -94,6 +131,9 @@ test('a finalizing room stays read-only until archive, and a final can be correc
   )
   const final = await read()
   expect(final.status).toBe('finished')
+  expect(await app.recordManualSlotResult(tournamentId, 7, { ...flip, liveMatchId: matchId })).toMatchObject({
+    reason: 'slot-changed',
+  })
   expect(final.standings[0]).toMatchObject({ displayName: 'Player1', memberNames: ['Ivan Player1'] })
   expect((await app.recordManualSlotResult(tournamentId, 7, flip)).ok).toBe(true)
   expect((await read()).slots[6]).toMatchObject({
@@ -111,7 +151,9 @@ test('a failed slot write discards the newly activated room and preserves the D1
     throw new Error('D1 unavailable')
   }
 
-  expect(app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A' })).rejects.toThrow('D1 unavailable')
+  expect(app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: '1' })).rejects.toThrow(
+    'D1 unavailable',
+  )
   expect(events).toContain('discard')
 })
 
@@ -214,5 +256,16 @@ async function setup() {
     return result.tournament
   }
 
-  return { app, tournamentId, read, store, events, sparring: createSparringApplication(deps) }
+  async function start(slotNumber: number) {
+    const result = await app.startSlotLiveMatch(tournamentId, slotNumber, {
+      firstBreakerSeat: 'A',
+      tableLabel: '1',
+    })
+
+    if (!result.ok) throw new Error(result.reason)
+
+    return result.matchId
+  }
+
+  return { app, tournamentId, read, start, store, events, sparring: createSparringApplication(deps) }
 }
