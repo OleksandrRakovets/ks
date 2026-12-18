@@ -5,6 +5,7 @@ import { newCommandId, newMatchId } from '@ks/core'
 
 import { createSparringApplication } from '../sparring/sparring-application'
 import { matchId, selectedClient, sparringDependencies, transfer } from '../sparring/sparring.fixtures'
+import { defaultEntrantDisplayName } from './contract'
 import type { TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
 import { createTournamentApplication, tournamentHooks } from './tournament-application'
@@ -12,6 +13,10 @@ import { createTournamentApplication, tournamentHooks } from './tournament-appli
 const win = { winnerSide: 'A', framesWonA: 3, framesWonB: 1 } as const
 
 const flip = { winnerSide: 'B', framesWonA: 2, framesWonB: 3 } as const
+
+test('pair labels join surnames in registration order', () => {
+  expect(defaultEntrantDisplayName(['Олександр Раковець', 'Ігор Ткаченко'])).toBe('Раковець + Ткаченко')
+})
 
 test('a waiting opponent changes dispatch priority hints; downstream play locks only the outcome', async () => {
   const { app, tournamentId, read } = await setup()
