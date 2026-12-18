@@ -28,12 +28,25 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     }
   }
 
-  return { tournament: result.tournament }
+  const { tab, roundKey } = params
+  const { tournament } = result
+
+  if (tab === 'round') {
+    const round = tournament.template.rounds.find((r) => r.roundKey === roundKey)
+
+    if (!round) throw new Response('Unknown round', { status: 404 })
+
+    return { tournament, tab: 'bracket' as const, round }
+  }
+
+  if (roundKey !== undefined || (tab !== undefined && tab !== 'live' && tab !== 'participants'))
+    throw new Response('Unknown tournament page', { status: 404 })
+
+  return { tournament, tab: tab ?? 'bracket', round: null } as const
 }
 
 export default function TournamentRoute() {
-  const { tournament } = useLoaderData<typeof loader>()
+  const data = useLoaderData<typeof loader>()
 
-  // Navigating to another tournament resets tabs, round, and path selection.
-  return <TournamentPage key={tournament.tournamentId} tournament={tournament} />
+  return <TournamentPage key={data.tournament.tournamentId} {...data} />
 }
