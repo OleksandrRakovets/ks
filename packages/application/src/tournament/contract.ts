@@ -62,9 +62,9 @@ export const EntrantDisplayName = label(80)
 
 export type EntrantDisplayName = v.InferOutput<typeof EntrantDisplayName>
 
-/** The label an entrant gets without a display name: each member's surname (last word), as in `Раковець / Ткаченко`. */
+/** The label an entrant gets without a display name: each member's surname (last word), as in `Раковець + Ткаченко`. */
 export function defaultEntrantDisplayName(memberNames: readonly string[]) {
-  return memberNames.map((name) => name.trim().split(/\s+/).at(-1)!).join(' / ')
+  return memberNames.map((name) => name.trim().split(/\s+/).at(-1)!).join(' + ')
 }
 
 export const EntrantMemberName = label(40)
