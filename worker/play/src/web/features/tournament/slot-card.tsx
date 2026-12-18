@@ -83,7 +83,11 @@ export function SlotCard({
         {slot.tableLabel !== null ? (
           <span
             title={t(keys.tournament.table, { table: slot.tableLabel })}
-            className="min-w-0 truncate rounded-md bg-muted px-1.5 font-normal text-foreground"
+            className={cn(
+              'min-w-0 truncate rounded-md px-1.5 font-normal',
+              // Green marks a match being played now; a finished match keeps its table in neutral.
+              phase === 'live' ? 'bg-primary/15 text-primary' : 'bg-muted text-foreground',
+            )}
           >
             {t(keys.tournament.table, { table: slot.tableLabel })}
           </span>
