@@ -10,20 +10,37 @@ export interface E2EServer {
   close(): Promise<void>
 }
 
-const wrangler = resolve(import.meta.dirname, '../node_modules/wrangler/bin/wrangler.js')
+const repository = resolve(import.meta.dirname, '../../..')
 
-// Play's build emits the deploy configuration next to its bundle; Turbo builds Play first.
-const buildConfig = resolve(import.meta.dirname, '../../../worker/play/build/server/wrangler.json')
+const play = resolve(repository, 'worker/play')
+
+const cf = resolve(import.meta.dirname, '../node_modules/cf/bin/cf')
+
+// Play's own Vite and Cloudflare plugin serve its build, exactly as `bun run preview` does.
+const vite = resolve(play, 'node_modules/vite/bin/vite.js')
+
+// `DB` in Play's cloudflare.config.ts. cf keys local D1 state by database ID; preview reads it from Build Output.
+const databaseId = '3a4c6631-3b2b-4a87-be37-e1451830ef3d'
+
+const migrations = resolve(repository, 'packages/application/drizzle')
 
 /**
- * Serves Play's built bundle and assets with `wrangler dev`, exactly as a deploy uploads them,
- * including D1 adapters, MatchRoom, and WebSockets. Migrations and the server share one fresh
- * OS temp directory through `--persist-to`, so the developer's `.wrangler` state is never read
- * or written. Each server is its own process group; closing it stops Wrangler and its workerd
- * children before deleting their SQLite files.
+ * Serves Play's Build Output (Turbo builds Play first) with `vite preview`, including D1 adapters,
+ * MatchRoom, and WebSockets. Migrations and the server share one fresh OS temp directory (Play's
+ * Vite config reads KS_E2E_STATE_PATH), so the developer's `.cloudflare/state` is never read or
+ * written, and a private dev registry keeps the server out of any running dev session. Each server is its own process
+ * group; closing it stops Vite and its workerd children before deleting their SQLite files.
  */
 export async function startServer(): Promise<E2EServer> {
   const statePath = await mkdtemp(resolve(tmpdir(), 'ks-e2e-'))
+
+  const env = {
+    ...process.env,
+    CI: 'true',
+    KS_E2E_STATE_PATH: statePath,
+    CLOUDFLARE_DEV_REGISTRY_PATH: resolve(statePath, 'dev-registry'),
+  }
+
   let server: ChildProcess | undefined
 
   const close = async () => {
@@ -32,46 +49,32 @@ export async function startServer(): Promise<E2EServer> {
   }
 
   try {
-    await run([
-      'd1',
-      'migrations',
-      'apply',
-      'DB',
-      '--local',
-      '--persist-to',
-      statePath,
-      '--config',
-      buildConfig,
-    ])
-    const port = await freePort()
-    const output: string[] = []
-    // Detached: the group id lets teardown stop workerd children that Wrangler spawns.
-    server = spawn(
-      'node',
+    await run(
+      cf,
       [
-        wrangler,
-        'dev',
-        '--config',
-        buildConfig,
-        '--no-bundle',
+        'd1',
+        'migrations',
+        'apply',
+        databaseId,
         '--local',
         '--persist-to',
         statePath,
-        '--ip',
-        '127.0.0.1',
-        '--port',
-        String(port),
-        '--inspector-port',
-        '0',
-        '--show-interactive-dev-session=false',
+        '--dir',
+        migrations,
+        '--pattern',
+        `${migrations}/*/migration.sql`,
       ],
-      {
-        cwd: statePath,
-        detached: true,
-        env: { ...process.env, CI: 'true' },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
+      env,
     )
+    const port = await freePort()
+    const output: string[] = []
+    // Detached: the group id lets teardown stop workerd children that Vite's Miniflare spawns.
+    server = spawn('node', [vite, 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+      cwd: play,
+      detached: true,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
 
     const record = (chunk: Buffer) => {
       output.push(chunk.toString())
@@ -94,17 +97,16 @@ export async function startServer(): Promise<E2EServer> {
   }
 }
 
-async function run(args: string[]) {
+async function run(command: string, args: string[], env: NodeJS.ProcessEnv) {
   await new Promise<void>((complete, reject) => {
-    execFile('node', [wrangler, ...args], { env: { ...process.env, CI: 'true' } }, (error, stdout, stderr) => {
-      if (error !== null)
-        reject(new Error(`wrangler ${args[0]} failed: ${stdout}\n${stderr}`, { cause: error }))
+    execFile('node', [command, ...args], { env }, (error, stdout, stderr) => {
+      if (error !== null) reject(new Error(`${args.join(' ')} failed: ${stdout}\n${stderr}`, { cause: error }))
       else complete()
     })
   })
 }
 
-/** Lets the OS choose a free loopback port. Wrangler binds it moments later. */
+/** Lets the OS choose a free loopback port. Vite binds it moments later. */
 async function freePort() {
   return new Promise<number>((complete, reject) => {
     const probe = createServer()
@@ -121,13 +123,13 @@ async function freePort() {
   })
 }
 
-/** Waits until the Worker answers a real route, failing early if Wrangler exits. */
+/** Waits until the Worker answers a real route, failing early if Vite exits. */
 async function ready(server: ChildProcess, baseURL: string, output: readonly string[]) {
   const deadline = Date.now() + 60_000
 
   while (Date.now() < deadline) {
     if (server.exitCode !== null || server.signalCode !== null)
-      throw new Error(`wrangler dev exited before serving:\n${output.join('')}`)
+      throw new Error(`vite preview exited before serving:\n${output.join('')}`)
 
     try {
       if ((await fetch(`${baseURL}/en/`)).ok) return
@@ -138,7 +140,7 @@ async function ready(server: ChildProcess, baseURL: string, output: readonly str
     await delay(100)
   }
 
-  throw new Error(`wrangler dev did not serve ${baseURL} within 60s:\n${output.join('')}`)
+  throw new Error(`vite preview did not serve ${baseURL} within 60s:\n${output.join('')}`)
 }
 
 async function stop(server: ChildProcess) {
