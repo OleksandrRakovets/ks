@@ -24,6 +24,11 @@ const databaseId = '3a4c6631-3b2b-4a87-be37-e1451830ef3d'
 
 const migrations = resolve(repository, 'packages/application/drizzle')
 
+const migrationFiles = `${migrations}/*/migration.sql`
+
+// Applies Application's Drizzle migrations; each server adds its own local store.
+const migrate = ['d1', 'migrations', 'apply', databaseId, '--dir', migrations, '--pattern', migrationFiles]
+
 /**
  * Serves Play's Build Output (Turbo builds Play first) with `vite preview`, including D1 adapters,
  * MatchRoom, and WebSockets. Migrations and the server share one fresh OS temp directory (Play's
@@ -49,23 +54,7 @@ export async function startServer(): Promise<E2EServer> {
   }
 
   try {
-    await run(
-      cf,
-      [
-        'd1',
-        'migrations',
-        'apply',
-        databaseId,
-        '--local',
-        '--persist-to',
-        statePath,
-        '--dir',
-        migrations,
-        '--pattern',
-        `${migrations}/*/migration.sql`,
-      ],
-      env,
-    )
+    await run(cf, [...migrate, '--local', '--persist-to', statePath], env)
     const port = await freePort()
     const output: string[] = []
     // Detached: the group id lets teardown stop workerd children that Vite's Miniflare spawns.
