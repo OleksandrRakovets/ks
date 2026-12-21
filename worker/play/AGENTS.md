@@ -86,5 +86,5 @@ The `worker/play` workspace is Play's single Cloudflare Worker deployable. It ow
 
 - `cloudflare.config.ts` owns Worker bindings and the MatchRoom class declaration (`exports`; keep its `sqlite` storage). Per-room SQL migrations are separate; follow [database operations](docs/db.md) and Deployment Safety above.
 - Do not hand-reformat generated `.react-router/` or `worker-configuration.d.ts` (`cf workers types`) files.
-- `cf workers types` types the self-referencing `MATCH_ROOM` binding as an untyped namespace; the Worker hands Application the typed loopback `exports.MatchRoom` from `cloudflare:workers`, the same namespace.
+- The Worker hands Application `exports.MatchRoom` from `cloudflare:workers`: the loopback namespace the runtime creates for every Durable Object class the Worker exports ([`ctx.exports`](https://developers.cloudflare.com/workers/runtime-apis/context/#exports), default since compatibility date 2025-11-17). `cf workers types` types it from the entrypoint. The configured `MATCH_ROOM` binding reaches the same namespace, but it names its Worker by string, so cf can only type it as a generic `DurableObjectNamespace`.
 - Use the root fast gate for ordinary code changes and `play:check:full` for Worker/build/integration changes.
