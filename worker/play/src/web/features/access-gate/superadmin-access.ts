@@ -6,7 +6,7 @@ import * as v from 'valibot'
  */
 const superadminPath = /^\/+superadmin(?![a-z\d])/i
 
-/** Worker configuration for the superadmin gate; see `wrangler.jsonc`. */
+/** Worker configuration for the superadmin gate; see `cloudflare.config.ts`. */
 export type SuperadminAccessEnv = {
   readonly SUPERADMIN_ACCESS_TEAM_DOMAIN: string
   readonly SUPERADMIN_ACCESS_AUD: string

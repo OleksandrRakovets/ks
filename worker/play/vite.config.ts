@@ -6,6 +6,16 @@ import { defineConfig } from 'vite'
 /** Logged by the bypass in src/web/features/access-gate/superadmin-access.ts; its presence in emitted code means the branch survived. */
 const superadminBypassMarker = 'Superadmin Access bypassed by the Vite dev server'
 
+const cloudflareOptions: Parameters<typeof cloudflare>[0] = { viteEnvironment: { name: 'ssr' } }
+
+/** Browser E2E servers (packages/play-e2e) point preview at a disposable store; normal dev and preview keep `.cloudflare/state`. */
+const e2eStatePath = process.env.KS_E2E_STATE_PATH
+
+if (e2eStatePath !== undefined) {
+  cloudflareOptions.persistState = { path: e2eStatePath }
+  cloudflareOptions.inspectorPort = false
+}
+
 export default defineConfig(({ command }) => ({
   define: {
     // The superadmin bypass (src/web/features/access-gate/superadmin-access.ts) exists only in code the dev server compiles;
@@ -17,9 +27,7 @@ export default defineConfig(({ command }) => ({
     tsconfigPaths: true,
   },
   plugins: [
-    cloudflare({
-      viteEnvironment: { name: 'ssr' },
-    }),
+    cloudflare(cloudflareOptions),
     tailwindcss(),
     reactRouter(),
     {
