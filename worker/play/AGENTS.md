@@ -52,7 +52,7 @@ The `worker/play` workspace is Play's single Cloudflare Worker deployable. It ow
 
 - `src/web/features/access-gate/superadmin-access.ts` gates every request whose decoded path is `/superadmin`, including Router data, on a valid Cloudflare Access token before React Router runs. It fails closed when configuration, the token, certs, or path decoding fail, and does not trust Access to intercept the path. Only people pass: Access service tokens carry no email and are denied.
 - Superadmin is not localized: there is no `/en/superadmin/` route, and its copy is Ukrainian JSX. The `routes/superadmin/layout.tsx` middleware still requires `superadminContext` for every superadmin loader and action and 404s without it, as defense in depth against path variants the gate misses; keep new superadmin routes under that layout.
-- `SUPERADMIN_ACCESS_TEAM_DOMAIN` and `SUPERADMIN_ACCESS_AUD` are committed `vars` in `wrangler.jsonc`. Code compiled by the Vite dev server skips the check (the `import.meta.env.KS_DEV_SERVER` define); every build compiles it away regardless of `NODE_ENV` or mode, and a `vite.config.ts` build hook fails a build that keeps it. Never gate the bypass on runtime config or `isProduction`, which is hostname-derived and cosmetic.
+- `SUPERADMIN_ACCESS_TEAM_DOMAIN` and `SUPERADMIN_ACCESS_AUD` are committed `bindings.text` values in `cloudflare.config.ts`. Code compiled by the Vite dev server skips the check (the `import.meta.env.KS_DEV_SERVER` define); every build compiles it away regardless of `NODE_ENV` or mode, and a `vite.config.ts` build hook fails a build that keeps it. Never gate the bypass on runtime config or `isProduction`, which is hostname-derived and cosmetic.
 - The production preview (`vite preview`, the play-preview portal) serves a build, so superadmin returns 403 there by design; use the dev server (`bun run dev`, the `play-dev` portal) for superadmin work.
 
 ## UI Ownership
@@ -84,6 +84,7 @@ The `worker/play` workspace is Play's single Cloudflare Worker deployable. It ow
 
 ## Deployment And Checks
 
-- `wrangler.jsonc` owns Worker bindings and MatchRoom class migrations. Per-room SQL migrations are separate; follow [database operations](docs/db.md) and Deployment Safety above.
-- Do not hand-reformat generated `.react-router/` or `worker-configuration.d.ts` files.
+- `cloudflare.config.ts` owns Worker bindings and the MatchRoom class declaration (`exports`; keep its `sqlite` storage). Per-room SQL migrations are separate; follow [database operations](docs/db.md) and Deployment Safety above.
+- Do not hand-reformat generated `.react-router/` or `worker-configuration.d.ts` (`cf workers types`) files.
+- `cf workers types` types the self-referencing `MATCH_ROOM` binding as an untyped namespace; the Worker hands Application the typed loopback `exports.MatchRoom` from `cloudflare:workers`, the same namespace.
 - Use the root fast gate for ordinary code changes and `play:check:full` for Worker/build/integration changes.

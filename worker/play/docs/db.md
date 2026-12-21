@@ -6,10 +6,10 @@ Run commands from the repository root.
 
 | Store                       | Schema                                  | Migrations               | Applied by               |
 | --------------------------- | --------------------------------------- | ------------------------ | ------------------------ |
-| D1 binding `DB`              | `packages/application/src/d1/schema.ts` | `packages/application/drizzle/` | Wrangler                 |
+| D1 binding `DB`              | `packages/application/src/d1/schema.ts` | `packages/application/drizzle/` | `cf d1 migrations`       |
 | MatchRoom per-object SQLite | `do/match-room/src/storage/schema.ts`   | `do/match-room/drizzle/` | Runtime Drizzle migrator |
 
-The stores have independent migration histories. Application owns D1 tooling; Play supplies the binding and Wrangler configuration. See the [architecture map](decisions/current-architecture.md) for data authority and component guidance for storage boundaries. Do not rewrite applied migration history.
+The stores have independent migration histories. Application owns D1 tooling; Play's `cloudflare.config.ts` supplies the binding. See the [architecture map](decisions/current-architecture.md) for data authority and component guidance for storage boundaries. Do not rewrite applied migration history.
 
 ## One-off Production Data Edits
 
@@ -31,11 +31,11 @@ bun run --cwd packages/application db:seed:local
 bun run --cwd packages/application db:studio:local
 ```
 
-The application scripts use Play's Wrangler configuration and the same `worker/play/.wrangler/state` as its dev server.
+The application scripts use the same `worker/play/.cloudflare/state` as Play's dev server.
 
-Wrangler commands select the stable `DB` binding rather than the deployed database name. `--local` uses local SQLite state; `--remote` accesses the bound Cloudflare database (`ks-prod`). Local development does not share production data.
+`cf d1` commands take the database ID from `DB` in `worker/play/cloudflare.config.ts` (`3a4c6631-3b2b-4a87-be37-e1451830ef3d`, the deployed `ks-prod`), not the binding or database name. They act on the **remote** database unless you pass `--local`, the opposite of Wrangler's default. Outside `worker/play`, `--local` also needs `--persist-to` pointing at `worker/play/.cloudflare/state`. Local development does not share production data.
 
-Studio connects to the real local Wrangler D1 and can mutate it. It does not browse Durable Object databases.
+Studio connects to the real local D1 and can mutate it. It does not browse Durable Object databases.
 
 For a remote development box, expose Studio only on its Tailscale interface:
 
@@ -45,17 +45,19 @@ KS_DB_STUDIO_HOST=$(tailscale ip -4) bun run --cwd packages/application db:studi
 
 Open the URL Drizzle prints. The browser must be on the same tailnet and able to reach TCP port `4983`.
 
-Use Wrangler for terminal access:
+Use `cf d1 raw` for local terminal access (`cf d1 query` has no local equivalent):
 
 ```sh
-bunx wrangler d1 execute DB --local --config worker/play/wrangler.jsonc \
-  --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
+cd packages/application
+db=3a4c6631-3b2b-4a87-be37-e1451830ef3d
+bunx cf d1 raw $db --local --persist-to ../../worker/play/.cloudflare/state \
+  --sql "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
 
-bunx wrangler d1 execute DB --local --config worker/play/wrangler.jsonc \
-  --command "SELECT match_id, game_key, status, datetime(created_at / 1000, 'unixepoch', 'localtime') AS created_at FROM sparring_matches ORDER BY created_at DESC LIMIT 20;"
+bunx cf d1 raw $db --local --persist-to ../../worker/play/.cloudflare/state \
+  --sql "SELECT match_id, game_key, status, datetime(created_at / 1000, 'unixepoch', 'localtime') AS created_at FROM sparring_matches ORDER BY created_at DESC LIMIT 20;"
 ```
 
-Replace `--local` with `--remote` only intentionally. `wrangler d1 execute` is not read-only.
+Drop `--local` and `--persist-to` only intentionally: the command then runs against production. Neither command is read-only.
 
 ## Change D1 Schema
 
@@ -67,11 +69,12 @@ Replace `--local` with `--remote` only intentionally. `wrangler d1 execute` is n
 6. Apply remotely only as an explicit deployment operation:
 
 ```sh
-bunx wrangler d1 migrations list DB --remote --config worker/play/wrangler.jsonc
-bunx wrangler d1 migrations apply DB --remote --config worker/play/wrangler.jsonc
+cd packages/application
+bunx cf d1 migrations list 3a4c6631-3b2b-4a87-be37-e1451830ef3d --dir drizzle --pattern 'drizzle/*/migration.sql'
+bunx cf d1 migrations apply 3a4c6631-3b2b-4a87-be37-e1451830ef3d --dir drizzle --pattern 'drizzle/*/migration.sql'
 ```
 
-Use Drizzle Kit to generate and Wrangler to apply. Do not use `drizzle-kit push` or `drizzle-kit migrate` for D1.
+`--dir` and `--pattern` replace Wrangler's `migrations_dir` and `migrations_pattern`; applied names stay relative to `drizzle/`, so the recorded history is unchanged. Use Drizzle Kit to generate and `cf` to apply. Do not use `drizzle-kit push` or `drizzle-kit migrate` for D1.
 
 For data-only migrations, add `--custom` to the generation command, then edit the generated SQL and follow the same review, validation, and application steps.
 
@@ -85,7 +88,7 @@ Generation commands minify Drizzle's `snapshot.json` metadata without changing i
 4. Add the SQL import and migration key to `do/match-room/drizzle/migrations.js`.
 5. From `do/match-room`, run `bunx drizzle-kit check --config drizzle.config.ts`, then run `bun run play:check:full` from the repository root.
 
-The `migrations` entry in `worker/play/wrangler.jsonc` manages Durable Object classes, not each object's SQLite schema. MatchRoom's Workerd integration configuration reads that class setup from Play's configuration.
+The `exports` entry in `worker/play/cloudflare.config.ts` declares Durable Object classes and their storage, not each object's SQLite schema. MatchRoom's Workerd integration configuration reads that class setup from Play's configuration.
 
 ## Reset Local Data Storage
 
@@ -95,4 +98,4 @@ Stop the dev server, then run:
 bun run play:db:reset:local
 ```
 
-This removes only Play's local D1 state and the MatchRoom Durable Object SQLite state under `worker/play/.wrangler/state/v3`, keeping Wrangler cache, logs, and other apps' state, then reapplies D1 migrations and the local player seed. It does not affect remote data.
+This removes only Play's local D1 state and the MatchRoom Durable Object SQLite state under `worker/play/.cloudflare/state/v3`, keeping other local state, then reapplies D1 migrations and the local player seed. It does not affect remote data.
