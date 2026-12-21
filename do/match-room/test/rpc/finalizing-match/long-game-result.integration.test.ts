@@ -1,6 +1,6 @@
 import { newCommandId, newMatchId } from '@ks/core'
 import { evictDurableObject } from 'cloudflare:test'
-import { env } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
 
 import type { MatchRoom } from '../../../src/MatchRoom'
@@ -10,7 +10,7 @@ type FinishedMatchTransfer = Awaited<ReturnType<MatchRoom['prepareArchive']>>
 
 test('retains long-pyramid rack scores through the terminal checkpoint, eviction, and archive', async () => {
   const matchId = newMatchId()
-  const stub = env.MATCH_ROOM.getByName(matchId)
+  const stub = exports.MatchRoom.getByName(matchId)
   await stub.initialize({
     ...initialization(matchId),
     gameKey: 'free-pyramid-long',
@@ -40,7 +40,7 @@ test('retains long-pyramid rack scores through the terminal checkpoint, eviction
   ]
 
   await evictDurableObject(stub)
-  const restored = env.MATCH_ROOM.getByName(matchId)
+  const restored = exports.MatchRoom.getByName(matchId)
   expect(await restored.getControls()).toMatchObject({
     _tag: 'active',
     game: { details: { rackHistory: racks } },
@@ -58,7 +58,7 @@ test('retains long-pyramid rack scores through the terminal checkpoint, eviction
     command: { type: 'frame.concede', seat: 'A' },
   })
   await evictDurableObject(restored)
-  const finalizing = env.MATCH_ROOM.getByName(matchId)
+  const finalizing = exports.MatchRoom.getByName(matchId)
   expect(await finalizing.getControls()).toMatchObject({
     _tag: 'finalizing',
     gameResult: { gameKey: 'free-pyramid-long', racks },

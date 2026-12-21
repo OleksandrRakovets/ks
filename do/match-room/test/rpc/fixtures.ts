@@ -1,6 +1,6 @@
 import { CreateMatchRequest } from '@ks/competition'
 import { newCommandId, newMatchId, PlayerRef, UnixEpochMilliseconds } from '@ks/core'
-import { env } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import * as v from 'valibot'
 import { expect } from 'vitest'
 
@@ -24,7 +24,7 @@ export function initialization(matchId: ReturnType<typeof newMatchId>) {
 
 export async function initializedRoom() {
   const matchId = newMatchId()
-  const stub = env.MATCH_ROOM.getByName(matchId)
+  const stub = exports.MatchRoom.getByName(matchId)
   expect(await stub.initialize(initialization(matchId))).toEqual({ _tag: 'initialized', matchId })
 
   return { matchId, stub }
@@ -46,7 +46,7 @@ export function matchEndingCommand() {
   }
 }
 
-export async function makeRoomFinalizing(stub: ReturnType<typeof env.MATCH_ROOM.getByName>) {
+export async function makeRoomFinalizing(stub: ReturnType<typeof exports.MatchRoom.getByName>) {
   expect(await stub.submitCommand(commenceCommand())).toEqual({
     _tag: 'accepted',
     acceptedSeq: 1,

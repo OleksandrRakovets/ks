@@ -1,5 +1,5 @@
 import { newCommandId, newMatchId, SparringMatchLiveServerMessage } from '@ks/core'
-import { env } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import * as v from 'valibot'
 import { expect, test } from 'vitest'
 
@@ -48,7 +48,7 @@ function nextMessage(socket: WebSocket): Promise<SparringMatchLiveServerMessage>
 }
 
 test('rejects a routed identity mismatch before reading MatchRoom storage', async () => {
-  const stub = env.MATCH_ROOM.getByName(newMatchId())
+  const stub = exports.MatchRoom.getByName(newMatchId())
   expect((await stub.fetch(liveRequest(newMatchId()))).status).toBe(400)
 })
 

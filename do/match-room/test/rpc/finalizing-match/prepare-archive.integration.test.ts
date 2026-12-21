@@ -1,5 +1,5 @@
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test'
-import { env } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
 
 import type { MatchRoom } from '../../../src/MatchRoom'
@@ -26,12 +26,12 @@ test('derives the same archive transfer across retries and eviction without repl
     state.storage.sql.exec(`UPDATE commands SET request_json = '{}' WHERE accepted_seq = 1`)
   })
   await evictDurableObject(stub)
-  const restored: FinishedMatchTransfer = await env.MATCH_ROOM.getByName(matchId).prepareArchive()
+  const restored: FinishedMatchTransfer = await exports.MatchRoom.getByName(matchId).prepareArchive()
   expect(restored.matchId).toBe(matchId)
   expect(restored.sourceLatestSeq).toBe(2)
   expect(restored.finalState.status).toBe('finished')
   expect(restored.finalState.winnerSeat).toBe('A')
-  expect(await env.MATCH_ROOM.getByName(matchId).getScore()).toMatchObject({ score: { winnerSeat: 'A' } })
+  expect(await exports.MatchRoom.getByName(matchId).getScore()).toMatchObject({ score: { winnerSeat: 'A' } })
   const endingEntries = restored.protocolEntries.filter((entry) => entry.acceptedSeq === 2)
   expect(endingEntries).toHaveLength(3)
   expect(
