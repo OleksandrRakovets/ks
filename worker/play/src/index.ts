@@ -28,15 +28,13 @@ export default {
   async fetch(request: Request, env: Cloudflare.Env) {
     const requestTimeZone = v.parse(RequestTimeZone, request.cf?.timezone)
 
-    // The loopback namespace is typed from this module's exports; the configured MATCH_ROOM binding (the same
-    // namespace) is typed only as a generic Durable Object namespace.
     const application = createApplication(
       { DB: env.DB, MATCH_ROOM: exports.MatchRoom },
       new SystemClock(requestTimeZone),
     )
 
     // Sparring Match WebSocket URLs are forwarded directly to the owning MatchRoom Durable Object.
-    const liveResponse = await handleSparringMatchLiveRequest(request, env, application)
+    const liveResponse = await handleSparringMatchLiveRequest(request, application)
 
     if (liveResponse) return liveResponse
 

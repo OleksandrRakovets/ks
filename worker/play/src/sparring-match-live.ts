@@ -1,12 +1,12 @@
 import type { Application } from '@ks/application'
 import { MatchId, SparringMatchLiveQuery } from '@ks/core'
+import { exports } from 'cloudflare:workers'
 import * as v from 'valibot'
 
 const path = /^\/api\/sparring-match\/([^/]+)\/live\/$/
 
 export async function handleSparringMatchLiveRequest(
   request: Request,
-  env: Cloudflare.Env,
   application: Application,
 ): Promise<Response | null> {
   const url = new URL(request.url)
@@ -39,7 +39,7 @@ export async function handleSparringMatchLiveRequest(
     roomUrl.searchParams.set('contract', '1')
     roomUrl.searchParams.set('view', query.output.view)
 
-    return await env.MATCH_ROOM.getByName(matchId.output).fetch(new Request(roomUrl.toString(), request))
+    return await exports.MatchRoom.getByName(matchId.output).fetch(new Request(roomUrl.toString(), request))
   } catch (error) {
     console.error('Sparring Match live request failed', error)
 
