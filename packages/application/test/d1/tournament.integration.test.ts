@@ -1,6 +1,6 @@
 import { FixedClock, newCommandId } from '@ks/core'
 import { applyD1Migrations, reset } from 'cloudflare:test'
-import { env } from 'cloudflare:workers'
+import { env, exports } from 'cloudflare:workers'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { createApplication } from '../../src/server'
@@ -14,7 +14,8 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   await reset()
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS)
   const clock = new FixedClock(new Date('2026-10-12T12:00:00Z'), 'Europe/Kyiv')
-  const { tournaments: app, sparring } = createApplication(env, clock)
+  const bindings = { DB: env.DB, MATCH_ROOM: exports.MatchRoom }
+  const { tournaments: app, sparring } = createApplication(bindings, clock)
 
   const created = await app.createTournament({
     title: 'Cup',
@@ -92,7 +93,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     tournament,
     lifecycle: 'finished',
   })
-  const restored = createApplication(env, clock).tournaments
+  const restored = createApplication(bindings, clock).tournaments
   const score = { winnerSide: 'B', framesWonA: 0, framesWonB: 1 } as const
   expect(await restored.recordManualSlotResult(tournamentId, 1, { ...score, liveMatchId: matchId })).toEqual({
     ok: false,

@@ -1,6 +1,6 @@
 import type { MatchRoom } from '@ks/match-room'
 
-/** Private application capability; Play's generated binding verifies the concrete RPC stub. */
+/** Private application capability; Play's generated loopback types verify the concrete RPC stub. */
 export type MatchRoomClient = Pick<
   MatchRoom,
   'initialize' | 'discard' | 'submitCommand' | 'getControls' | 'getProtocol' | 'getScore' | 'prepareArchive'
