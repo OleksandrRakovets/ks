@@ -3,6 +3,7 @@ import { SystemClock } from '@ks/core'
 import { exports } from 'cloudflare:workers'
 import { createRequestHandler, RouterContextProvider } from 'react-router'
 import * as v from 'valibot'
+import * as serverBuild from 'virtual:react-router/server-build'
 
 import { checkSuperadminAccess } from '@/features/access-gate/superadmin-access'
 import {
@@ -16,8 +17,9 @@ import { handleSparringMatchLiveRequest } from './sparring-match-live'
 
 export { MatchRoom } from '@ks/match-room'
 
+// Only Vite needs a reloadable build. React Router derives its routes on every request for callbacks.
 const requestHandler = createRequestHandler(
-  () => import('virtual:react-router/server-build'),
+  import.meta.env.KS_DEV_SERVER === true ? () => import('virtual:react-router/server-build') : serverBuild,
   import.meta.env.MODE,
 )
 
