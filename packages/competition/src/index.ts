@@ -6,3 +6,5 @@ export * from './protocol'
 export * from './match'
 
 export * from './correction'
+
+export * from './tournament/commands'

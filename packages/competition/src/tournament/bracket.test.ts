@@ -5,7 +5,6 @@ import * as v from 'valibot'
 
 import {
   BracketTemplate,
-  canChangeSlotOutcome,
   compatibleBracketFormats,
   createBracketDraw,
   evaluateBracket,
@@ -212,7 +211,7 @@ test('rejects corrupt assignments and duplicate, unknown, waiting or automatic o
     ).toThrow(InvalidBracketError)
 })
 
-test('LB1 double BYE waits for WB1 loser in LB2; edits follow both paths through automatic advances', () => {
+test('LB1 double BYE waits for WB1 loser in LB2; downstream follows both paths through automatic advances', () => {
   const seeds = createBracketDraw('16-4', entrants.slice(0, 9), manualDraw)
   const initial = evaluateBracket('16-4', seeds, [])
   expect(initial.slots[15]).toMatchObject({
@@ -229,16 +228,6 @@ test('LB1 double BYE waits for WB1 loser in LB2; edits follow both paths through
   expect(bracket.slots[19]).toMatchObject({ status: 'bye', winnerEntrantId: seeds[8] })
   expect(bracket.slots[23]?.status).toBe('ready')
   expect(findDownstreamSlots('16-4', 9)).toEqual([20, 21, 24, 25, 26, 27, 28, 29])
-  expect(canChangeSlotOutcome('16-4', seeds, results, [23], 9)).toBe(true)
-  expect(canChangeSlotOutcome('16-4', seeds, results, [9], 9)).toBe(false)
-  expect(canChangeSlotOutcome('16-4', seeds, results, [], 20)).toBe(false)
-
-  for (const slotNumber of [21, 24]) {
-    expect(canChangeSlotOutcome('16-4', seeds, results, [slotNumber], 9)).toBe(false)
-    expect(canChangeSlotOutcome('16-4', seeds, [...results, { slotNumber, winnerSide: 'B' }], [], 9)).toBe(
-      false,
-    )
-  }
 })
 
 test('manual BYEs at seeds 4 and 5 meet in R1 and feed both branches', () => {

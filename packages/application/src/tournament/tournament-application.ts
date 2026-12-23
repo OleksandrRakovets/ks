@@ -1,6 +1,8 @@
+import { completesTournament, decideTournamentCommand } from '@ks/competition'
 import {
   BracketSeedAssignments,
   createBracketDraw,
+  evaluateTournament,
   getBracketTemplate,
   InvalidBracketError,
   MatchCreationDefinition,
@@ -37,7 +39,7 @@ import {
   type TournamentView,
   UpdateTournamentSettingsInput,
 } from './contract'
-import { bracket, projectTournament, targets } from './projections'
+import { projectTournament, targets } from './projections'
 import type { SlotRecord, TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
 
@@ -275,15 +277,12 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const isLongPyramid = tournament.gameKey === 'free-pyramid-long'
 
       if (settings.roundTargets) {
-        const { slots } = getBracketTemplate(tournament.bracketFormat)
+        const decision = decideTournamentCommand(evaluateTournament(tournament), {
+          type: 'change-targets',
+          roundTargets: settings.roundTargets,
+        })
 
-        for (const match of tournament.matches) {
-          if (match.startedAt === null) continue
-          const key = slots[match.slotNumber - 1]!.roundKey
-          const target = settings.roundTargets[key]
-
-          if (target !== undefined && target !== tournament.roundTargets[key]) return fail('round-started')
-        }
+        if (!decision.ok) return decision
       }
 
       if (
@@ -361,15 +360,11 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!tournament) return missing
 
-      if (tournament.status !== 'active') return locked
-      const slot = bracket(tournament).evaluated?.slots[slotNumber - 1]
+      const decision = decideTournamentCommand(evaluateTournament(tournament), { type: 'start', slotNumber })
 
-      if (slot?.status !== 'ready' || slot.sides.A.kind !== 'entrant' || slot.sides.B.kind !== 'entrant')
-        return fail('slot-not-ready')
+      if (!decision.ok) return decision
       const now = clock.nowMs()
       const row = slotRecord(tournament, slotNumber, now)
-
-      if (row.liveMatchId) return fail('live-match-active')
       const parsed = v.safeParse(StartSlotLiveMatchInput, input)
 
       if (!parsed.success) return invalid
@@ -403,8 +398,8 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const result = await initializeMatch(
         deps,
         definition.output,
-        name(slot.sides.A.entrantId),
-        name(slot.sides.B.entrantId),
+        name(decision.entrants.A),
+        name(decision.entrants.B),
       )
 
       if (!result.ok) return result
@@ -441,11 +436,15 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!tournament) return missing
 
-      if (tournament.status !== 'active') return locked
+      const decision = decideTournamentCommand(evaluateTournament(tournament), {
+        type: 'edit-table',
+        slotNumber,
+      })
+
+      if (!decision.ok) return decision
       const parsed = v.safeParse(v.nullable(TableLabel), label)
 
-      if (!parsed.success || !getBracketTemplate(tournament.bracketFormat).slots[slotNumber - 1])
-        return invalid
+      if (!parsed.success) return invalid
 
       const saved = await store.saveSlot(tournament, {
         ...slotRecord(tournament, slotNumber, clock.nowMs()),
@@ -460,13 +459,16 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const tournament = await store.find(tournamentId)
 
       if (!tournament) return missing
-      const row = tournament.matches.find((match) => match.slotNumber === slotNumber)
 
-      if (!row?.liveMatchId || row.resultSource) return fail('no-live-match')
+      const decision = decideTournamentCommand(evaluateTournament(tournament), {
+        type: 'discard',
+        slotNumber,
+        liveMatchId,
+      })
 
-      if (row.liveMatchId !== liveMatchId) return fail('slot-changed')
+      if (!decision.ok) return decision
 
-      return discardMatch(deps, row.liveMatchId, tournament.gameKey)
+      return discardMatch(deps, liveMatchId, tournament.gameKey)
     },
 
     async recordManualSlotResult(
@@ -478,13 +480,12 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!tournament) return missing
 
-      if (tournament.status === 'draft') return locked
-      const now = clock.nowMs()
-      const row = slotRecord(tournament, slotNumber, now)
-
       const parsed = v.safeParse(RecordManualSlotResultInput, input)
 
-      if (!parsed.success) return invalid
+      // A draft takes no result, however it is spelled.
+      if (!parsed.success) return tournament.status === 'draft' ? locked : invalid
+      const now = clock.nowMs()
+      const row = slotRecord(tournament, slotNumber, now)
 
       const {
         liveMatchId,
@@ -495,23 +496,25 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         tableLabel = row.tableLabel,
       } = parsed.output
 
-      const { evaluated, canChange } = bracket(tournament)
-      const slot = evaluated?.slots[slotNumber - 1]
+      const decision = decideTournamentCommand(evaluateTournament(tournament), {
+        type: 'manual-result',
+        slotNumber,
+        winnerSide,
+        liveMatchId,
+      })
+
+      if (!decision.ok) return decision
 
       if (liveMatchId) {
-        if (row.liveMatchId !== liveMatchId || row.resultSource) return fail('slot-changed')
-
         // The guarded result write replaces the usual discard hook, which clears the start time.
         const withoutReset = { ...deps }
         delete withoutReset.onMatchDiscarded
         const discarded = await discardMatch(withoutReset, liveMatchId, tournament.gameKey)
 
         if (!discarded.ok) return fail('slot-changed')
-      } else if (slot?.status === 'completed') {
-        if (winnerSide !== slot.winnerSide && !canChange(slotNumber)) return fail('downstream-locked')
-      } else return fail(row.liveMatchId ? 'slot-changed' : 'no-live-match')
+      }
 
-      const saved = await finish(store, tournament, {
+      const saved = await finish(store, tournament, decision.completesTournament, {
         ...row,
         liveMatchId: liveMatchId ? null : row.liveMatchId,
         resultSource: 'manual',
@@ -530,11 +533,14 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const tournament = await store.find(tournamentId)
 
       if (!tournament) return missing
+
+      const decision = decideTournamentCommand(evaluateTournament(tournament), {
+        type: 'clear-result',
+        slotNumber,
+      })
+
+      if (!decision.ok) return decision
       const row = slotRecord(tournament, slotNumber, clock.nowMs())
-
-      if (!row.resultSource) return fail(row.liveMatchId ? 'live-match-active' : 'no-result')
-
-      if (!bracket(tournament).canChange(slotNumber)) return fail('downstream-locked')
       const saved = await store.saveSlot(tournament, { ...row, ...emptySlotFields }, 'active', null)
 
       return saved ? ok : fail('slot-changed')
@@ -607,13 +613,12 @@ export function tournamentHooks(
 
     onMatchFinished: (matchId, state, endedAt) =>
       sync(matchId, (tournament, row) => {
-        if (
-          tournament.status !== 'active' ||
-          bracket(tournament).evaluated?.slots[row.slotNumber - 1]?.status !== 'ready'
-        )
+        const evaluated = evaluateTournament(tournament)
+
+        if (tournament.status !== 'active' || evaluated.slots[row.slotNumber - 1]?.phase !== 'playing')
           throw new Error(`Unplayable linked slot ${row.slotNumber} for ${matchId}`)
 
-        return finish(store, tournament, {
+        return finish(store, tournament, completesTournament(evaluated, row.slotNumber), {
           ...row,
           updatedAt: clock.nowMs(),
           endedAt,
@@ -626,11 +631,7 @@ export function tournamentHooks(
   }
 }
 
-function finish(store: Storage, tournament: TournamentSnapshot, row: SlotRecord) {
-  const matches = tournament.matches.filter((match) => match.slotNumber !== row.slotNumber)
-  matches.push(row)
-  const complete = bracket(tournament, matches).evaluated!.isComplete
-
+function finish(store: Storage, tournament: TournamentSnapshot, complete: boolean, row: SlotRecord) {
   if (!complete) return store.saveSlot(tournament, row, 'active', null)
 
   return store.saveSlot(tournament, row, 'finished', tournament.endedAt ?? row.endedAt)

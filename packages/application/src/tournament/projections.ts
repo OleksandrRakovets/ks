@@ -1,6 +1,6 @@
+import { canChangeSlotOutcome } from '@ks/competition'
 import {
-  canChangeSlotOutcome,
-  evaluateBracket,
+  evaluateTournament,
   getBracketTemplate,
   type MatchScoreProjection,
   slotCriticalDepth,
@@ -11,27 +11,6 @@ import { registry } from '@ks/gameplay/definitions'
 import type { SupportedLocale } from '@ks/i18n'
 
 import type { SlotRecord, TournamentSnapshot } from './storage/records'
-
-export function bracket(tournament: TournamentSnapshot, matches = tournament.matches) {
-  const outcomes = matches.flatMap((match) =>
-    match.winnerSide ? [{ slotNumber: match.slotNumber, winnerSide: match.winnerSide }] : [],
-  )
-
-  const active = matches.flatMap((match) =>
-    match.liveMatchId && !match.resultSource ? [match.slotNumber] : [],
-  )
-
-  const evaluated = tournament.drawSeeds
-    ? evaluateBracket(tournament.bracketFormat, tournament.drawSeeds, outcomes)
-    : null
-
-  return {
-    evaluated,
-    canChange: (slotNumber: number) =>
-      !!tournament.drawSeeds &&
-      canChangeSlotOutcome(tournament.bracketFormat, tournament.drawSeeds, outcomes, active, slotNumber),
-  }
-}
 
 export function targets(tournament: TournamentSnapshot, slotNumber: number, row?: SlotRecord) {
   const round = getBracketTemplate(tournament.bracketFormat).slots[slotNumber - 1]!.roundKey
@@ -53,10 +32,10 @@ export function projectTournament(
 ) {
   const { matches, entrants, ...metadata } = tournament
   const template = getBracketTemplate(tournament.bracketFormat)
-  const { evaluated, canChange } = bracket(tournament)
+  const evaluated = evaluateTournament(tournament)
   const lastFinishedAt = new Map<TournamentEntrantId, number>()
 
-  const slots = (evaluated?.slots ?? []).map((slot) => {
+  const slots = (evaluated.bracket?.slots ?? []).map((slot) => {
     const slotNumber = slot.slotNumber
     const { winnerTo, loserTo } = template.slots[slotNumber - 1]!
     const row = matches.find((match) => match.slotNumber === slotNumber)
@@ -86,13 +65,13 @@ export function projectTournament(
       effectiveTargets: targets(tournament, slotNumber, row),
       startedAt: row?.startedAt ?? null,
       endedAt: row?.endedAt ?? null,
-      canChangeOutcome: slot.status === 'completed' && canChange(slotNumber),
+      canChangeOutcome: canChangeSlotOutcome(evaluated, slotNumber),
     } as const
   })
 
   const readySlots =
-    evaluated && tournament.status === 'active'
-      ? sortReadySlotsForDispatch(tournament.bracketFormat, evaluated)
+    evaluated.bracket && tournament.status === 'active'
+      ? sortReadySlotsForDispatch(tournament.bracketFormat, evaluated.bracket)
       : []
 
   const dispatchQueue = readySlots.flatMap(({ slotNumber }) => {
@@ -139,7 +118,7 @@ export function projectTournament(
     ),
     slots,
     dispatchQueue,
-    standings: (evaluated?.standings ?? []).map((standing) => {
+    standings: (evaluated.bracket?.standings ?? []).map((standing) => {
       const { displayName, memberNames } = entrants.find(
         (entrant) => entrant.entrantId === standing.entrantId,
       )!
