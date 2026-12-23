@@ -488,14 +488,19 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!parsed.success) return invalid
 
-      const {
-        liveMatchId,
+      const { liveMatchId, winnerSide, framesWonA, framesWonB, manualFrames, tableLabel } = parsed.output
+
+      const decided = (current: SlotRecord): SlotRecord => ({
+        ...current,
+        resultSource: 'manual',
+        tableLabel: tableLabel === undefined ? current.tableLabel : tableLabel,
         winnerSide,
         framesWonA,
         framesWonB,
-        manualFrames,
-        tableLabel = row.tableLabel,
-      } = parsed.output
+        manualFrames: manualFrames ?? null,
+        endedAt: current.endedAt ?? now,
+        updatedAt: now,
+      })
 
       const decision = decideTournamentCommand(evaluateTournament(tournament), {
         type: 'manual-result',
@@ -513,19 +518,31 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         const discarded = await discardMatch(withoutReset, liveMatchId, tournament.gameKey)
 
         if (!discarded.ok) return fail('slot-changed')
+
+        // The room arbitrates against the referee first. The match can no longer change, so retry the
+        // D1 write when another edit wins the revision.
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const latest = await linked(store, liveMatchId)
+
+          if (!latest) break
+
+          const current = decideTournamentCommand(evaluateTournament(latest.tournament), {
+            type: 'manual-result',
+            slotNumber,
+            winnerSide,
+            liveMatchId,
+          })
+
+          if (!current.ok) break
+          const settled = { ...decided(latest.row), liveMatchId: null }
+
+          if (await finish(store, latest.tournament, current.completesTournament, settled)) return ok
+        }
+
+        return fail('slot-changed')
       }
 
-      const saved = await finish(store, tournament, decision.completesTournament, {
-        ...row,
-        liveMatchId: liveMatchId ? null : row.liveMatchId,
-        resultSource: 'manual',
-        tableLabel,
-        winnerSide,
-        framesWonA,
-        framesWonB,
-        manualFrames: manualFrames ?? null,
-        endedAt: row.endedAt ?? now,
-      })
+      const saved = await finish(store, tournament, decision.completesTournament, decided(row))
 
       return saved ? ok : fail('slot-changed')
     },
@@ -581,27 +598,18 @@ export function tournamentHooks(
   store: Storage,
   clock: Clock,
 ): Required<Pick<SparringDependencies, 'tournamentLinks' | 'onMatchFinished' | 'onMatchDiscarded'>> {
-  async function linked(matchId: MatchId) {
-    const link = (await store.links([matchId])).get(matchId)
-
-    if (!link) return null
-    const tournament = await store.find(link.tournamentId)
-    const row = tournament?.matches.find((match) => match.liveMatchId === matchId && !match.resultSource)
-
-    return tournament && row ? { tournament, row } : null
-  }
-
   async function sync(
     matchId: MatchId,
     save: (tournament: TournamentSnapshot, row: SlotRecord) => Promise<boolean>,
   ) {
     for (let attempt = 0; attempt < 3; attempt++) {
-      const current = await linked(matchId)
+      const current = await linked(store, matchId)
 
       if (!current || (await save(current.tournament, current.row))) return
     }
 
-    if (await linked(matchId)) throw new Error(`Tournament changed repeatedly during sync of ${matchId}`)
+    if (await linked(store, matchId))
+      throw new Error(`Tournament changed repeatedly during sync of ${matchId}`)
   }
 
   return {
@@ -630,6 +638,17 @@ export function tournamentHooks(
         })
       }),
   }
+}
+
+/** The slot still awaiting this Match's result. */
+async function linked(store: Storage, matchId: MatchId) {
+  const link = (await store.links([matchId])).get(matchId)
+
+  if (!link) return null
+  const tournament = await store.find(link.tournamentId)
+  const row = tournament?.matches.find((match) => match.liveMatchId === matchId && !match.resultSource)
+
+  return tournament && row ? { tournament, row } : null
 }
 
 function finish(store: Storage, tournament: TournamentSnapshot, complete: boolean, row: SlotRecord) {
