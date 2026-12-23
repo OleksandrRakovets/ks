@@ -501,12 +501,10 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       if (liveMatchId) {
         if (row.liveMatchId !== liveMatchId || row.resultSource) return fail('slot-changed')
 
-        // The guarded result write replaces the usual discard hook, which clears the start time.
-        const withoutReset = { ...deps }
-        delete withoutReset.onMatchDiscarded
-        const discarded = await discardMatch(withoutReset, liveMatchId, tournament.gameKey)
+        // A match that has already ended keeps its live result.
+        const room = await deps.matchRoomClient(liveMatchId).getScore()
 
-        if (!discarded.ok) return fail('slot-changed')
+        if (room._tag === 'finalizing') return fail('slot-changed')
       } else if (slot?.status === 'completed') {
         if (winnerSide !== slot.winnerSide && !canChange(slotNumber)) return fail('downstream-locked')
       } else return fail(row.liveMatchId ? 'slot-changed' : 'no-live-match')
@@ -523,7 +521,19 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         endedAt: row.endedAt ?? now,
       })
 
-      return saved ? ok : fail('slot-changed')
+      if (!saved) return fail('slot-changed')
+
+      // Discard only after the write commits, so a lost revision race keeps the match playable. The slot
+      // no longer links it, so the discard hook leaves this result alone.
+      if (liveMatchId) {
+        try {
+          await discardMatch(deps, liveMatchId, tournament.gameKey)
+        } catch (cleanupError) {
+          console.error({ event: 'tournament.cleanup-failed', matchId: liveMatchId, cleanupError })
+        }
+      }
+
+      return ok
     },
 
     async clearSlotResult(tournamentId: TournamentId, slotNumber: number) {
