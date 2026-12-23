@@ -2,7 +2,6 @@ import { type Control, opponentOf, type Seat } from '@ks/core'
 import { type StrilaBall, type StrilaGamePresentation } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import { controlEffect } from '@/features/sparring/match/renderers/control-copy'
 import { presentControls } from '@/features/sparring/match/renderers/control-presentation'
@@ -24,9 +23,10 @@ import {
 } from '@/features/sparring/match/renderers/types'
 import { type ControlPresentation, ControlStack } from '@/features/sparring/match/shell/control-stack'
 import { Takeover } from '@/features/sparring/match/shell/takeover'
+import { useTranslator } from '@/root'
 
 export function StrilaControlRenderer(props: MatchControlRendererProps<StrilaGamePresentation>) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const [selectedBalls, setSelectedBalls] = useState<StrilaBall[]>([])
   const { sections } = props
   const details = props.game.details

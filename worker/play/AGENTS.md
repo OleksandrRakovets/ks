@@ -60,6 +60,7 @@ The `worker/play` workspace is Play's single Cloudflare Worker deployable. It ow
 - Import `web` modules through the `@/` alias, never relative paths; only React Router's generated `./+types/*` imports stay relative. Oxlint enforces this.
 - Keep UI app-local. Generic primitives belong in `src/web/components/ui`, reusable product visuals with explicit props in `src/web/components`, and one-off UI with its feature owner.
 - UI copy goes through `@ks/i18n` keys and `t()`; add each message to both the `en` and `uk` resources. Game names come from the gameplay registry, and the curated shelf (below) keeps its copy in route-local JSX.
+- Get `t` from `useTranslator()` in `root.tsx`, a fixed translator per locale shared by concurrent requests; never change an instance's language. `react-i18next` is deliberately absent: its per-hook wrapper cost about 18% of warm tournament render CPU.
 - Browser code uses browser-safe contracts, not executable competition/gameplay entrypoints or application server dependencies.
 - Give each game an explicit Match route and Protocol route. The Match loader selects Control or Result from lifecycle; the stable URL does not encode lifecycle state.
 - Preserve distinct scoring and Protocol contracts. Play groups flat scoring controls into layout sections; game semantics remain in gameplay.

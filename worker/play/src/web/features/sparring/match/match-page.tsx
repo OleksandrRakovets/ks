@@ -1,7 +1,7 @@
 import { type Control, type ControlSections, groupControlsIntoSections, type MatchCommand } from '@ks/core'
 import type { GameKey, GamePresentationFor } from '@ks/gameplay/definitions'
+import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useFetcher } from 'react-router'
 
 import { matchCommandForm, useControlLiveRevalidation } from '@/features/sparring/match/live'
@@ -21,6 +21,7 @@ import type {
   FinishedMatchData,
   MatchPageData,
 } from '@/features/sparring/match/types'
+import { useTranslator } from '@/root'
 
 export function MatchPage<K extends GameKey>(props: {
   data: MatchPageData<K>
@@ -37,7 +38,7 @@ function ControlPage<K extends GameKey>(props: {
   data: ActiveMatchData<K>
   renderer: (props: MatchControlRendererProps<GamePresentationFor<K>>) => ReactNode
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const fetcher = useFetcher<ControlActionData>()
   const discardFetcher = useFetcher<ControlActionData>()
   const discarding = discardFetcher.state !== 'idle'
@@ -95,7 +96,7 @@ function ControlPage<K extends GameKey>(props: {
 }
 
 function ResultPage({ data }: { data: FinishedMatchData }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <FinishedSurface active="primary" data={data} footer={<RematchLink data={data} />}>
@@ -110,7 +111,7 @@ function ResultPage({ data }: { data: FinishedMatchData }) {
  */
 function BetweenFramesControls(props: {
   sections: ControlSections
-  t: ReturnType<typeof useTranslation>['t']
+  t: TFunction
   submitting: boolean
   onSubmit: (command: MatchCommand) => void
 }) {
@@ -124,10 +125,7 @@ function BetweenFramesControls(props: {
   )
 }
 
-function betweenFramesControlPresentation(
-  t: ReturnType<typeof useTranslation>['t'],
-  control: Control,
-): ControlPresentation {
+function betweenFramesControlPresentation(t: TFunction, control: Control): ControlPresentation {
   const label = controlLabel(t, control)
 
   return {

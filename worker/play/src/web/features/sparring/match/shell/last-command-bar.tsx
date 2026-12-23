@@ -1,19 +1,19 @@
 import type { LastCommandPresentation } from '@ks/application'
 import type { MatchCommand } from '@ks/core'
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 
 import { CorrectionIcon } from '@/components/correction-icon'
 import { StrilaBall } from '@/components/strila-ball'
 import { protocolRowLabel } from '@/features/sparring/match/protocol/protocol-copy'
 import { matchCommandFromControl } from '@/features/sparring/match/renderers/types'
+import { useTranslator } from '@/root'
 
 export function LastCommandBar(props: {
   entry: LastCommandPresentation
   submitting: boolean
   onSubmit: (command: MatchCommand) => void
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const { entry } = props
   const correction = entry.correction
 

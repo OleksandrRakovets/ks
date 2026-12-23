@@ -1,15 +1,14 @@
 import type { GameKey } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { Button } from '@/components/ui'
 import type { FinishedMatchData } from '@/features/sparring/match/types'
 import { matchSetupUrl } from '@/features/sparring/urls'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 
 export function RematchLink<K extends GameKey>(props: { data: FinishedMatchData<K> }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const locale = useRootLocale()
   const { data } = props
   const rackRollover = data.gameConfiguration?.rackRollover

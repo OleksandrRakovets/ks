@@ -3,7 +3,6 @@ import type { TournamentView } from '@ks/application'
 import type { TournamentEntrantId } from '@ks/core'
 import { keys } from '@ks/i18n'
 import { useEffect, useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { Badge, SegmentedNavigation, SegmentedNavigationLink } from '@/components/ui'
@@ -19,7 +18,7 @@ import {
 } from '@/features/tournament/presentation'
 import { type Entrant, SlotCard, type SlotCardContext } from '@/features/tournament/slot-card'
 import { localizedPath } from '@/i18n'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 
 type Round = TournamentView['template']['rounds'][number]
 
@@ -32,7 +31,7 @@ export function TournamentPage({
   tab: 'bracket' | 'live' | 'participants'
   round: Round | null
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const { template } = tournament
   const slots = useLiveSlots(tournament.slots, tournament.status === 'active')
 
@@ -191,7 +190,7 @@ function RoundNavigation({
   slots: readonly TournamentSlot[]
   base: string
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   const firstRounds = (['upper', 'lower', 'playoff'] as const).flatMap((section) =>
     rounds.filter((r) => r.section === section).slice(0, 1),
@@ -240,7 +239,7 @@ function RoundNavigation({
 }
 
 function TournamentHeader({ tournament }: { tournament: TournamentView }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const count = tournament.entrants.length
 
   return (
@@ -281,7 +280,7 @@ function LiveTab({
   slots: readonly TournamentSlot[]
   context: SlotCardContext
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const live = slots.filter((s) => slotPhase(s) === 'live')
   const ready = tournament.dispatchQueue.map((q) => slots[q.slotNumber - 1])
 
@@ -322,7 +321,7 @@ function StandingsTab({
   tournament: TournamentView
   entrants: ReadonlyMap<TournamentEntrantId, Entrant>
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const bySeed = [...tournament.entrants].sort((a, b) => (a.seed ?? 0) - (b.seed ?? 0))
   const pairs = tournament.entrantMode === 'pairs'
 

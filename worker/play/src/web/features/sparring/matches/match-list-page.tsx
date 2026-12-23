@@ -7,7 +7,6 @@ import {
 import type { MatchId } from '@ks/core'
 import { keys } from '@ks/i18n'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Link, useRevalidator } from 'react-router'
 import * as v from 'valibot'
 
@@ -18,7 +17,7 @@ import { LiveListController } from '@/features/sparring/matches/live-list-contro
 import { presentMatchCard } from '@/features/sparring/matches/match-card-presentation'
 import { finishedMatchesUrl, matchUrl } from '@/features/sparring/urls'
 import { localizedPath } from '@/i18n'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 
 type MatchListView = 'live' | 'finished'
 
@@ -78,7 +77,7 @@ function MatchListContent({
   page: MatchListPageData
   matches: readonly MatchListEntry[]
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const locale = useRootLocale()
 
   return (
@@ -113,7 +112,7 @@ function FinishedDayNavigation({
   locale: 'uk' | 'en'
   heading?: boolean
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   const date = page.day
   const label = page.isToday ? t(keys.match.sparring.today) : localDateLabel(date)
@@ -175,7 +174,7 @@ function DayArrow({ forward = false }: { forward?: boolean }) {
 }
 
 function MatchListViewToggle({ view, locale }: { view: MatchListView; locale: 'uk' | 'en' }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <SegmentedNavigation aria-label={t(keys.match.sparring.views)}>
@@ -202,7 +201,7 @@ function MatchGrid({ children }: { children: React.ReactNode }) {
 }
 
 function MatchRow({ match, locale }: { match: MatchListEntry; locale: 'uk' | 'en' }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const card = presentMatchCard(match)
   const winner = match.score.winnerSeat
 
@@ -277,7 +276,7 @@ function TournamentLine({
   tournament: NonNullable<MatchListEntry['tournament']>
   showTable: boolean
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <div className="mb-3 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-border pb-3 text-muted-foreground">

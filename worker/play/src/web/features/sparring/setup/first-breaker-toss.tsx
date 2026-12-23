@@ -1,8 +1,8 @@
 import type { Seat } from '@ks/core'
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 
 import { SeatChoiceToss } from '@/components/seat-choice-toss'
+import { useTranslator } from '@/root'
 
 type FirstBreakerFieldProps = {
   playerNames: { A: string; B: string }
@@ -15,7 +15,7 @@ export function FirstBreakerField(props: FirstBreakerFieldProps) {
 }
 
 function FirstBreakerToss(props: FirstBreakerFieldProps) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <section className="rounded-lg border border-border p-3" aria-labelledby="first-breaker-heading">

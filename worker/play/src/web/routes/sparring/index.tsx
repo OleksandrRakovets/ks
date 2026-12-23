@@ -1,12 +1,11 @@
 import type { GameKey } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 import { data, Link, useLoaderData } from 'react-router'
 
 import { Page } from '@/components/page'
 import { Badge, Card, CardFooter, CardHeader, CardTitle } from '@/components/ui'
 import { matchSetupUrl } from '@/features/sparring/urls'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 import { consumeNotice, type Notice } from '@/server/notice.server'
 
 import type { Route } from './+types/index'
@@ -135,7 +134,7 @@ function EnglishSparringIndex(props: { notice: Notice | null }) {
 const noticeCopy = { 'match-discarded': keys.match.sparring.matchDiscarded } satisfies Record<Notice, string>
 
 function NoticeBar(props: { notice: Notice | null }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   if (props.notice === null) return null
 

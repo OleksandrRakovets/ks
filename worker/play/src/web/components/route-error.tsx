@@ -1,11 +1,10 @@
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 import { isRouteErrorResponse, Link, useRevalidator, useRouteError } from 'react-router'
 
 import { Button } from '@/components/ui'
 import { cn } from '@/components/ui/utils'
 import { localizedPath } from '@/i18n'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 
 /** Whether the nearest route error is a genuine 404 rather than a possibly transient failure. */
 export function useRouteErrorIsNotFound(): boolean {
@@ -19,7 +18,7 @@ export function useRouteErrorIsNotFound(): boolean {
  * it never replays a Command POST.
  */
 export function RouteError({ className }: { className?: string }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const notFound = useRouteErrorIsNotFound()
   const locale = useRootLocale()
   const { revalidate, state } = useRevalidator()
