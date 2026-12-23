@@ -7,7 +7,7 @@ import {
 } from '@ks/competition'
 import { newCommandId, newMatchId, PlayerRef, UnixEpochMilliseconds } from '@ks/core'
 import { runInDurableObject } from 'cloudflare:test'
-import { env } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import * as v from 'valibot'
 import { expect, test } from 'vitest'
 
@@ -38,7 +38,7 @@ test('stores validated values and compares durable Command retries semantically'
     command: { type: 'shot', payload: { ball: 4, seat: 'A' } },
   }
 
-  await runInDurableObject(env.MATCH_ROOM.getByName(matchId), (_room, state) => {
+  await runInDurableObject(exports.MatchRoom.getByName(matchId), (_room, state) => {
     const storage = new MatchStorage(state.storage)
     storage.migrate()
     expect(storage.optionalMatchRecord).toBeNull()
@@ -73,7 +73,7 @@ test('stores validated values and compares durable Command retries semantically'
 
 test('SQLite rejects incomplete checkpoint predecessors and paired player references', async () => {
   const matchId = newMatchId()
-  const stub = env.MATCH_ROOM.getByName(matchId)
+  const stub = exports.MatchRoom.getByName(matchId)
   await stub.initialize({ ...request, matchId, controlSecret, createdAt })
 
   await runInDurableObject(stub, (_room, state) => {
@@ -106,7 +106,7 @@ test('SQLite rejects incomplete checkpoint predecessors and paired player refere
 
 test('reads complete durable Protocol independently of old command payloads', async () => {
   const matchId = newMatchId()
-  const stub = env.MATCH_ROOM.getByName(matchId)
+  const stub = exports.MatchRoom.getByName(matchId)
   await stub.initialize({ ...request, matchId, controlSecret, createdAt })
 
   const commands = [
@@ -173,7 +173,7 @@ test('reads complete durable Protocol independently of old command payloads', as
 test('rejects multiple Match rows as corrupt authority', async () => {
   const matchId = newMatchId()
   const otherMatchId = newMatchId()
-  const stub = env.MATCH_ROOM.getByName(matchId)
+  const stub = exports.MatchRoom.getByName(matchId)
   await stub.initialize({ ...request, matchId, controlSecret, createdAt })
   await runInDurableObject(stub, (_room, state) => {
     const otherConfig = buildMatchConfig(otherMatchId, request)

@@ -12,7 +12,7 @@
     "@ks/play": "workspace:*",
     "@playwright/test": "^1.64.1",
     "@types/node": "catalog:",
-    "typescript": "catalog:",
-    "wrangler": "catalog:"
+    "cf": "catalog:",
+    "typescript": "catalog:"
   }
 }

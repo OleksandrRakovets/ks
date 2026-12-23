@@ -7,7 +7,7 @@
     "dev": "react-router dev",
     "build": "react-router build",
     "preview": "vite preview",
-    "typegen": "wrangler types --config wrangler.jsonc && react-router typegen",
+    "typegen": "cf workers types --output worker-configuration.d.ts && react-router typegen",
     "test": "bun test --path-ignore-patterns='**/*.integration.test.ts'"
   },
   "dependencies": {
@@ -30,16 +30,15 @@
     "valibot": "catalog:"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.67.0",
-    "@cloudflare/workers-types": "catalog:",
+    "@cloudflare/vite-plugin": "^2.2.1",
     "@react-router/dev": "^8.5.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "cf": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "wrangler": "catalog:"
+    "vite": "catalog:"
   }
 }

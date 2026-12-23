@@ -1,6 +1,6 @@
 import { newCommandId, newMatchId } from '@ks/core'
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test'
-import { env } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
 
 import {
@@ -49,7 +49,7 @@ test('updates the compact score with each accepted command and restores it after
 
   expect(await stub.getScore()).toEqual(afterPot)
   await evictDurableObject(stub)
-  expect(await env.MATCH_ROOM.getByName(matchId).getScore()).toEqual(afterPot)
+  expect(await exports.MatchRoom.getByName(matchId).getScore()).toEqual(afterPot)
 })
 
 test('reads score and receipts but rejects rich reads with a damaged checkpoint', async () => {
@@ -60,7 +60,7 @@ test('reads score and receipts but rejects rich reads with a damaged checkpoint'
     state.storage.sql.exec("UPDATE checkpoints SET aggregate_json = '{}' WHERE seq = 1")
   })
   await evictDurableObject(stub)
-  const restored = env.MATCH_ROOM.getByName(matchId)
+  const restored = exports.MatchRoom.getByName(matchId)
   expect(await restored.getScore()).toMatchObject({ _tag: 'active', latestSeq: 1 })
   expect(await restored.submitCommand(accepted)).toMatchObject({ _tag: 'accepted', acceptedSeq: 1 })
   expect(
@@ -88,7 +88,7 @@ test('reads score and receipts but rejects rich reads with a damaged checkpoint'
 
 test('persists award and next preparation in one acceptance through retries and eviction', async () => {
   const matchId = newMatchId()
-  const stub = env.MATCH_ROOM.getByName(matchId)
+  const stub = exports.MatchRoom.getByName(matchId)
   await stub.initialize({
     ...initialization(matchId),
     targets: {
@@ -108,7 +108,7 @@ test('persists award and next preparation in one acceptance through retries and 
     command: { type: 'pot.record', seat: 'A', pottedBallCount: 1 },
   })
   await evictDurableObject(stub)
-  const restored = env.MATCH_ROOM.getByName(matchId)
+  const restored = exports.MatchRoom.getByName(matchId)
   expect(await restored.getControls()).toMatchObject({
     _tag: 'active',
     latestSeq: 3,
@@ -166,7 +166,7 @@ test('persists award and next preparation in one acceptance through retries and 
     ).toBe(5)
   })
   await evictDurableObject(restored)
-  const next = env.MATCH_ROOM.getByName(matchId)
+  const next = exports.MatchRoom.getByName(matchId)
   expect(await next.submitCommand(award)).toEqual({ _tag: 'accepted', acceptedSeq: 4, endsMatch: false })
   expect(await next.getProtocol()).toEqual(protocol)
   expect(await next.getControls()).toEqual(controls)

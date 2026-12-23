@@ -1,8 +1,7 @@
-/** Worker-only Durable Object implementation exported through Play's generated binding. */
+/** Worker-only Durable Object exported by Play. */
 import { type MatchCommand } from '@ks/core'
 import { DurableObject } from 'cloudflare:workers'
 
-import type { Env } from './env'
 import { LiveConnectionHandler } from './live/live-connection-handler'
 import { ActiveMatchHandler } from './match/active-match-handler'
 import { DiscardedMatchHandler } from './match/discarded-match-handler'
@@ -10,11 +9,11 @@ import { FinalizingMatchHandler } from './match/finalizing-match-handler'
 import { initializeMatch, type InitializeMatchInput } from './match/initialize-match'
 import { MatchStorage } from './storage/match-storage'
 
-export class MatchRoom extends DurableObject<Env> {
+export class MatchRoom extends DurableObject {
   readonly #storage: MatchStorage
   readonly #liveConnections: LiveConnectionHandler
 
-  constructor(ctx: DurableObjectState, env: Env) {
+  constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env)
     this.#storage = new MatchStorage(ctx.storage)
     this.#liveConnections = new LiveConnectionHandler(ctx)

@@ -1,5 +1,6 @@
 import { createApplication } from '@ks/application/server'
 import { SystemClock } from '@ks/core'
+import { exports } from 'cloudflare:workers'
 import { createRequestHandler, RouterContextProvider } from 'react-router'
 import * as v from 'valibot'
 import * as serverBuild from 'virtual:react-router/server-build'
@@ -28,9 +29,14 @@ const RequestTimeZone = v.optional(v.string())
 export default {
   async fetch(request: Request, env: Cloudflare.Env) {
     const requestTimeZone = v.parse(RequestTimeZone, request.cf?.timezone)
-    const application = createApplication(env, new SystemClock(requestTimeZone))
+
+    const application = createApplication(
+      { DB: env.DB, MATCH_ROOM: exports.MatchRoom },
+      new SystemClock(requestTimeZone),
+    )
+
     // Sparring Match WebSocket URLs are forwarded directly to the owning MatchRoom Durable Object.
-    const liveResponse = await handleSparringMatchLiveRequest(request, env, application)
+    const liveResponse = await handleSparringMatchLiveRequest(request, application)
 
     if (liveResponse) return liveResponse
 

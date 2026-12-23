@@ -1,6 +1,6 @@
 import { newCommandId } from '@ks/core'
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test'
-import { env } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
 
 import { captureRpcError, commenceCommand, initializedRoom, matchEndingCommand } from '../fixtures'
@@ -19,7 +19,7 @@ test('persists accepted and rejected outcomes and retries them after eviction', 
     endsMatch: false,
   })
   await evictDurableObject(stub)
-  const restored = env.MATCH_ROOM.getByName(matchId)
+  const restored = exports.MatchRoom.getByName(matchId)
   expect(await restored.submitCommand(rejected)).toEqual({
     _tag: 'rejected',
     reason: { code: 'wrong-breaker', expectedSeat: 'A' },
@@ -142,7 +142,7 @@ test('a match-ending retry still reports endsMatch while an earlier accepted ret
   expect(await stub.submitCommand(commenceCommand())).toEqual({ _tag: 'finalizing' })
 
   await evictDurableObject(stub)
-  const restored = env.MATCH_ROOM.getByName(matchId)
+  const restored = exports.MatchRoom.getByName(matchId)
   expect(await restored.submitCommand(endingCommand)).toEqual({
     _tag: 'accepted',
     acceptedSeq: 2,
@@ -179,7 +179,7 @@ test.each([false, true])(
     expect(await stub.submitCommand(commenceCommand())).toEqual(discarded)
 
     await evictDurableObject(stub)
-    const restored = env.MATCH_ROOM.getByName(matchId)
+    const restored = exports.MatchRoom.getByName(matchId)
     expect(await restored.discard()).toEqual(discarded)
     expect(await restored.submitCommand(matchEndingCommand())).toEqual(discarded)
     expect(await restored.getProtocol()).toEqual({ _tag: 'discarded' })

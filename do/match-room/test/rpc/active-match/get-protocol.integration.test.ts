@@ -1,13 +1,13 @@
 import { newCommandId, newMatchId } from '@ks/core'
 import { evictDurableObject } from 'cloudflare:test'
-import { env } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
 
 import { commenceCommand, initialization, initializedRoom, makeRoomFinalizing } from '../fixtures'
 
 test('returns Protocol at sequence zero and restores accepted entries after eviction', async () => {
   const matchId = newMatchId()
-  const stub = env.MATCH_ROOM.getByName(matchId)
+  const stub = exports.MatchRoom.getByName(matchId)
   await stub.initialize({ ...initialization(matchId), gameKey: 'strila-v2' })
   expect(await stub.getProtocol()).toMatchObject({
     _tag: 'active',
@@ -25,7 +25,7 @@ test('returns Protocol at sequence zero and restores accepted entries after evic
   expect(warm).not.toHaveProperty('controls')
   expect(warm).toMatchObject({ game: { gameKey: 'strila-v2' } })
   await evictDurableObject(stub)
-  const restored = await env.MATCH_ROOM.getByName(matchId).getProtocol()
+  const restored = await exports.MatchRoom.getByName(matchId).getProtocol()
   expect(restored).toEqual(warm)
   expect(restored).not.toHaveProperty('controls')
   expect(restored).toMatchObject({
@@ -54,7 +54,7 @@ test('serves finalizing state and complete Protocol directly after eviction', as
   const { matchId, stub } = await initializedRoom()
   await makeRoomFinalizing(stub)
   await evictDurableObject(stub)
-  const protocol = await env.MATCH_ROOM.getByName(matchId).getProtocol()
+  const protocol = await exports.MatchRoom.getByName(matchId).getProtocol()
 
   if (protocol._tag !== 'finalizing') throw new Error('Expected finalizing Protocol')
   expect(

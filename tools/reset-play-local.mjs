@@ -7,8 +7,8 @@ const ROOT = process.cwd()
 // Play's local data only: its D1 databases and the MatchRoom namespace (Miniflare names it
 // `<worker>-<class>`; the Worker is `ks`). Cache, logs, traces, and other apps' state stay.
 const PLAY_STORAGE_DIRECTORIES = [
-  'worker/play/.wrangler/state/v3/d1',
-  'worker/play/.wrangler/state/v3/do/ks-MatchRoom',
+  'worker/play/.cloudflare/state/v3/d1',
+  'worker/play/.cloudflare/state/v3/do/ks-MatchRoom',
 ]
 
 for (const directory of PLAY_STORAGE_DIRECTORIES) {

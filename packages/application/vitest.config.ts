@@ -28,7 +28,7 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       main: '../../do/match-room/src/MatchRoom.ts',
-      wrangler: { configPath: '../../worker/play/wrangler.jsonc' },
+      config: '../../worker/play/cloudflare.config.ts',
       miniflare: {
         bindings: { TEST_MIGRATIONS: migrations },
       },

@@ -1,10 +1,20 @@
-import { cloudflare } from '@cloudflare/vite-plugin'
+import { cloudflare, type PluginConfig } from '@cloudflare/vite-plugin'
 import { reactRouter } from '@react-router/dev/vite'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
 /** Logged by the bypass in src/web/features/access-gate/superadmin-access.ts; its presence in emitted code means the branch survived. */
 const superadminBypassMarker = 'Superadmin Access bypassed by the Vite dev server'
+
+const cloudflareOptions: PluginConfig = { viteEnvironment: { name: 'ssr' } }
+
+/** Browser E2E servers (packages/play-e2e) point preview at a disposable store; normal dev and preview keep `.cloudflare/state`. */
+const e2eStatePath = process.env.KS_E2E_STATE_PATH
+
+if (e2eStatePath !== undefined) {
+  cloudflareOptions.persistState = { path: e2eStatePath }
+  cloudflareOptions.inspectorPort = false
+}
 
 export default defineConfig(({ command }) => ({
   define: {
@@ -17,9 +27,7 @@ export default defineConfig(({ command }) => ({
     tsconfigPaths: true,
   },
   plugins: [
-    cloudflare({
-      viteEnvironment: { name: 'ssr' },
-    }),
+    cloudflare(cloudflareOptions),
     tailwindcss(),
     reactRouter(),
     {

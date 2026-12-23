@@ -1,13 +1,13 @@
 import { newMatchId } from '@ks/core'
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test'
-import { env } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
 
 import { captureRpcError, initialization, initializedRoom } from './fixtures'
 
 test('initializes at sequence zero and repeats identical initialization idempotently', async () => {
   const matchId = newMatchId()
-  const stub = env.MATCH_ROOM.getByName(matchId)
+  const stub = exports.MatchRoom.getByName(matchId)
   expect(await stub.initialize(initialization(matchId))).toEqual({ _tag: 'initialized', matchId })
   expect(await stub.initialize(initialization(matchId))).toEqual({ _tag: 'initialized', matchId })
   expect(await stub.getControls()).toMatchObject({
@@ -39,7 +39,7 @@ test('initializes at sequence zero and repeats identical initialization idempote
 
 test('rejects routed identity mismatch and conflicting initialization', async () => {
   const matchId = newMatchId()
-  const stub = env.MATCH_ROOM.getByName(matchId)
+  const stub = exports.MatchRoom.getByName(matchId)
   expect(
     (
       await captureRpcError(async () => {
@@ -58,7 +58,7 @@ test('rejects routed identity mismatch and conflicting initialization', async ()
 test('reconstructs active Controls after eviction without reinitializing', async () => {
   const { matchId, stub } = await initializedRoom()
   await evictDurableObject(stub)
-  const restored = env.MATCH_ROOM.getByName(matchId)
+  const restored = exports.MatchRoom.getByName(matchId)
   const controls = await restored.getControls()
   expect(controls).toMatchObject({
     _tag: 'active',

@@ -1,6 +1,6 @@
 import { newCommandId, newMatchId } from '@ks/core'
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test'
-import { env } from 'cloudflare:workers'
+import { exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
 
 import { commenceCommand, initialization, initializedRoom } from '../fixtures'
@@ -63,7 +63,7 @@ test('restores a correction and its original command after eviction', async () =
     reason: { code: 'correction-not-available' },
   })
   await evictDurableObject(stub)
-  const restored = env.MATCH_ROOM.getByName(matchId)
+  const restored = exports.MatchRoom.getByName(matchId)
   expect(await restored.getControls()).toEqual(controls)
   expect(await restored.getProtocol()).toEqual(protocol)
   expect(await restored.submitCommand(second)).toEqual({
@@ -102,7 +102,7 @@ test('continues correcting earlier commands after eviction and keeps every corre
     }),
   ).toMatchObject({ _tag: 'accepted', acceptedSeq: 5 })
   await evictDurableObject(stub)
-  const restored = env.MATCH_ROOM.getByName(matchId)
+  const restored = exports.MatchRoom.getByName(matchId)
 
   for (const [index, target] of pots.slice(0, 2).reverse().entries()) {
     expect(
@@ -174,7 +174,7 @@ test('restores alternating commands and corrections after eviction', async () =>
     ])
   })
   await evictDurableObject(stub)
-  const restored = env.MATCH_ROOM.getByName(matchId)
+  const restored = exports.MatchRoom.getByName(matchId)
   expect(await restored.getControls()).toEqual(controls)
   expect(await restored.getProtocol()).toEqual(protocol)
   expect(
@@ -252,7 +252,7 @@ test('corrects across intervening correction checkpoints without replaying them'
 
 test('persists a multi-entry correction batch and continues correcting after eviction', async () => {
   const matchId = newMatchId()
-  const stub = env.MATCH_ROOM.getByName(matchId)
+  const stub = exports.MatchRoom.getByName(matchId)
   await stub.initialize({
     ...initialization(matchId),
     gameKey: 'strila-v2',
@@ -294,7 +294,7 @@ test('persists a multi-entry correction batch and continues correcting after evi
     ],
   })
   await evictDurableObject(stub)
-  const restored = env.MATCH_ROOM.getByName(matchId)
+  const restored = exports.MatchRoom.getByName(matchId)
   expect(await restored.getProtocol()).toEqual(protocol)
   expect(
     await restored.submitCommand({

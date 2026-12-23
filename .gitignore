@@ -11,7 +11,9 @@ build/
 **/worker-configuration.d.ts
 
 # Tooling
-.wrangler/
+.cloudflare/
+**/.cloudflare/
+# Local state from before the cf migration
 **/.wrangler/
 **/*.tsbuildinfo
 .vite/

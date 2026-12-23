@@ -9,7 +9,7 @@ Browser
   -> Play Worker (React Router and React)
        -> application
             -> D1
-            -> internal MATCH_ROOM binding
+            -> exports.MatchRoom loopback namespace
                  -> named MatchRoom Durable Object
                       -> per-match SQLite
 ```

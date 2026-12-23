@@ -1,10 +1,11 @@
 # Browser E2E tests
 
 Playwright Test drives real browsers against the built Play Worker. Each Playwright worker
-runs `wrangler dev --no-bundle` on Play's build output (`worker/play/build/server/wrangler.json`,
-the bundle and configuration a deploy uploads) with its own disposable D1 and MatchRoom store,
-so the real routes, D1 adapters, MatchRoom, WebSockets, and React Router run with no
-application/repository mocks. Play's own Vite config has no test-specific options.
+runs Play's `vite preview` on its Build Output (`worker/play/.cloudflare/output/v1/`, the bundle,
+assets and configuration a deploy uploads) with its own disposable D1 and MatchRoom store, so
+the real routes, D1 adapters, MatchRoom, WebSockets, and React Router run with no
+application/repository mocks. Play's Vite config has one test hook: `KS_E2E_STATE_PATH` moves
+local persistence to that store.
 
 ## Run
 
@@ -37,10 +38,10 @@ report. Both directories are ignored by Git.
   and a `page` whose clock is installed before page code runs. Every test still gets a new
   context and page; tests use distinct matches and share their worker's store.
 - `*.e2e.ts` files are Playwright tests; Bun's unit runner does not collect them.
-- `startServer()` (test/server.ts) applies migrations and starts Wrangler with the same
-  `--persist-to` temp directory, on an OS-chosen loopback port, as its own process group.
-  Teardown stops Wrangler and its workerd children, then deletes the store; the developer's
-  `.wrangler` state is never used.
+- `startServer()` (test/server.ts) applies migrations with `cf d1 migrations apply --local` and
+  starts `vite preview` on the same temp directory, on an OS-chosen loopback port, as its own
+  process group with a private dev registry. Teardown stops Vite and its workerd children, then
+  deletes the store; the developer's `.cloudflare/state` and running dev server are never used.
 - `empty-list.e2e.ts` starts a second server for its own empty store, because the list's
   empty state is unreachable once other files create matches.
 - `http.e2e.ts` uses only Playwright's `request` fixture for HTTP contracts that need no page.
@@ -91,9 +92,11 @@ WebKit.
 
 Most long-schedule cases accelerate the page clock and dispatch **synthetic** return hints,
 which makes coalescing deterministic but does not reproduce OS app switching. D1 and MatchRoom
-always run on real time; the page clock moves only the browser. Local workerd can hold a socket's TCP
-connection open for seconds after its closing handshake (workerd#7566), so tests assert that
-the page released its socket (`pageSockets`), not when the browser reports the close. Request-count assertions wait
+always run on real time; the page clock moves only the browser. Workerd can hold a hibernatable socket's
+TCP connection open for about 10 s after a server-initiated close when the client never sent a
+data frame (workerd#7566), and the Vite plugin's Node bridge delays the browser's close until
+then. Pages finish on the `live-ended` message instead, and tests assert that the page released
+its socket (`pageSockets`), not when the browser reports the close. Request-count assertions wait
 for a short real-time network quiet period, because absence cannot be awaited directly.
 
 Playwright's Linux WebKit is **not Safari on iOS**. Neither engine proves Safari's suggested-URL
