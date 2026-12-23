@@ -486,14 +486,19 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!parsed.success) return invalid
 
-      const {
-        liveMatchId,
+      const { liveMatchId, winnerSide, framesWonA, framesWonB, manualFrames, tableLabel } = parsed.output
+
+      const decided = (current: SlotRecord): SlotRecord => ({
+        ...current,
+        resultSource: 'manual',
+        tableLabel: tableLabel === undefined ? current.tableLabel : tableLabel,
         winnerSide,
         framesWonA,
         framesWonB,
-        manualFrames,
-        tableLabel = row.tableLabel,
-      } = parsed.output
+        manualFrames: manualFrames ?? null,
+        endedAt: current.endedAt ?? now,
+        updatedAt: now,
+      })
 
       const { evaluated, canChange } = bracket(tournament)
       const slot = evaluated?.slots[slotNumber - 1]
@@ -501,39 +506,31 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       if (liveMatchId) {
         if (row.liveMatchId !== liveMatchId || row.resultSource) return fail('slot-changed')
 
-        // A match that has already ended keeps its live result.
-        const room = await deps.matchRoomClient(liveMatchId).getScore()
+        // The guarded result write replaces the usual discard hook, which clears the start time.
+        const withoutReset = { ...deps }
+        delete withoutReset.onMatchDiscarded
+        const discarded = await discardMatch(withoutReset, liveMatchId, tournament.gameKey)
 
-        if (room._tag === 'finalizing') return fail('slot-changed')
-      } else if (slot?.status === 'completed') {
-        if (winnerSide !== slot.winnerSide && !canChange(slotNumber)) return fail('downstream-locked')
-      } else return fail(row.liveMatchId ? 'slot-changed' : 'no-live-match')
+        if (!discarded.ok) return fail('slot-changed')
 
-      const saved = await finish(store, tournament, {
-        ...row,
-        liveMatchId: liveMatchId ? null : row.liveMatchId,
-        resultSource: 'manual',
-        tableLabel,
-        winnerSide,
-        framesWonA,
-        framesWonB,
-        manualFrames: manualFrames ?? null,
-        endedAt: row.endedAt ?? now,
-      })
+        // The room arbitrates against the referee first. The match can no longer change, so retry the
+        // D1 write when another edit wins the revision.
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const latest = await linked(store, liveMatchId)
 
-      if (!saved) return fail('slot-changed')
+          if (!latest) break
 
-      // Discard only after the write commits, so a lost revision race keeps the match playable. The slot
-      // no longer links it, so the discard hook leaves this result alone.
-      if (liveMatchId) {
-        try {
-          await discardMatch(deps, liveMatchId, tournament.gameKey)
-        } catch (cleanupError) {
-          console.error({ event: 'tournament.cleanup-failed', matchId: liveMatchId, cleanupError })
+          if (await finish(store, latest.tournament, { ...decided(latest.row), liveMatchId: null })) return ok
         }
+
+        return fail('slot-changed')
       }
 
-      return ok
+      if (slot?.status !== 'completed') return fail(row.liveMatchId ? 'slot-changed' : 'no-live-match')
+
+      if (winnerSide !== slot.winnerSide && !canChange(slotNumber)) return fail('downstream-locked')
+
+      return (await finish(store, tournament, decided(row))) ? ok : fail('slot-changed')
     },
 
     async clearSlotResult(tournamentId: TournamentId, slotNumber: number) {
@@ -584,27 +581,18 @@ export function tournamentHooks(
   store: Storage,
   clock: Clock,
 ): Required<Pick<SparringDependencies, 'tournamentLinks' | 'onMatchFinished' | 'onMatchDiscarded'>> {
-  async function linked(matchId: MatchId) {
-    const link = (await store.links([matchId])).get(matchId)
-
-    if (!link) return null
-    const tournament = await store.find(link.tournamentId)
-    const row = tournament?.matches.find((match) => match.liveMatchId === matchId && !match.resultSource)
-
-    return tournament && row ? { tournament, row } : null
-  }
-
   async function sync(
     matchId: MatchId,
     save: (tournament: TournamentSnapshot, row: SlotRecord) => Promise<boolean>,
   ) {
     for (let attempt = 0; attempt < 3; attempt++) {
-      const current = await linked(matchId)
+      const current = await linked(store, matchId)
 
       if (!current || (await save(current.tournament, current.row))) return
     }
 
-    if (await linked(matchId)) throw new Error(`Tournament changed repeatedly during sync of ${matchId}`)
+    if (await linked(store, matchId))
+      throw new Error(`Tournament changed repeatedly during sync of ${matchId}`)
   }
 
   return {
@@ -634,6 +622,17 @@ export function tournamentHooks(
         })
       }),
   }
+}
+
+/** The slot still awaiting this Match's result. */
+async function linked(store: Storage, matchId: MatchId) {
+  const link = (await store.links([matchId])).get(matchId)
+
+  if (!link) return null
+  const tournament = await store.find(link.tournamentId)
+  const row = tournament?.matches.find((match) => match.liveMatchId === matchId && !match.resultSource)
+
+  return tournament && row ? { tournament, row } : null
 }
 
 function finish(store: Storage, tournament: TournamentSnapshot, row: SlotRecord) {

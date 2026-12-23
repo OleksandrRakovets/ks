@@ -102,22 +102,43 @@ test('discard restores readiness without awarding a result', async () => {
   expect((await read()).dispatchQueue[0]).toMatchObject({ slotNumber: 7, startedAt: null, liveMatchId: null })
 })
 
-test('a manual result that loses the revision race keeps the live match', async () => {
-  const { app, tournamentId, read, start, store, events } = await setup()
+test('a manual result survives concurrent edits that win the revision', async () => {
+  const { app, tournamentId, read, start, store, roomState } = await setup()
   const liveMatchId = await start(1)
-  // A concurrent organizer edit advanced the revision after this request read the tournament.
-  store.saveSlot = async () => false
+  const { saveSlot } = store
+  // Both edits land after the request read the tournament and before its first write.
+  store.saveSlot = async (...args) => {
+    store.saveSlot = saveSlot
+    await app.updateSlotTableLabel(tournamentId, 1, 'VIP 1')
+    await app.updateSlotTableLabel(tournamentId, 2, 'VIP 2')
+
+    return saveSlot(...args)
+  }
+
+  expect(await app.recordManualSlotResult(tournamentId, 1, { ...win, liveMatchId })).toEqual({ ok: true })
+  expect((await read()).slots.slice(0, 2)).toMatchObject([
+    { resultSource: 'manual', winnerSide: 'A', liveMatchId: null, tableLabel: 'VIP 1' },
+    { tableLabel: 'VIP 2' },
+  ])
+  expect(roomState.status).toBe('discarded')
+})
+
+test('a match the referee finished first rejects a manual result', async () => {
+  const { app, tournamentId, read, start, roomState } = await setup()
+  const liveMatchId = await start(1)
+  const before = (await read()).slots[0]
+  roomState.status = 'finalizing'
 
   expect(await app.recordManualSlotResult(tournamentId, 1, { ...win, liveMatchId })).toEqual({
     ok: false,
     reason: 'slot-changed',
   })
-  expect(events).not.toContain('discard')
-  expect((await read()).slots[0]).toMatchObject({ liveMatchId, resultSource: null })
+  expect((await read()).slots[0]).toEqual(before)
+  expect(roomState.status).toBe('finalizing')
 })
 
 test('a finalizing room stays read-only until archive, and a final can be corrected or reopened', async () => {
-  const { app, tournamentId, read, room, sparring, start } = await setup()
+  const { app, tournamentId, read, sparring, start } = await setup()
 
   for (let slotNumber = 1; slotNumber < 7; slotNumber++)
     expect(
@@ -138,16 +159,6 @@ test('a finalizing room stays read-only until archive, and a final can be correc
     ).ok,
   ).toBe(true)
   expect((await read()).slots[6]).toMatchObject({ liveScore: { winnerSeat: 'A' }, resultSource: null })
-  room.getScore = async () => ({
-    _tag: 'finalizing',
-    latestSeq: 2,
-    endedAt: transfer.endedAt,
-    score: projectMatchScore(transfer.finalState),
-  })
-  expect(await app.recordManualSlotResult(tournamentId, 7, { ...flip, liveMatchId: matchId })).toEqual({
-    ok: false,
-    reason: 'slot-changed',
-  })
   await sparring.submitMatchCommand(
     matchId,
     { source: 'match', commandId: newCommandId(), command: { type: 'frame.concede', seat: 'B' } },
@@ -181,6 +192,8 @@ test('a failed slot write discards the newly activated room and preserves the D1
   expect(events).toContain('discard')
 })
 
+type RoomState = { status: 'active' | 'finalizing' | 'discarded' }
+
 async function setup() {
   let snapshot: TournamentSnapshot
 
@@ -212,8 +225,10 @@ async function setup() {
     list: unused,
     delete: unused,
     saveSlot: async (before, row, status, endedAt) => {
+      if (before.revision !== snapshot.revision) return false
       snapshot = {
         ...snapshot,
+        revision: snapshot.revision + 1,
         status: status ?? before.status,
         endedAt: endedAt === undefined ? before.endedAt : endedAt,
         matches: [...snapshot.matches.filter((match) => match.slotNumber !== row.slotNumber), row],
@@ -236,10 +251,22 @@ async function setup() {
       ]),
   }
 
+  const roomState: RoomState = { status: 'active' }
+
   const room = selectedClient({
     initialize: async () => ({ _tag: 'initialized', matchId }),
-    discard: async () => ({ _tag: 'discarded', endedAt: transfer.endedAt }),
-    getScore: async () => ({ _tag: 'active', latestSeq: 1, score: projectMatchScore(transfer.finalState) }),
+    discard: async () => {
+      if (roomState.status === 'finalizing') return { _tag: 'finalizing' }
+      roomState.status = 'discarded'
+
+      return { _tag: 'discarded', endedAt: transfer.endedAt }
+    },
+    getScore: async () => ({
+      _tag: 'finalizing',
+      latestSeq: 2,
+      endedAt: transfer.endedAt,
+      score: projectMatchScore(transfer.finalState),
+    }),
     submitCommand: async () => ({ _tag: 'finalizing' }),
     prepareArchive: async () => transfer,
   })
@@ -286,5 +313,14 @@ async function setup() {
     return result.matchId
   }
 
-  return { app, tournamentId, read, start, store, events, room, sparring: createSparringApplication(deps) }
+  return {
+    app,
+    tournamentId,
+    read,
+    start,
+    store,
+    events,
+    roomState,
+    sparring: createSparringApplication(deps),
+  }
 }
