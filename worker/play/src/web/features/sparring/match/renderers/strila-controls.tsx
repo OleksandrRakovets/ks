@@ -1,7 +1,6 @@
 import type { Seat } from '@ks/core'
 import type { StrilaBall as StrilaBallValue } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 
 import { SeatChoiceToss } from '@/components/seat-choice-toss'
 import { StrilaBall } from '@/components/strila-ball'
@@ -10,6 +9,7 @@ import type {
   BallSetPresentation,
   RuleNotePresentation,
 } from '@/features/sparring/match/renderers/strila-presentation'
+import { useTranslator } from '@/root'
 
 export function BallSet(props: {
   presentation: BallSetPresentation
@@ -61,7 +61,7 @@ export function OpeningToss(props: {
   submitting: boolean
   onSelectedSeatChange: (seat: Seat | null) => void
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <section

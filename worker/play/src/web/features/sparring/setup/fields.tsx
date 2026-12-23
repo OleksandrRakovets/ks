@@ -1,7 +1,6 @@
 import type { BySeatNumber, Seat } from '@ks/core'
 import { keys } from '@ks/i18n'
 import { useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import {
   Button,
@@ -13,6 +12,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@/components/ui'
+import { useTranslator } from '@/root'
 
 export { FirstBreakerField } from '@/features/sparring/setup/first-breaker-toss'
 
@@ -29,7 +29,7 @@ export function PlayerNameFields(props: {
   isSeatANameInvalid: boolean
   isSeatBNameInvalid: boolean
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <section className="flex flex-col gap-2.5" aria-labelledby="players-heading">
@@ -91,7 +91,7 @@ function RecentPlayerDatalist(props: { id: string; suggestions: readonly string[
 }
 
 export function MatchTargetFramesField(props: { profile: MatchCreateProfile }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const inputRef = useRef<HTMLInputElement>(null)
 
   function stepTarget(direction: -1 | 1) {
@@ -154,7 +154,7 @@ export function FrameTargetFields(props: {
   maxValue: number
   isSingleFrame: boolean
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <section className="flex flex-col gap-2.5" aria-labelledby="target-heading">
@@ -180,7 +180,7 @@ export function FrameTargetFields(props: {
 }
 
 function TargetField(props: { seat: Seat; playerName: string; defaultValue: number; maxValue: number }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const id = `target${props.seat}`
 
   return (
@@ -204,7 +204,7 @@ function TargetField(props: { seat: Seat; playerName: string; defaultValue: numb
 }
 
 export function RackRolloverField(props: { profile: MatchCreateProfile }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const [value, setValue] = useState(() => props.profile.rackRollover?.defaultValue)
 
   if (!props.profile.rackRollover) return null

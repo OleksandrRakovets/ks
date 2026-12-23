@@ -2,14 +2,13 @@ import type { TournamentView } from '@ks/application'
 import type { Seat, TournamentEntrantId } from '@ks/core'
 import type { GameKey } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
 import { presentMatchCard } from '@/features/sparring/matches/match-card-presentation'
 import { matchUrl } from '@/features/sparring/urls'
 import { placeLabel, type SlotPhase, slotPhase, type TournamentSlot } from '@/features/tournament/presentation'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 
 export type Entrant = TournamentView['entrants'][number]
 
@@ -37,7 +36,7 @@ export function SlotCard({
   variant: 'list' | 'tree'
   crossBand?: (slotNumber: number) => boolean
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const phase = slotPhase(slot)
   const locale = useRootLocale()
   const tree = variant === 'tree'
@@ -142,7 +141,7 @@ export const TREE_CARD_HEIGHT = 75
 export const TREE_CARD_WIDTH = 254.8
 
 function ManualResult({ slot }: { slot: TournamentSlot }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <div className="text-muted-foreground">
@@ -173,7 +172,7 @@ function DestinationChip({
   loser: boolean
   onJump: (slotNumber: number) => void
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const arrow = loser ? '↓' : '→'
 
   if (to.kind === 'place') {
@@ -232,7 +231,7 @@ function SideRow({
   frame: number | undefined
   context: SlotCardContext
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const side = slot.sides[seat]
   const decided = slot.winnerSide !== null && phase === 'completed'
   const won = decided && slot.winnerSide === seat

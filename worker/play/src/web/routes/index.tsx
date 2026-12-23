@@ -1,15 +1,14 @@
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { BrandWordmark } from '@/components/brand-wordmark'
 import { BurgerMenu } from '@/components/burger-menu'
 import { Button } from '@/components/ui'
 import { localizedPath } from '@/i18n'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 
 export default function Index() {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const locale = useRootLocale()
 
   return (

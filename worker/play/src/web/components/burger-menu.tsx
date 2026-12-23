@@ -1,12 +1,11 @@
 import { keys } from '@ks/i18n'
 import type { SupportedLocale } from '@ks/i18n'
 import type { ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Link, useFetcher, useLocation } from 'react-router'
 
 import { Button, ResponsiveMenu, Separator, ToggleGroup, ToggleGroupItem } from '@/components/ui'
 import { localizedPath, pathForLocale } from '@/i18n'
-import { useRootLocale, useRootTheme } from '@/root'
+import { useRootLocale, useRootTheme, useTranslator } from '@/root'
 import type { AppTheme } from '@/theme'
 
 const THEME_OPTIONS: { value: AppTheme; labelKey: string }[] = [
@@ -25,7 +24,7 @@ export function BurgerMenu({ placement }: { placement?: 'header' | 'navigation' 
   const currentTheme = useRootTheme()
   const fetcher = useFetcher()
   const location = useLocation()
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   const sparringPath = localizedPath('/sparring/', currentLocale)
 

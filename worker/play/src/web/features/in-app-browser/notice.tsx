@@ -1,16 +1,16 @@
 import { keys } from '@ks/i18n'
 import { useId, useState, useSyncExternalStore } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui'
 import { cn } from '@/components/ui/utils'
+import { useTranslator } from '@/root'
 
 /**
  * Always server-rendered and hidden; the inline detection script's `<html>` attributes reveal it
  * and select the app instruction and device links before first paint.
  */
 export function InAppBrowserNotice({ fullHeight }: { fullHeight: boolean }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const titleId = useId()
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [copyUrl, setCopyUrl] = useState('')
