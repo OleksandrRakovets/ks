@@ -480,12 +480,13 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!tournament) return missing
 
-      const parsed = v.safeParse(RecordManualSlotResultInput, input)
-
-      // A draft takes no result, however it is spelled.
-      if (!parsed.success) return tournament.status === 'draft' ? locked : invalid
+      if (tournament.status === 'draft') return locked
       const now = clock.nowMs()
       const row = slotRecord(tournament, slotNumber, now)
+
+      const parsed = v.safeParse(RecordManualSlotResultInput, input)
+
+      if (!parsed.success) return invalid
 
       const {
         liveMatchId,

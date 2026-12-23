@@ -38,7 +38,8 @@ export type EvaluatedTournament = Pick<TournamentFacts, 'status' | 'bracketForma
     slots: readonly SlotLifecycle[]
   }>
 
-/** Evaluates the bracket once. Throws InvalidBracketError for results or Live Matches on unplayable slots. */
+/** Evaluates the bracket once. Throws InvalidBracketError for unplayable results, and for a Live Match on a
+ * waiting or BYE slot of the draw; rows outside the draw's slots get no lifecycle. */
 export function evaluateTournament({
   status,
   bracketFormat,

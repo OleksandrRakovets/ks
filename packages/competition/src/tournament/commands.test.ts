@@ -81,16 +81,21 @@ test('a result clears or flips only while every downstream slot is unplayed', ()
   const flip = (won: readonly number[], winnerSide: Seat) =>
     decideTournamentCommand(evaluate(won), { type: 'manual-result', slotNumber: 9, winnerSide })
 
-  // Slot 9 feeds 20 (now a BYE), 21 (waiting) and 24 (ready).
+  // Slot 9's winner meets slot 10's in 21; its loser drops through the BYE in 20 to 24. Both are ready.
   expect(clear([2, 9, 10])).toEqual({ ok: true })
   expect(clear([2, 9, 10], { 11: liveMatchId })).toEqual({ ok: true })
   expect(flip([2, 9, 10], 'B')).toMatchObject({ ok: true })
 
-  // Slot 24 is reached only through the automatic advance in slot 20.
-  expect(clear([2, 9, 10], { 24: liveMatchId })).toEqual({ ok: false, reason: 'downstream-locked' })
-  expect(clear([2, 9, 10, 24])).toEqual({ ok: false, reason: 'downstream-locked' })
-  expect(flip([2, 9, 10, 24], 'B')).toEqual({ ok: false, reason: 'downstream-locked' })
-  expect(flip([2, 9, 10, 24], 'A')).toMatchObject({ ok: true })
+  // Either path locks the result, whether its slot is live or completed.
+  for (const downstream of [21, 24]) {
+    expect(clear([2, 9, 10], { [downstream]: liveMatchId })).toEqual({
+      ok: false,
+      reason: 'downstream-locked',
+    })
+    expect(clear([2, 9, 10, downstream])).toEqual({ ok: false, reason: 'downstream-locked' })
+    expect(flip([2, 9, 10, downstream], 'B')).toEqual({ ok: false, reason: 'downstream-locked' })
+    expect(flip([2, 9, 10, downstream], 'A')).toMatchObject({ ok: true })
+  }
 
   expect(clear([2])).toEqual({ ok: false, reason: 'no-result' })
   expect(clear([2], { 9: liveMatchId })).toEqual({ ok: false, reason: 'live-match-active' })

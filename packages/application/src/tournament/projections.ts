@@ -77,7 +77,7 @@ export function projectTournament(
   const dispatchQueue = readySlots.flatMap(({ slotNumber }) => {
     const slot = slots[slotNumber - 1]!
 
-    if (slot.liveMatchId) return []
+    if (evaluated.slots[slotNumber - 1]?.phase !== 'ready') return []
 
     const unblocksWaitingSlot = [slot.winnerTo, slot.loserTo].some((to) => {
       if (to.kind !== 'slot') return false
