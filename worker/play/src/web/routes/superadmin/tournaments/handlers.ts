@@ -3,6 +3,7 @@ import {
   BracketFormatKey,
   type RecordManualSlotResultInput,
   RoundTargets,
+  type StartSlotConsoleMatchInput,
   type StartSlotLiveMatchInput,
 } from '@ks/application'
 import {
@@ -12,6 +13,7 @@ import {
   type Seat,
   TournamentEntrantId,
   type TournamentId,
+  UnixEpochMilliseconds,
 } from '@ks/core'
 import { redirect } from 'react-router'
 import * as v from 'valibot'
@@ -41,6 +43,8 @@ const FormText = v.pipe(
 )
 
 const Count = v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), NonNegativeInteger)
+
+const Instant = v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), UnixEpochMilliseconds)
 
 const Positive = v.pipe(v.string(), v.regex(/^[1-9]\d*$/), v.transform(Number), PositiveInteger)
 
@@ -191,10 +195,23 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
       return outcome(await tournaments.startSlotLiveMatch(id, slot(), input))
     }
 
+    case 'start-console': {
+      const race = optional('matchTargetFrames')
+      const input: Mutable<StartSlotConsoleMatchInput> = { tableLabel: text('tableLabel') }
+
+      if (race !== undefined) input.matchTargetFrames = parse(Positive, race)
+
+      return outcome(await tournaments.startSlotConsoleMatch(id, slot(), input))
+    }
+
     case 'table':
       return outcome(await tournaments.updateSlotTableLabel(id, slot(), optional('tableLabel') ?? null))
     case 'discard':
-      return outcome(await tournaments.discardSlotLiveMatch(id, slot(), parse(MatchId, text('liveMatchId'))))
+      return outcome(
+        form.has('consoleStartedAt')
+          ? await tournaments.cancelSlotConsoleMatch(id, slot(), parse(Instant, text('consoleStartedAt')))
+          : await tournaments.discardSlotLiveMatch(id, slot(), parse(MatchId, text('liveMatchId'))),
+      )
     case 'manual': {
       const framesWonA = parse(Count, text('framesWonA'))
       const framesWonB = parse(Count, text('framesWonB'))
@@ -213,7 +230,11 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
       }
 
       if (form.has('liveMatchId')) input.liveMatchId = parse(MatchId, text('liveMatchId'))
-      else input.tableLabel = optional('tableLabel') ?? null
+
+      if (form.has('consoleStartedAt')) input.consoleStartedAt = parse(Instant, text('consoleStartedAt'))
+
+      // Only the edit form carries the table; ending play keeps it.
+      if (form.has('tableLabel')) input.tableLabel = optional('tableLabel') ?? null
 
       if (a.length > 0) input.manualFrames = a.map((A, i) => ({ A, B: b[i] }))
 
@@ -262,8 +283,8 @@ const FAILURES: Readonly<Record<Reason, string>> = {
   'entrants-present': 'Спершу приберіть учасників.',
   'invalid-draw': 'Для цього формату замало або забагато учасників.',
   'slot-not-ready': 'Матч ще не готовий: чекає на суперників.',
-  'live-match-active': 'Матч уже грають наживо.',
-  'no-live-match': 'Цей матч не грають наживо.',
+  'live-match-active': 'Матч уже грають.',
+  'no-live-match': 'Цей матч зараз не грають.',
   'no-result': 'У матчу немає результату.',
   'downstream-locked': 'Наступні матчі вже почались або завершились.',
   'initialization-conflict': 'Не вдалося створити матч. Спробуйте ще раз.',

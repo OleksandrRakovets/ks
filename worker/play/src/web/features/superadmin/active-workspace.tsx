@@ -10,8 +10,9 @@ import {
   entrantNames,
   ManualResultForm,
   type OrganizerSlot,
+  PlayFields,
   sideName,
-  StartLiveForm,
+  StartSlotForm,
   useCloseOnSuccess,
 } from '@/features/superadmin/slot-forms'
 import {
@@ -57,7 +58,8 @@ export function ActiveWorkspace({
             ) : (
               live.map((slot) => (
                 <LiveSlotRow
-                  key={slot.liveMatchId}
+                  // A new start of the same slot must not inherit an open form.
+                  key={slot.liveMatchId ?? `${slot.slotNumber}:${slot.startedAt}`}
                   tournament={tournament}
                   slot={slot}
                   names={names}
@@ -155,7 +157,7 @@ function LiveSlotRow({
 }) {
   const discard = useConsoleAction()
   const [manual, setManual] = useState(false)
-  const path = matchUrl(tournament.gameKey, slot.liveMatchId!, 'uk')
+  const path = slot.liveMatchId === null ? null : matchUrl(tournament.gameKey, slot.liveMatchId, 'uk')
   const minutes = slot.startedAt === null ? null : Math.max(0, Math.floor((now - slot.startedAt) / 60_000))
 
   return (
@@ -164,7 +166,7 @@ function LiveSlotRow({
         <SlotTitle slot={slot} />
         <span className="flex items-center gap-1.5 font-medium text-emerald-700">
           <span className="size-2 animate-pulse rounded-full bg-emerald-600" aria-hidden />
-          Наживо
+          {path === null ? 'Грають · лише консоль' : 'Наживо'}
         </span>
         {minutes === null ? null : <span className="text-slate-600 tabular-nums">{minutes} хв</span>}
         <span className="ml-auto text-slate-600 tabular-nums">
@@ -174,18 +176,22 @@ function LiveSlotRow({
       <Pairing slot={slot} names={names} />
       <div className="flex flex-wrap items-center gap-2">
         <TableLabelForm slot={slot} />
-        <CopyLinkButton url={new URL(path, origin).href} />
-        <a
-          href={`/superadmin/tournaments/${tournament.tournamentId}/qr/${slot.slotNumber}/`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonClass('secondary', 'sm')}
-        >
-          QR-код ↗
-        </a>
-        <Link to={path} className={buttonClass('ghost', 'sm')}>
-          Рахунок →
-        </Link>
+        {path === null ? null : (
+          <>
+            <CopyLinkButton url={new URL(path, origin).href} />
+            <a
+              href={`/superadmin/tournaments/${tournament.tournamentId}/qr/${slot.slotNumber}/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClass('secondary', 'sm')}
+            >
+              QR-код ↗
+            </a>
+            <Link to={path} className={buttonClass('ghost', 'sm')}>
+              Рахунок →
+            </Link>
+          </>
+        )}
         {!manual ? (
           <Button size="sm" onClick={() => setManual(true)}>
             Ввести рахунок вручну
@@ -197,7 +203,9 @@ function LiveSlotRow({
           onSubmit={(event) => {
             if (
               !window.confirm(
-                `Скасувати матч #${slot.slotNumber}? Рахунок буде втрачено, матч повернеться в чергу.`,
+                path === null
+                  ? `Скасувати матч #${slot.slotNumber}? Матч повернеться в чергу.`
+                  : `Скасувати матч #${slot.slotNumber}? Рахунок буде втрачено, матч повернеться в чергу.`,
               )
             )
               event.preventDefault()
@@ -205,7 +213,7 @@ function LiveSlotRow({
         >
           <input type="hidden" name="intent" value="discard" />
           <input type="hidden" name="slot" value={slot.slotNumber} />
-          <input type="hidden" name="liveMatchId" value={slot.liveMatchId ?? ''} />
+          <PlayFields slot={slot} />
           <Button type="submit" size="sm" tone="danger" disabled={discard.busy}>
             Скасувати матч
           </Button>
@@ -265,7 +273,7 @@ function QueueRow({
       </header>
       <Pairing slot={entry} names={names} />
       {open ? (
-        <StartLiveForm slot={entry} singleFrame={singleFrame} onDone={() => setOpen(false)} />
+        <StartSlotForm slot={entry} singleFrame={singleFrame} onDone={() => setOpen(false)} />
       ) : (
         <Button className="w-fit" size="sm" tone="primary" onClick={() => setOpen(true)}>
           Почати

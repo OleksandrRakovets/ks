@@ -41,6 +41,8 @@ export function projectPublicTournament(
         ? ({ A: row.framesWonA!, B: row.framesWonB! } as const)
         : (liveScore?.framesWonBySeat ?? null),
       manualFrames: row?.manualFrames ?? null,
+      // With no result, a start time alone means play scored only in the console.
+      startedAt: row?.startedAt ?? null,
     } as const
   })
 

@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
 
 import { projectMatchScore } from '@ks/competition/definitions'
-import { newCommandId, newMatchId } from '@ks/core'
+import { newCommandId, newMatchId, UnixEpochMilliseconds } from '@ks/core'
+import * as v from 'valibot'
 
 import { createSparringApplication } from '../sparring/sparring-application'
 import { matchId, selectedClient, sparringDependencies, transfer } from '../sparring/sparring.fixtures'
@@ -32,7 +33,7 @@ test('the public read carries no organizer-only fields', async () => {
   expect(Object.keys(tournament.entrants[0]!).sort().join(' ')).toBe('displayName entrantId memberNames seed')
   expect(new Set(tournament.slots.map((slot) => Object.keys(slot).sort().join(' ')))).toEqual(
     new Set([
-      'framesWonBySeat liveMatchId liveScore loserTo manualFrames resultSource roundKey sides slotNumber status tableLabel winnerSide winnerTo',
+      'framesWonBySeat liveMatchId liveScore loserTo manualFrames resultSource roundKey sides slotNumber startedAt status tableLabel winnerSide winnerTo',
     ]),
   )
   expect(tournament.readySlotNumbers).toEqual([2, 3, 4])
@@ -120,6 +121,50 @@ test('discard restores readiness without awarding a result', async () => {
   expect((await read()).slots[6]).toMatchObject({ liveMatchId: live.matchId, tableLabel: 'VIP 12' })
   expect((await app.discardSlotLiveMatch(tournamentId, 7, live.matchId)).ok).toBe(true)
   expect((await read()).dispatchQueue[0]).toMatchObject({ slotNumber: 7, startedAt: null, liveMatchId: null })
+})
+
+test('console play holds a table without a room until a result or a cancel ends it', async () => {
+  const { app, tournamentId, read, deps } = await setup()
+  deps.matchRoomClient = () => {
+    throw new Error('Console play selects no MatchRoom')
+  }
+
+  const start = async (slotNumber: number) => {
+    expect(await app.startSlotConsoleMatch(tournamentId, slotNumber, { tableLabel: ' VIP  1 ' })).toEqual({
+      ok: true,
+    })
+
+    return (await read()).slots[slotNumber - 1]!.startedAt!
+  }
+
+  const startedAt = await start(1)
+  const playing = await read()
+  expect(playing.slots[0]).toMatchObject({ liveMatchId: null, liveScore: null, tableLabel: 'VIP 1' })
+  expect(playing.dispatchQueue.map((slot) => slot.slotNumber)).not.toContain(1)
+  expect(await app.startSlotConsoleMatch(tournamentId, 1, { tableLabel: '2' })).toEqual({
+    ok: false,
+    reason: 'live-match-active',
+  })
+  expect(await app.updateTournamentSettings(tournamentId, { roundTargets: { R1: 4 } })).toMatchObject({
+    reason: 'round-started',
+  })
+
+  // A form that does not name this start, such as one for editing a result, cannot finish it.
+  expect(await app.recordManualSlotResult(tournamentId, 1, win)).toMatchObject({ reason: 'slot-changed' })
+  const stale = v.parse(UnixEpochMilliseconds, startedAt - 1)
+  expect(await app.cancelSlotConsoleMatch(tournamentId, 1, stale)).toMatchObject({ reason: 'slot-changed' })
+  expect((await app.cancelSlotConsoleMatch(tournamentId, 1, startedAt)).ok).toBe(true)
+  expect((await read()).slots[0]).toMatchObject({ startedAt: null, tableLabel: 'VIP 1' })
+  expect((await read()).dispatchQueue.map((slot) => slot.slotNumber)).toContain(1)
+
+  const consoleStartedAt = await start(1)
+  expect((await app.recordManualSlotResult(tournamentId, 1, { ...win, consoleStartedAt })).ok).toBe(true)
+  expect((await read()).slots[0]).toMatchObject({
+    resultSource: 'manual',
+    startedAt: consoleStartedAt,
+    endedAt: consoleStartedAt,
+    tableLabel: 'VIP 1',
+  })
 })
 
 test('a manual result survives concurrent edits that win the revision', async () => {
@@ -341,6 +386,7 @@ async function setup() {
     store,
     events,
     roomState,
+    deps,
     sparring: createSparringApplication(deps),
   }
 }

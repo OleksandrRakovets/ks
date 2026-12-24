@@ -51,7 +51,6 @@ export function projectTournament(
       ...evaluated.bracket!.slots[slotNumber - 1]!,
       ...slot,
       effectiveTargets: targets(tournament, slotNumber, row),
-      startedAt: row?.startedAt ?? null,
       endedAt: row?.endedAt ?? null,
       canChangeOutcome: canChangeSlotOutcome(evaluated, slotNumber),
     } as const

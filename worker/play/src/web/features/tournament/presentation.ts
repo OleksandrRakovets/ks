@@ -10,9 +10,9 @@ export type SlotPhase = 'live' | 'ready' | 'completed' | 'waiting' | 'bye'
 
 type PlaceRange = Readonly<{ from: number; to: number }>
 
-/** A Live Match linked to a slot is the slot's state until it records a result. */
-export function slotPhase(slot: Pick<TournamentSlot, 'status' | 'liveMatchId' | 'resultSource'>): SlotPhase {
-  if (slot.liveMatchId !== null && slot.resultSource === null) return 'live'
+/** A started slot is `live`, in a Live Match or on the console, until it records a result. */
+export function slotPhase(slot: Pick<TournamentSlot, 'status' | 'startedAt' | 'resultSource'>): SlotPhase {
+  if (slot.startedAt !== null && slot.resultSource === null) return 'live'
 
   return slot.status
 }
@@ -32,7 +32,7 @@ export function placeLabel(place: PlaceRange): string {
  */
 export function currentRound(
   template: Pick<BracketTemplateView, 'rounds'>,
-  slots: readonly Pick<TournamentSlot, 'status' | 'liveMatchId' | 'resultSource'>[],
+  slots: readonly Pick<TournamentSlot, 'status' | 'startedAt' | 'resultSource'>[],
 ): BracketTemplateView['rounds'][number] {
   const ordered = [...template.rounds].sort((a, b) => a.roundOrder - b.roundOrder)
 
