@@ -4,6 +4,10 @@ import * as v from 'valibot'
 
 const HANDSHAKE_TIMEOUT_MS = 10_000
 
+const FIRST_RETRY_MIN_MS = 500
+
+const FIRST_RETRY_SPREAD_MS = 4_500
+
 /** A ping still unanswered at the next one means the socket is dead. */
 const PING_INTERVAL_MS = 30_000
 
@@ -38,9 +42,14 @@ export function subscribeTournamentLive(
   const reconnect = () => {
     release()
     handlers.onDown()
-    // Spread the reconnects a deploy causes all at once.
-    const base = Math.min(30_000, 1_000 * 2 ** attempt++)
-    timer = window.setTimeout(connect, Math.round(base * (0.5 + Math.random())))
+    // A deploy drops every socket at once, so the first retry is spread widest.
+    const base = Math.min(30_000, 1_000 * 2 ** attempt)
+
+    const delay =
+      attempt === 0 ? FIRST_RETRY_MIN_MS + Math.random() * FIRST_RETRY_SPREAD_MS : base * (0.5 + Math.random())
+
+    attempt++
+    timer = window.setTimeout(connect, Math.round(delay))
   }
 
   const connect = () => {
@@ -72,6 +81,8 @@ export function subscribeTournamentLive(
 
       if (event.data === TOURNAMENT_LIVE_PONG) {
         answered = true
+        // Only a socket that lasted a ping interval ends the backoff; `ready` alone may flap.
+        attempt = 0
 
         return
       }
@@ -87,7 +98,6 @@ export function subscribeTournamentLive(
       }
 
       if (message.output.type === 'ready') {
-        attempt = 0
         window.clearTimeout(timer)
         timer = window.setTimeout(ping, PING_INTERVAL_MS)
       }

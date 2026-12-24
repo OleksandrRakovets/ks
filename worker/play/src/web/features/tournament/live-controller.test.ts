@@ -19,10 +19,16 @@ let loaded: number
 
 let stored: number
 
+/** Set to hold the next revision checks open. */
+let held: Promise<number> | undefined
+
+let checkSignal: AbortSignal
+
 beforeEach(() => {
   browser = new LiveTestBrowser()
   reads = []
   loaded = stored = 3
+  held = undefined
   controller = new TournamentLiveController({
     tournamentId,
     hasScores: () => true,
@@ -34,10 +40,11 @@ beforeEach(() => {
       loaded = stored
     },
     revision: () => loaded,
-    readRevision: async () => {
+    readRevision: async (signal) => {
       reads.push('revision')
+      checkSignal = signal
 
-      return stored
+      return held ?? stored
     },
     onScore: ({ latestSeq }) => {
       reads.push(`pushed ${latestSeq}`)
@@ -107,7 +114,7 @@ test('a socket that stops answering pings is replaced, with polling until the ne
   await browser.advance(60_000)
   expect(first.closeCalls).toBe(1)
 
-  await browser.advance(2_000)
+  await browser.advance(5_000)
   expect(socket()).not.toBe(first)
   // The periodic check came due before the loss; scores wait a full interval after it.
   reads = []
@@ -139,4 +146,49 @@ test('a return reads without waiting for a socket that does not connect', async 
   browser.visibility('visible')
   await browser.advance(1_000)
   expect(reads).toEqual(['full'])
+})
+
+test('a revision check outlived by its page loads nothing', async () => {
+  await say({ type: 'ready' })
+  let release = (_revision: number) => {}
+
+  held = new Promise<number>((resolve) => {
+    release = resolve
+  })
+  reads = []
+  await answering(60_000)
+  expect(reads).toEqual(['revision'])
+
+  browser.visibility('hidden')
+  expect(checkSignal.aborted).toBe(true)
+  release(4)
+  await browser.flush()
+  expect(reads).toEqual(['revision'])
+})
+
+test('a socket that drops right after ready backs off until it proves stable', async () => {
+  const drop = async () => {
+    await say({ type: 'ready' })
+    socket().closed()
+  }
+
+  // Three flaps: retries within 5 s, 3 s and 6 s.
+  for (const wait of [5_000, 3_000, 6_000]) {
+    await drop()
+    await browser.advance(wait)
+  }
+
+  expect(browser.sockets).toHaveLength(4)
+  await drop()
+  await browser.advance(3_999)
+  expect(browser.sockets).toHaveLength(4)
+  await browser.advance(8_001)
+  expect(browser.sockets).toHaveLength(5)
+
+  // An answered ping ends the backoff.
+  await say({ type: 'ready' })
+  await answering(31_000)
+  socket().closed()
+  await browser.advance(5_000)
+  expect(browser.sockets).toHaveLength(6)
 })

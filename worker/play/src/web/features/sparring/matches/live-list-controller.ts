@@ -36,6 +36,7 @@ export class LiveListController {
   #stopWatchingBrowser?: () => void
   #scoreAbort?: AbortController
   #cancelScore?: () => void
+  #checkAbort?: AbortController
   #fullGeneration?: number
   #generation = 0
   #disposed = false
@@ -159,7 +160,15 @@ export class LiveListController {
 
       this.#pendingFull = false
 
-      if (!periodic || !(await this.#isStillCurrent())) await this.#options.readFullList()
+      if (periodic) {
+        const current = await this.#isStillCurrent()
+
+        // Hidden or disposed during the check: the router now belongs to someone else.
+        if (this.#disposed || generation !== this.#generation) return
+
+        if (!current) await this.#options.readFullList()
+      } else await this.#options.readFullList()
+
       succeeded = true
     } catch {
       // Router loader errors may replace the page with its error boundary. If still mounted,
@@ -178,10 +187,16 @@ export class LiveListController {
 
   /** A check that fails falls back to the full read, which owns error handling. */
   async #isStillCurrent() {
+    const controller = new AbortController()
+    this.#checkAbort = controller
+    const timeout = window.setTimeout(() => controller.abort(), SCORE_TIMEOUT_MS)
+
     try {
-      return (await this.#options.isCurrent?.(AbortSignal.timeout(SCORE_TIMEOUT_MS))) === true
+      return (await this.#options.isCurrent?.(controller.signal)) === true
     } catch {
       return false
+    } finally {
+      window.clearTimeout(timeout)
     }
   }
 
@@ -229,6 +244,7 @@ export class LiveListController {
   #stopWork() {
     this.#clearTimer()
     this.#abortScores()
+    this.#checkAbort?.abort()
   }
 
   #abortScores() {
