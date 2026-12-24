@@ -1,9 +1,17 @@
-import { watchBrowserReturn } from '@/features/freshness/browser-return'
+import { type BrowserReturnHint, watchBrowserReturn } from '@/features/freshness/browser-return'
 
 export type LiveListSchedulerOptions = {
   readonly readScores: (signal: AbortSignal) => Promise<void>
   readonly readFullList: () => Promise<void>
   readonly hasScores: () => boolean
+  /**
+   * When a periodic full read falls due, resolving true skips it because the page is already current.
+   * A demanded or return read is never skipped.
+   */
+  readonly isCurrent?: (signal: AbortSignal) => Promise<boolean>
+  readonly onHide?: () => void
+  /** Runs before a return read; demands made until it settles are covered by that read. */
+  readonly beforeResumeRead?: (hint: BrowserReturnHint) => Promise<void>
 }
 
 const SCORE_INTERVAL_MS = 30_000
@@ -48,7 +56,7 @@ export class LiveListController {
   start(): void {
     this.#stopWatchingBrowser = watchBrowserReturn({
       onHide: () => this.#hide(),
-      onReturn: () => this.#resume(),
+      onReturn: (hint) => this.#resume(hint),
     })
     this.#schedule()
   }
@@ -70,6 +78,12 @@ export class LiveListController {
     this.#schedule()
   }
 
+  /** Starts the score interval afresh, for a page that stops receiving scores some other way. */
+  restartScoreDeadline(): void {
+    this.#scoreDueAt = Date.now() + SCORE_INTERVAL_MS
+    this.#schedule()
+  }
+
   /** Synchronously stops timers, aborts explicit score I/O, and removes listeners. */
   dispose(): void {
     if (this.#disposed) return
@@ -85,9 +99,10 @@ export class LiveListController {
     this.#fullGeneration = undefined
     this.#catchingUp = false
     this.#stopWork()
+    this.#options.onHide?.()
   }
 
-  #resume() {
+  #resume(hint: BrowserReturnHint) {
     if (this.#disposed) return
     this.#pageHidden = false
 
@@ -97,7 +112,8 @@ export class LiveListController {
     this.#fullGeneration = undefined
     // A pre-hide Router revalidation may still settle, but its generation was
     // invalidated. The replacement read is the only one allowed to schedule work.
-    void this.#readFull()
+    const { beforeResumeRead } = this.#options
+    void this.#readFull(beforeResumeRead && (() => beforeResumeRead(hint)))
   }
 
   #schedule() {
@@ -107,7 +123,7 @@ export class LiveListController {
     const now = Date.now()
 
     if (this.#pendingFull || this.#membershipDueAt <= now) {
-      void this.#readFull()
+      void this.#readFull(undefined, !this.#pendingFull)
 
       return
     }
@@ -127,16 +143,23 @@ export class LiveListController {
     this.#timer = window.setTimeout(() => this.#schedule(), Math.max(0, next - now))
   }
 
-  async #readFull() {
+  async #readFull(prepare?: () => Promise<void>, periodic = false) {
     if (!this.#isForeground() || this.#fullGeneration !== undefined) return
     this.#abortScores()
     const generation = this.#generation
     this.#fullGeneration = generation
-    this.#pendingFull = false
     let succeeded = false
 
     try {
-      await this.#options.readFullList()
+      if (prepare) {
+        await prepare()
+
+        if (this.#disposed || generation !== this.#generation) return
+      }
+
+      this.#pendingFull = false
+
+      if (!periodic || !(await this.#isStillCurrent())) await this.#options.readFullList()
       succeeded = true
     } catch {
       // Router loader errors may replace the page with its error boundary. If still mounted,
@@ -151,6 +174,15 @@ export class LiveListController {
 
     if (succeeded) this.#scoreDueAt = now + SCORE_INTERVAL_MS
     this.#schedule()
+  }
+
+  /** A check that fails falls back to the full read, which owns error handling. */
+  async #isStillCurrent() {
+    try {
+      return (await this.#options.isCurrent?.(AbortSignal.timeout(SCORE_TIMEOUT_MS))) === true
+    } catch {
+      return false
+    }
   }
 
   async #readScores() {

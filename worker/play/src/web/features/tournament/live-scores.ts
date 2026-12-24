@@ -1,43 +1,65 @@
-import { type MatchScorePollEntry, MatchScorePollResponse } from '@ks/application'
-import type { MatchId } from '@ks/core'
+import { MatchScorePollResponse, type ScoreUpdate, TournamentRevision } from '@ks/application'
+import type { MatchId, TournamentId } from '@ks/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRevalidator } from 'react-router'
 import * as v from 'valibot'
 
-import { LiveListController } from '@/features/sparring/matches/live-list-controller'
+import { TournamentLiveController } from '@/features/tournament/live-controller'
 import type { TournamentSlot } from '@/features/tournament/presentation'
 
 /**
- * Keeps an active tournament's live slot scores fresh between loader reads. Polls the live score API
- * for slots on a table, revalidates the bracket when one of them finishes or disappears, and rereads
- * the whole tournament on the live list's membership cadence so newly started matches appear.
- * Overrides belong to one loader projection; a newer projection replaces them.
+ * Keeps an active tournament's slots fresh between loader reads through `TournamentLiveController`.
+ * A pushed or polled score replaces the loader's only when it is newer, and survives later loader
+ * reads that have not caught up with it.
  */
 export function useLiveSlots<Slot extends TournamentSlot>(
-  slots: readonly Slot[],
-  enabled: boolean,
+  tournament: Readonly<{
+    tournamentId: TournamentId
+    revision: number
+    status: string
+    slots: readonly Slot[]
+  }>,
+  periodicRead: 'revision' | 'full',
 ): readonly Slot[] {
-  const [overrides, setOverrides] = useState(() => ({
-    source: slots,
-    scores: new Map<MatchId, MatchScorePollEntry>(),
-  }))
-
+  const { tournamentId, revision, slots } = tournament
+  const enabled = tournament.status === 'active'
+  const [scores, setScores] = useState<ReadonlyMap<MatchId, ScoreUpdate>>(() => new Map())
   const { revalidate } = useRevalidator()
   const live = useMemo(() => liveMatchIds(slots), [slots])
-  const current = useRef({ live, slots, revalidate })
+  const current = useRef({ live, revision, revalidate })
   useLayoutEffect(() => {
-    current.current = { live, slots, revalidate }
-  }, [live, slots, revalidate])
-  const controller = useRef<LiveListController>(null)
+    current.current = { live, revision, revalidate }
+  }, [live, revision, revalidate])
+  const controller = useRef<TournamentLiveController>(null)
 
   useEffect(() => {
     if (!enabled) return undefined
 
-    const scheduler = new LiveListController({
+    const update = (entries: readonly ScoreUpdate[]) => {
+      setScores((previous) => {
+        const next = new Map(previous)
+
+        for (const entry of entries) {
+          const known = next.get(entry.matchId)
+
+          if (!known || entry.latestSeq > known.latestSeq) next.set(entry.matchId, entry)
+        }
+
+        return next
+      })
+    }
+
+    const feed = new TournamentLiveController({
+      tournamentId,
       hasScores: () => current.current.live.length > 0,
       readFullList: async () => current.current.revalidate(),
+      revision: () => current.current.revision,
+      ...(periodicRead === 'revision' && {
+        readRevision: (signal: AbortSignal) => readRevision(tournamentId, signal),
+      }),
+      onScore: (entry) => update([entry]),
       readScores: async (signal) => {
-        const { live: requested, slots: source } = current.current
+        const requested = current.current.live
         const search = new URLSearchParams()
 
         for (const matchId of requested) search.append('matchId', matchId)
@@ -67,17 +89,7 @@ export function useLiveSlots<Slot extends TournamentSlot>(
 
         if (signal.aborted) return
 
-        setOverrides((previous) => {
-          const scores = new Map(previous.source === source ? previous.scores : [])
-
-          for (const entry of result.output.matches) {
-            const known = scores.get(entry.matchId)
-
-            if (!known || entry.latestSeq >= known.latestSeq) scores.set(entry.matchId, entry)
-          }
-
-          return { source, scores }
-        })
+        update(result.output.matches.filter((entry) => entry.status === 'active'))
 
         // A finished match advances the bracket, which only the loader can project.
         if (result.output.matches.some((entry) => entry.status === 'finished'))
@@ -85,30 +97,38 @@ export function useLiveSlots<Slot extends TournamentSlot>(
       },
     })
 
-    controller.current = scheduler
-    scheduler.start()
+    controller.current = feed
+    feed.start()
 
     return () => {
-      scheduler.dispose()
+      feed.dispose()
       controller.current = null
     }
-  }, [enabled])
+  }, [enabled, tournamentId, periodicRead])
 
   useEffect(() => {
     controller.current?.snapshot()
   }, [live])
 
-  return useMemo(() => {
-    if (overrides.source !== slots || overrides.scores.size === 0) return slots
+  return useMemo(
+    () =>
+      slots.map((slot) => {
+        const entry = slot.liveMatchId && !slot.resultSource ? scores.get(slot.liveMatchId) : undefined
 
-    return slots.map((slot) => {
-      const entry = slot.liveMatchId ? overrides.scores.get(slot.liveMatchId) : undefined
+        return entry && entry.latestSeq > (slot.liveSeq ?? -1)
+          ? { ...slot, liveScore: entry.score, framesWonBySeat: entry.score.framesWonBySeat }
+          : slot
+      }),
+    [scores, slots],
+  )
+}
 
-      return entry?.status === 'active'
-        ? { ...slot, liveScore: entry.score, framesWonBySeat: entry.score.framesWonBySeat }
-        : slot
-    })
-  }, [overrides, slots])
+async function readRevision(tournamentId: TournamentId, signal: AbortSignal): Promise<number> {
+  const response = await fetch(`/api/tournament/${tournamentId}/revision/`, { cache: 'no-store', signal })
+
+  if (!response.ok) throw new Error('Tournament revision check failed')
+
+  return v.parse(TournamentRevision, await response.json()).revision
 }
 
 function liveMatchIds(slots: readonly TournamentSlot[]): readonly MatchId[] {

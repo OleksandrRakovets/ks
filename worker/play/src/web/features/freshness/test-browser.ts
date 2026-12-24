@@ -4,6 +4,8 @@ import { spyOn } from 'bun:test'
 export class TestSocket extends EventTarget {
   readonly url: string
   closeCalls = 0
+  /** Frames the client sent, oldest first. */
+  readonly sent: string[] = []
 
   constructor(url: string | URL) {
     super()
@@ -12,6 +14,10 @@ export class TestSocket extends EventTarget {
 
   close(): void {
     this.closeCalls++
+  }
+
+  send(frame: string): void {
+    this.sent.push(frame)
   }
 
   /** Delivers one server text frame. */

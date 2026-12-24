@@ -33,7 +33,7 @@ export function TournamentPage({
 }) {
   const t = useTranslator()
   const { template } = tournament
-  const slots = useLiveSlots(tournament.slots, tournament.status === 'active')
+  const slots = useLiveSlots(tournament, 'revision')
 
   const entrants = useMemo(
     () => new Map(tournament.entrants.map((e) => [e.entrantId, e])),
