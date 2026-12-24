@@ -18,6 +18,26 @@ test('pair labels join surnames in registration order', () => {
   expect(defaultEntrantDisplayName(['Олександр Раковець', 'Ігор Ткаченко'])).toBe('Раковець + Ткаченко')
 })
 
+test('the public read carries no organizer-only fields', async () => {
+  const { app, tournamentId, start } = await setup()
+  await app.recordManualSlotResult(tournamentId, 1, { ...win, liveMatchId: await start(1) })
+  const result = await app.readPublicTournament(tournamentId, 'en')
+
+  if (!result.ok) throw new Error(result.reason)
+  const { tournament } = result
+  // Exact lists: a field added to the public read has to be added here on purpose.
+  expect(Object.keys(tournament).sort().join(' ')).toBe(
+    'bracketFormat entrantMode entrants gameKey gameTitle readySlotNumbers slots standings status template title tournamentId',
+  )
+  expect(Object.keys(tournament.entrants[0]!).sort().join(' ')).toBe('displayName entrantId memberNames seed')
+  expect(new Set(tournament.slots.map((slot) => Object.keys(slot).sort().join(' ')))).toEqual(
+    new Set([
+      'framesWonBySeat liveMatchId liveScore loserTo manualFrames resultSource roundKey sides slotNumber status tableLabel winnerSide winnerTo',
+    ]),
+  )
+  expect(tournament.readySlotNumbers).toEqual([2, 3, 4])
+})
+
 test('a waiting opponent changes dispatch priority hints; downstream play locks only the outcome', async () => {
   const { app, tournamentId, read, start } = await setup()
   expect(await app.recordManualSlotResult(tournamentId, 1, win)).toMatchObject({ reason: 'no-live-match' })

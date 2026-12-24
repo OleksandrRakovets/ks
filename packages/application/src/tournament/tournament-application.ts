@@ -31,6 +31,7 @@ import {
   defaultEntrantDisplayName,
   EntrantDisplayName,
   GenerateTournamentDrawInput,
+  type PublicTournamentView,
   RecordManualSlotResultInput,
   type RoundTargets,
   StartSlotLiveMatchInput,
@@ -40,6 +41,7 @@ import {
   UpdateTournamentSettingsInput,
 } from './contract'
 import { projectTournament, targets } from './projections'
+import { projectPublicTournament } from './public-projection'
 import type { SlotRecord, TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
 
@@ -567,17 +569,34 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
     listAdminTournaments: (locale: SupportedLocale) => list(locale, true),
     listPublicTournaments: (locale: SupportedLocale) => list(locale, false),
 
-    readPublicTournament: (tournamentId: TournamentId, locale: SupportedLocale) =>
-      readTournament(tournamentId, locale, false),
+    async readPublicTournament(tournamentId: TournamentId, locale: SupportedLocale) {
+      const snapshot = await store.find(tournamentId)
 
-    readAdminTournament: (tournamentId: TournamentId, locale: SupportedLocale) =>
-      readTournament(tournamentId, locale, true),
+      if (!snapshot || snapshot.status === 'draft') return missing
+      const scores = await liveScores(snapshot)
+
+      const tournament: PublicTournamentView = projectPublicTournament(
+        snapshot,
+        evaluateTournament(snapshot),
+        locale,
+        scores,
+      )
+
+      return { ...ok, tournament } as const
+    },
+
+    async readAdminTournament(tournamentId: TournamentId, locale: SupportedLocale) {
+      const snapshot = await store.find(tournamentId)
+
+      if (!snapshot) return missing
+      const scores = await liveScores(snapshot)
+      const tournament: TournamentView = projectTournament(snapshot, locale, clock.nowMs(), scores)
+
+      return { ...ok, tournament } as const
+    },
   }
 
-  async function readTournament(tournamentId: TournamentId, locale: SupportedLocale, admin: boolean) {
-    const snapshot = await store.find(tournamentId)
-
-    if (!snapshot || (!admin && snapshot.status === 'draft')) return missing
+  async function liveScores(snapshot: TournamentSnapshot) {
     const scores = new Map<MatchId, MatchScoreProjection>()
     await Promise.all(
       snapshot.matches.map(async (row) => {
@@ -588,9 +607,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       }),
     )
 
-    const tournament: TournamentView = projectTournament(snapshot, locale, clock.nowMs(), scores)
-
-    return { ...ok, tournament } as const
+    return scores
   }
 }
 

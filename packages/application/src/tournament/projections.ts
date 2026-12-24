@@ -1,15 +1,15 @@
+/** The organizer console's view: the public one plus targets, undo eligibility and dispatch metrics. */
 import { canChangeSlotOutcome } from '@ks/competition'
 import {
   evaluateTournament,
   getBracketTemplate,
   type MatchScoreProjection,
   slotCriticalDepth,
-  sortReadySlotsForDispatch,
 } from '@ks/competition/definitions'
 import { type MatchId, opponentOf, type TournamentEntrantId } from '@ks/core'
-import { registry } from '@ks/gameplay/definitions'
 import type { SupportedLocale } from '@ks/i18n'
 
+import { projectPublicTournament } from './public-projection'
 import type { SlotRecord, TournamentSnapshot } from './storage/records'
 
 export function targets(tournament: TournamentSnapshot, slotNumber: number, row?: SlotRecord) {
@@ -31,13 +31,12 @@ export function projectTournament(
   scores: ReadonlyMap<MatchId, MatchScoreProjection>,
 ) {
   const { matches, entrants, ...metadata } = tournament
-  const template = getBracketTemplate(tournament.bracketFormat)
   const evaluated = evaluateTournament(tournament)
+  const { readySlotNumbers, ...view } = projectPublicTournament(tournament, evaluated, locale, scores)
   const lastFinishedAt = new Map<TournamentEntrantId, number>()
 
-  const slots = (evaluated.bracket?.slots ?? []).map((slot) => {
+  const slots = view.slots.map((slot) => {
     const slotNumber = slot.slotNumber
-    const { winnerTo, loserTo } = template.slots[slotNumber - 1]!
     const row = matches.find((match) => match.slotNumber === slotNumber)
 
     if (row?.endedAt != null) {
@@ -48,20 +47,9 @@ export function projectTournament(
       }
     }
 
-    const liveScore = row?.liveMatchId ? (scores.get(row.liveMatchId) ?? null) : null
-
     return {
+      ...evaluated.bracket!.slots[slotNumber - 1]!,
       ...slot,
-      winnerTo,
-      loserTo,
-      liveScore,
-      liveMatchId: row?.liveMatchId ?? null,
-      tableLabel: row?.tableLabel ?? null,
-      resultSource: row?.resultSource ?? null,
-      framesWonBySeat: row?.winnerSide
-        ? ({ A: row.framesWonA!, B: row.framesWonB! } as const)
-        : (liveScore?.framesWonBySeat ?? null),
-      manualFrames: row?.manualFrames ?? null,
       effectiveTargets: targets(tournament, slotNumber, row),
       startedAt: row?.startedAt ?? null,
       endedAt: row?.endedAt ?? null,
@@ -69,15 +57,8 @@ export function projectTournament(
     } as const
   })
 
-  const readySlots =
-    evaluated.bracket && tournament.status === 'active'
-      ? sortReadySlotsForDispatch(tournament.bracketFormat, evaluated.bracket)
-      : []
-
-  const dispatchQueue = readySlots.flatMap(({ slotNumber }) => {
+  const dispatchQueue = readySlotNumbers.map((slotNumber) => {
     const slot = slots[slotNumber - 1]!
-
-    if (evaluated.slots[slotNumber - 1]?.phase !== 'ready') return []
 
     const unblocksWaitingSlot = [slot.winnerTo, slot.loserTo].some((to) => {
       if (to.kind !== 'slot') return false
@@ -95,30 +76,21 @@ export function projectTournament(
       if (waitingSince !== null) waitStarts.push(waitingSince)
     }
 
-    return [
-      {
-        ...slot,
-        criticalDepth: slotCriticalDepth(tournament.bracketFormat, slotNumber),
-        unblocksWaitingSlot,
-        longestWaitMs: waitStarts.length ? Math.max(0, now - Math.min(...waitStarts)) : null,
-      } as const,
-    ]
+    return {
+      ...slot,
+      criticalDepth: slotCriticalDepth(tournament.bracketFormat, slotNumber),
+      unblocksWaitingSlot,
+      longestWaitMs: waitStarts.length ? Math.max(0, now - Math.min(...waitStarts)) : null,
+    } as const
   })
 
   return {
     ...metadata,
-    gameTitle: registry[tournament.gameKey].meta.title[locale],
-    template,
-    entrants: entrants.map(
-      (entrant) =>
-        ({
-          ...entrant,
-          seed: tournament.drawSeeds ? tournament.drawSeeds.indexOf(entrant.entrantId) + 1 : null,
-        }) as const,
-    ),
+    ...view,
+    entrants: view.entrants.map((entrant, index) => ({ ...entrants[index]!, ...entrant }) as const),
     slots,
     dispatchQueue,
-    standings: (evaluated.bracket?.standings ?? []).map((standing) => {
+    standings: view.standings.map((standing) => {
       const { displayName, memberNames } = entrants.find(
         (entrant) => entrant.entrantId === standing.entrantId,
       )!

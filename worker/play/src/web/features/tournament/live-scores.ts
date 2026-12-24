@@ -13,7 +13,10 @@ import type { TournamentSlot } from '@/features/tournament/presentation'
  * the whole tournament on the live list's membership cadence so newly started matches appear.
  * Overrides belong to one loader projection; a newer projection replaces them.
  */
-export function useLiveSlots(slots: readonly TournamentSlot[], enabled: boolean): readonly TournamentSlot[] {
+export function useLiveSlots<Slot extends TournamentSlot>(
+  slots: readonly Slot[],
+  enabled: boolean,
+): readonly Slot[] {
   const [overrides, setOverrides] = useState(() => ({
     source: slots,
     scores: new Map<MatchId, MatchScorePollEntry>(),

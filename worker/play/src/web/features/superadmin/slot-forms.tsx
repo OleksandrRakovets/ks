@@ -3,7 +3,9 @@ import type { TournamentEntrantId } from '@ks/core'
 import { useEffect, useState } from 'react'
 
 import { Button, FormError, inputClass, useConsoleAction } from '@/features/superadmin/ui'
-import type { SlotSide, TournamentSlot } from '@/features/tournament/presentation'
+import type { SlotSide } from '@/features/tournament/presentation'
+
+export type OrganizerSlot = TournamentView['slots'][number]
 
 export type EntrantNames = ReadonlyMap<TournamentEntrantId, string>
 
@@ -33,7 +35,7 @@ export function StartLiveForm({
   singleFrame,
   onDone,
 }: {
-  slot: TournamentSlot
+  slot: OrganizerSlot
   singleFrame: boolean
   onDone: () => void
 }) {
@@ -147,7 +149,7 @@ export function ManualResultForm({
   names,
   onDone,
 }: {
-  slot: TournamentSlot
+  slot: OrganizerSlot
   names: EntrantNames
   onDone: () => void
 }) {
