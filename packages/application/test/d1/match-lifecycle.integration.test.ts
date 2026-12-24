@@ -168,6 +168,7 @@ describe('real D1 match lifecycle', () => {
         },
       },
       new FixedClock(new Date(createdAt), 'Europe/Kyiv'),
+      () => {},
     )
 
     expect(await application.sparring.discardMatch(matchId, 'free-pyramid')).toEqual({ ok: true })
@@ -299,6 +300,7 @@ describe('real D1 match lifecycle', () => {
         },
       },
       new FixedClock(new Date(createdAt), 'Europe/Kyiv'),
+      () => {},
     )
 
     expect(await application.sparring.readMatch(matchId, 'en', 'free-pyramid')).toMatchObject({
@@ -428,6 +430,7 @@ describe('real D1 match lifecycle', () => {
         },
       },
       new FixedClock(new Date(createdAt), 'Europe/Kyiv'),
+      () => {},
     )
 
     const uk = (await application.sparring.listFinishedMatches('uk', '1970-01-01')).matches

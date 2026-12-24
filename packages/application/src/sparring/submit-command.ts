@@ -12,7 +12,7 @@ export async function submitMatchCommand(
   command: MatchCommand,
   expectedGameKey: GameKey,
 ): Promise<SubmitMatchCommandResult> {
-  const record = await deps.matches.findMatch(matchId)
+  const record = await deps.matches.findCommandMatch(matchId)
 
   if (!record || record.gameKey !== expectedGameKey || record.status === 'discarded')
     return { ok: false, reason: 'unknown-match' }

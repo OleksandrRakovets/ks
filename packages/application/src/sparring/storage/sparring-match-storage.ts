@@ -103,8 +103,18 @@ export class SparringMatchStorage {
     if (result.length !== 1) throw new MatchDiscardConflictError(matchId, endedAt)
   }
 
-  /** `tournamentId` is present while a tournament slot still awaits this Match's result. */
-  async findMatch(
+  async findMatch(matchId: MatchId): Promise<MatchRecord | null> {
+    const row = await this.#db
+      .select(matchRowSelection)
+      .from(sparringMatches)
+      .where(eq(sparringMatches.matchId, matchId))
+      .get()
+
+    return row ? matchRecordFromRow(v.parse(MatchRow, row)) : null
+  }
+
+  /** `findMatch` for a Command: `tournamentId` is present while a slot still awaits this Match's result. */
+  async findCommandMatch(
     matchId: MatchId,
   ): Promise<(MatchRecord & Readonly<{ tournamentId?: TournamentId }>) | null> {
     const row = await this.#db

@@ -18,13 +18,10 @@ import {
 
 export class TournamentStorage {
   readonly #db: ApplicationDatabase
-  readonly #committed: (tournamentId: TournamentId, revision: number) => Promise<void>
+  readonly #committed: (tournamentId: TournamentId, revision: number) => void
 
-  /** `committed` hears of each write that changes a published tournament; it must not throw. */
-  constructor(
-    db: ApplicationDatabase,
-    committed: (tournamentId: TournamentId, revision: number) => Promise<void>,
-  ) {
+  /** `committed` hears of each write that changes a published tournament; it must not throw or block. */
+  constructor(db: ApplicationDatabase, committed: (tournamentId: TournamentId, revision: number) => void) {
     this.#db = db
     this.#committed = committed
   }
@@ -60,7 +57,7 @@ export class TournamentStorage {
     const { drawSeedsJson, status, startedAt } = tournamentValues(record)
     const saved = await this.#advance(record, { drawSeedsJson, status, startedAt })
 
-    return saved.length === 1
+    return this.#announce(record, saved.length === 1)
   }
 
   async delete(record: TournamentRecord) {
@@ -231,8 +228,8 @@ export class TournamentStorage {
   }
 
   // Drafts have no public page. A guarded write succeeds only at the snapshot's revision, so it made the next.
-  async #announce(record: TournamentRecord, saved: boolean) {
-    if (saved && record.status !== 'draft') await this.#committed(record.tournamentId, record.revision + 1)
+  #announce(record: TournamentRecord, saved: boolean) {
+    if (saved && record.status !== 'draft') this.#committed(record.tournamentId, record.revision + 1)
 
     return saved
   }

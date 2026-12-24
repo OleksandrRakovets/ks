@@ -30,12 +30,13 @@ const requestHandler = createRequestHandler(
 const RequestTimeZone = v.optional(v.string())
 
 export default {
-  async fetch(request: Request, env: Cloudflare.Env) {
+  async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext) {
     const requestTimeZone = v.parse(RequestTimeZone, request.cf?.timezone)
 
     const application = createApplication(
       { DB: env.DB, MATCH_ROOM: exports.MatchRoom, TOURNAMENT_LIVE: exports.TournamentLive },
       new SystemClock(requestTimeZone),
+      (work) => ctx.waitUntil(work),
     )
 
     // Sparring Match WebSocket URLs are forwarded directly to the owning MatchRoom Durable Object.

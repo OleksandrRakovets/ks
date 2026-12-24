@@ -199,6 +199,8 @@ export function sparringDependencies(
       listFinished: async () => [],
       findFinishedTime: async () => null,
       findMatch: async () => matchRecord(),
+      // Follows a test's `findMatch` override: the rows are the same without a tournament link.
+      findCommandMatch: async (id) => options.matches?.findMatch?.(id) ?? matchRecord(),
       listMatches: async () => [matchRecord()],
       findFinishedArchive: async () => ({
         sourceLatestSeq: transfer.sourceLatestSeq,

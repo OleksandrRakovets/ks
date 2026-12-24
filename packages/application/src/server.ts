@@ -19,17 +19,28 @@ export type ApplicationBindings = {
   TOURNAMENT_LIVE: Pick<DurableObjectNamespace<TournamentLive>, 'getByName'>
 }
 
-export function createApplication(bindings: ApplicationBindings, clock: Clock): Application {
+/** Keeps work running past the response, as a Worker's `ctx.waitUntil` does. */
+export type BackgroundScheduler = (work: Promise<void>) => void
+
+export function createApplication(
+  bindings: ApplicationBindings,
+  clock: Clock,
+  schedule: BackgroundScheduler,
+): Application {
   const db = createApplicationDatabaseClient(bindings.DB)
 
-  // Best effort: the write has committed, and open pages also check the revision themselves.
-  const storage = new TournamentStorage(db, async (tournamentId: TournamentId, revision: number) => {
+  // Best effort and never awaited: the write has committed, and open pages also check the revision.
+  const announce = async (tournamentId: TournamentId, revision: number) => {
     try {
       await bindings.TOURNAMENT_LIVE.getByName(tournamentId).bracketChanged(revision)
     } catch (error) {
       console.error({ event: 'tournament-live.publish-failed', tournamentId, revision, error })
     }
-  })
+  }
+
+  const storage = new TournamentStorage(db, (tournamentId, revision) =>
+    schedule(announce(tournamentId, revision)),
+  )
 
   const deps: SparringDependencies = {
     ...tournamentHooks(storage, clock),
