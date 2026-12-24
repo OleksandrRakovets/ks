@@ -164,25 +164,6 @@ export function findDownstreamSlots(format: BracketFormatKey, slotNumber: number
   return [...reachable].sort((a, b) => a - b)
 }
 
-/** Guards winner flips and clears, not score edits that preserve the winner. */
-export function canChangeSlotOutcome(
-  format: BracketFormatKey,
-  seeds: BracketSeedAssignments,
-  outcomes: readonly RecordedSlotOutcome[],
-  activeSlotNumbers: Iterable<number>,
-  slotNumber: number,
-): boolean {
-  const { slots } = evaluateBracket(format, seeds, outcomes)
-
-  const active = new Set(activeSlotNumbers)
-
-  if (active.has(slotNumber) || slots[slotNumber - 1]?.status !== 'completed') return false
-
-  return findDownstreamSlots(format, slotNumber).every(
-    (n) => !active.has(n) && slots[n - 1]?.status !== 'completed',
-  )
-}
-
 /** Longest remaining path through either result, counting this slot and the Final. */
 export function slotCriticalDepth(format: BracketFormatKey, slotNumber: number): number {
   const slot = getBracketTemplate(format).slots[slotNumber - 1]
