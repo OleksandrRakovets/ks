@@ -25,10 +25,10 @@ export function sideName(side: SlotSide, names: EntrantNames): string {
 }
 
 /**
- * Starts a slot's Live Match. Blank race and point fields keep the round defaults; single-frame games
- * such as long pyramid always race to 1.
+ * Starts a slot with a Live Match, or for console scoring only. Blank race and point fields keep the
+ * round defaults; single-frame games such as long pyramid always race to 1.
  */
-export function StartLiveForm({
+export function StartSlotForm({
   slot,
   singleFrame,
   onDone,
@@ -39,15 +39,40 @@ export function StartLiveForm({
 }) {
   const { fetcher, error, busy } = useConsoleAction()
   const targets = slot.effectiveTargets
+  const [mode, setMode] = useState<'live' | 'console'>('live')
   useCloseOnSuccess(fetcher.state, fetcher.data, onDone)
+  const live = mode === 'live'
 
   return (
     <fetcher.Form
       method="post"
       className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4"
     >
-      <input type="hidden" name="intent" value="start-live" />
+      <input type="hidden" name="intent" value={live ? 'start-live' : 'start-console'} />
       <input type="hidden" name="slot" value={slot.slotNumber} />
+      <fieldset>
+        <legend className="mb-1 font-medium">Рахунок</legend>
+        <div className="flex flex-wrap gap-1">
+          {(
+            [
+              ['live', 'Наживо'],
+              ['console', 'Лише в консолі'],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className={choiceClass}>
+              <input
+                type="radio"
+                name="scoring"
+                value={value}
+                checked={mode === value}
+                onChange={() => setMode(value)}
+                className="sr-only"
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
         <label className="flex flex-col gap-1">
           <span className="font-medium">Стіл</span>
@@ -60,32 +85,31 @@ export function StartLiveForm({
             className={inputClass}
           />
         </label>
-        <fieldset className="flex flex-col gap-1">
-          <legend className="mb-1 font-medium">Перший розбій</legend>
-          <div className="flex gap-1">
-            {(
-              [
-                ['A', 'A'],
-                ['B', 'B'],
-                ['random', 'Жереб'],
-              ] as const
-            ).map(([value, label]) => (
-              <label
-                key={value}
-                className="flex h-10 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 font-medium has-checked:border-emerald-600 has-checked:bg-emerald-600 has-checked:text-white"
-              >
-                <input
-                  type="radio"
-                  name="firstBreakerSeat"
-                  value={value}
-                  defaultChecked={value === 'random'}
-                  className="sr-only"
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        {live ? (
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 font-medium">Перший розбій</legend>
+            <div className="flex gap-1">
+              {(
+                [
+                  ['A', 'A'],
+                  ['B', 'B'],
+                  ['random', 'Жереб'],
+                ] as const
+              ).map(([value, label]) => (
+                <label key={value} className={choiceClass}>
+                  <input
+                    type="radio"
+                    name="firstBreakerSeat"
+                    value={value}
+                    defaultChecked={value === 'random'}
+                    className="sr-only"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
       </div>
       <details className="text-slate-700">
         <summary className="cursor-pointer font-medium">Інші цілі для цього матчу</summary>
@@ -104,26 +128,30 @@ export function StartLiveForm({
               />
             )}
           </label>
-          <label className="flex flex-col gap-1">
-            <span>Очки A</span>
-            <input
-              name="targetA"
-              type="number"
-              min={1}
-              placeholder={String(targets.frameTargetPointsBySeat.A)}
-              className={inputClass}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span>Очки B</span>
-            <input
-              name="targetB"
-              type="number"
-              min={1}
-              placeholder={String(targets.frameTargetPointsBySeat.B)}
-              className={inputClass}
-            />
-          </label>
+          {live ? (
+            <>
+              <label className="flex flex-col gap-1">
+                <span>Очки A</span>
+                <input
+                  name="targetA"
+                  type="number"
+                  min={1}
+                  placeholder={String(targets.frameTargetPointsBySeat.A)}
+                  className={inputClass}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span>Очки B</span>
+                <input
+                  name="targetB"
+                  type="number"
+                  min={1}
+                  placeholder={String(targets.frameTargetPointsBySeat.B)}
+                  className={inputClass}
+                />
+              </label>
+            </>
+          ) : null}
         </div>
       </details>
       <FormError error={error} />
@@ -138,6 +166,9 @@ export function StartLiveForm({
     </fetcher.Form>
   )
 }
+
+const choiceClass =
+  'flex h-10 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 font-medium has-checked:border-emerald-600 has-checked:bg-emerald-600 has-checked:text-white'
 
 type FrameRow = { key: number; a: string; b: string }
 
@@ -237,7 +268,7 @@ export function ManualResultForm({
         </Button>
       </div>
       {slot.resultSource === null ? (
-        <input type="hidden" name="liveMatchId" value={slot.liveMatchId!} />
+        <PlayFields slot={slot} />
       ) : (
         <label className="flex max-w-60 flex-col gap-1">
           <span className="font-medium">Стіл (необов’язково)</span>
@@ -254,6 +285,15 @@ export function ManualResultForm({
         </Button>
       </div>
     </fetcher.Form>
+  )
+}
+
+/** Names the play a form was opened for, so a stale one cannot touch a later start of the slot. */
+export function PlayFields({ slot }: { slot: TournamentSlot }) {
+  return slot.liveMatchId === null ? (
+    <input type="hidden" name="consoleStartedAt" value={slot.startedAt!} />
+  ) : (
+    <input type="hidden" name="liveMatchId" value={slot.liveMatchId} />
   )
 }
 
