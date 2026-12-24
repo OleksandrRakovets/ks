@@ -1,10 +1,16 @@
 import { expect, test } from 'bun:test'
 
 import { projectMatchScore } from '@ks/competition/definitions'
-import { newCommandId, newMatchId } from '@ks/core'
+import { type Clock, FixedClock, newCommandId, newMatchId } from '@ks/core'
 
 import { createSparringApplication } from '../sparring/sparring-application'
-import { matchId, selectedClient, sparringDependencies, transfer } from '../sparring/sparring.fixtures'
+import {
+  createdAt,
+  matchId,
+  selectedClient,
+  sparringDependencies,
+  transfer,
+} from '../sparring/sparring.fixtures'
 import { defaultEntrantDisplayName } from './contract'
 import type { TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
@@ -102,6 +108,54 @@ test('discard restores readiness without awarding a result', async () => {
   expect((await read()).dispatchQueue[0]).toMatchObject({ slotNumber: 7, startedAt: null, liveMatchId: null })
 })
 
+test('console play holds a table without a room until a result or a cancel ends it', async () => {
+  const clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv')
+  const { app, tournamentId, read, deps } = await setup(clock)
+  deps.matchRoomClient = () => {
+    throw new Error('Console play selects no MatchRoom')
+  }
+
+  const start = async (slotNumber: number) => {
+    expect(await app.startSlotConsoleMatch(tournamentId, slotNumber, { tableLabel: ' VIP  1 ' })).toEqual({
+      ok: true,
+    })
+
+    return (await read()).slots[slotNumber - 1]!.startedAt!
+  }
+
+  const startedAt = await start(1)
+  const playing = await read()
+  expect(playing.slots[0]).toMatchObject({ liveMatchId: null, liveScore: null, tableLabel: 'VIP 1' })
+  expect(playing.dispatchQueue.map((slot) => slot.slotNumber)).not.toContain(1)
+  expect(await app.startSlotConsoleMatch(tournamentId, 1, { tableLabel: '2' })).toEqual({
+    ok: false,
+    reason: 'live-match-active',
+  })
+  expect(await app.updateTournamentSettings(tournamentId, { roundTargets: { R1: 4 } })).toMatchObject({
+    reason: 'round-started',
+  })
+
+  // A form that does not name this start, such as one for editing a result, cannot finish it.
+  expect(await app.recordManualSlotResult(tournamentId, 1, win)).toMatchObject({ reason: 'slot-changed' })
+  expect((await app.cancelSlotConsoleMatch(tournamentId, 1, startedAt)).ok).toBe(true)
+  expect((await read()).slots[0]).toMatchObject({ startedAt: null, tableLabel: 'VIP 1' })
+  expect((await read()).dispatchQueue.map((slot) => slot.slotNumber)).toContain(1)
+
+  clock.fixedDate.setTime(createdAt + 60_000)
+  const restartedAt = await start(1)
+  clock.fixedDate.setTime(createdAt + 180_000)
+  const stale = { ...win, consoleStartedAt: startedAt }
+  expect(await app.recordManualSlotResult(tournamentId, 1, stale)).toMatchObject({ reason: 'slot-changed' })
+  const current = { ...win, consoleStartedAt: restartedAt }
+  expect((await app.recordManualSlotResult(tournamentId, 1, current)).ok).toBe(true)
+  expect((await read()).slots[0]).toMatchObject({
+    resultSource: 'manual',
+    startedAt: createdAt + 60_000,
+    endedAt: createdAt + 180_000,
+    tableLabel: 'VIP 1',
+  })
+})
+
 test('a manual result survives concurrent edits that win the revision', async () => {
   const { app, tournamentId, read, start, store, roomState } = await setup()
   const liveMatchId = await start(1)
@@ -194,7 +248,7 @@ test('a failed slot write discards the newly activated room and preserves the D1
 
 type RoomState = { status: 'active' | 'finalizing' | 'discarded' }
 
-async function setup() {
+async function setup(clock: Clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv')) {
   let snapshot: TournamentSnapshot
 
   const unused = async (): Promise<never> => {
@@ -272,7 +326,7 @@ async function setup() {
   })
 
   const events: string[] = []
-  const base = sparringDependencies(room, events)
+  const base = sparringDependencies(room, events, { overrides: { clock } })
   const deps = { ...base, ...tournamentHooks(store, base.clock) }
   const app = createTournamentApplication(store, deps)
 
@@ -321,6 +375,7 @@ async function setup() {
     store,
     events,
     roomState,
+    deps,
     sparring: createSparringApplication(deps),
   }
 }

@@ -98,7 +98,8 @@ export const SlotRecord = v.pipe(
         slot.framesWonB === null &&
         slot.endedAt === null &&
         slot.manualFrames === null &&
-        (slot.liveMatchId === null) === (slot.startedAt === null)
+        // A started slot without a Live Match is scored in the console.
+        (slot.liveMatchId === null || slot.startedAt !== null)
       )
     }
 
