@@ -24,6 +24,30 @@ test('pair labels join surnames in registration order', () => {
   expect(defaultEntrantDisplayName(['Олександр Раковець', 'Ігор Ткаченко'])).toBe('Раковець + Ткаченко')
 })
 
+test('the public read carries no organizer-only fields', async () => {
+  const { app, tournamentId, start } = await setup()
+  await app.recordManualSlotResult(tournamentId, 1, { ...win, liveMatchId: await start(1) })
+  await start(2)
+  const result = await app.readPublicTournament(tournamentId, 'en')
+
+  if (!result.ok) throw new Error(result.reason)
+  const { tournament } = result
+  expect(tournament.slots[1]?.liveScore).not.toBeNull()
+  expect(tournament.readySlotNumbers).toEqual([3, 4])
+
+  for (const field of ['dispatchQueue', 'revision', 'drawSeeds']) expect(tournament).not.toHaveProperty(field)
+
+  for (const slot of tournament.slots)
+    for (const field of [
+      'canChangeOutcome',
+      'effectiveTargets',
+      'criticalDepth',
+      'unblocksWaitingSlot',
+      'longestWaitMs',
+    ])
+      expect(slot).not.toHaveProperty(field)
+})
+
 test('a waiting opponent changes dispatch priority hints; downstream play locks only the outcome', async () => {
   const { app, tournamentId, read, start } = await setup()
   expect(await app.recordManualSlotResult(tournamentId, 1, win)).toMatchObject({ reason: 'no-live-match' })

@@ -3,7 +3,9 @@ import type { TournamentEntrantId } from '@ks/core'
 import { useEffect, useState } from 'react'
 
 import { Button, FormError, inputClass, useConsoleAction } from '@/features/superadmin/ui'
-import type { SlotSide, TournamentSlot } from '@/features/tournament/presentation'
+import type { SlotSide } from '@/features/tournament/presentation'
+
+export type OrganizerSlot = TournamentView['slots'][number]
 
 export type EntrantNames = ReadonlyMap<TournamentEntrantId, string>
 
@@ -33,7 +35,7 @@ export function StartSlotForm({
   singleFrame,
   onDone,
 }: {
-  slot: TournamentSlot
+  slot: OrganizerSlot
   singleFrame: boolean
   onDone: () => void
 }) {
@@ -178,7 +180,7 @@ export function ManualResultForm({
   names,
   onDone,
 }: {
-  slot: TournamentSlot
+  slot: OrganizerSlot
   names: EntrantNames
   onDone: () => void
 }) {
@@ -289,7 +291,7 @@ export function ManualResultForm({
 }
 
 /** Names the play a form was opened for, so a stale one cannot touch a later start of the slot. */
-export function PlayFields({ slot }: { slot: TournamentSlot }) {
+export function PlayFields({ slot }: { slot: OrganizerSlot }) {
   return slot.liveMatchId === null ? (
     <input type="hidden" name="consoleStartedAt" value={slot.startedAt!} />
   ) : (

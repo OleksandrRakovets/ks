@@ -1,10 +1,10 @@
-import type { TournamentView } from '@ks/application'
+import type { PublicTournamentView } from '@ks/application'
 
-export type TournamentSlot = TournamentView['slots'][number]
+export type TournamentSlot = PublicTournamentView['slots'][number]
 
 export type SlotSide = TournamentSlot['sides']['A']
 
-export type BracketTemplateView = TournamentView['template']
+export type BracketTemplateView = PublicTournamentView['template']
 
 export type SlotPhase = 'live' | 'ready' | 'completed' | 'waiting' | 'bye'
 
@@ -18,7 +18,7 @@ export function slotPhase(slot: Pick<TournamentSlot, 'status' | 'startedAt' | 'r
 }
 
 /** Single elimination formats show the draw size; double elimination shows draw and playoff sizes. */
-export function formatLabel(format: TournamentView['bracketFormat']): string {
+export function formatLabel(format: PublicTournamentView['bracketFormat']): string {
   return format.startsWith('s') ? format.slice(1) : format
 }
 

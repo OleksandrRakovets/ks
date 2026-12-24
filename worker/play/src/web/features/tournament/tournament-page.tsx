@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu'
-import type { TournamentView } from '@ks/application'
+import type { PublicTournamentView } from '@ks/application'
 import type { TournamentEntrantId } from '@ks/core'
 import { keys } from '@ks/i18n'
 import { useEffect, useMemo } from 'react'
@@ -20,14 +20,14 @@ import { type Entrant, SlotCard, type SlotCardContext } from '@/features/tournam
 import { localizedPath } from '@/i18n'
 import { useRootLocale, useTranslator } from '@/root'
 
-type Round = TournamentView['template']['rounds'][number]
+type Round = PublicTournamentView['template']['rounds'][number]
 
 export function TournamentPage({
   tournament,
   tab,
   round,
 }: {
-  tournament: TournamentView
+  tournament: PublicTournamentView
   tab: 'bracket' | 'live' | 'participants'
   round: Round | null
 }) {
@@ -238,7 +238,7 @@ function RoundNavigation({
   )
 }
 
-function TournamentHeader({ tournament }: { tournament: TournamentView }) {
+function TournamentHeader({ tournament }: { tournament: PublicTournamentView }) {
   const t = useTranslator()
   const count = tournament.entrants.length
 
@@ -276,13 +276,13 @@ function LiveTab({
   slots,
   context,
 }: {
-  tournament: TournamentView
+  tournament: PublicTournamentView
   slots: readonly TournamentSlot[]
   context: SlotCardContext
 }) {
   const t = useTranslator()
   const live = slots.filter((s) => slotPhase(s) === 'live')
-  const ready = tournament.dispatchQueue.map((q) => slots[q.slotNumber - 1])
+  const ready = tournament.readySlotNumbers.map((n) => slots[n - 1])
 
   return (
     <div className="flex flex-col gap-6">
@@ -318,7 +318,7 @@ function StandingsTab({
   tournament,
   entrants,
 }: {
-  tournament: TournamentView
+  tournament: PublicTournamentView
   entrants: ReadonlyMap<TournamentEntrantId, Entrant>
 }) {
   const t = useTranslator()
