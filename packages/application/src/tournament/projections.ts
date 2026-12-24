@@ -1,15 +1,10 @@
 /** The organizer console's view: the public one plus targets, undo eligibility and dispatch metrics. */
 import { canChangeSlotOutcome } from '@ks/competition'
-import {
-  evaluateTournament,
-  getBracketTemplate,
-  type MatchScoreProjection,
-  slotCriticalDepth,
-} from '@ks/competition/definitions'
+import { evaluateTournament, getBracketTemplate, slotCriticalDepth } from '@ks/competition/definitions'
 import { type MatchId, opponentOf, type TournamentEntrantId } from '@ks/core'
 import type { SupportedLocale } from '@ks/i18n'
 
-import { projectPublicTournament } from './public-projection'
+import { type LiveScore, projectPublicTournament } from './public-projection'
 import type { SlotRecord, TournamentSnapshot } from './storage/records'
 
 export function targets(tournament: TournamentSnapshot, slotNumber: number, row?: SlotRecord) {
@@ -28,7 +23,7 @@ export function projectTournament(
   tournament: TournamentSnapshot,
   locale: SupportedLocale,
   now: number,
-  scores: ReadonlyMap<MatchId, MatchScoreProjection>,
+  scores: ReadonlyMap<MatchId, LiveScore>,
 ) {
   const { matches, entrants, ...metadata } = tournament
   const evaluated = evaluateTournament(tournament)

@@ -27,7 +27,7 @@ if (migrations.length === 0) throw new Error(`No D1 migrations found under ${mig
 export default defineConfig({
   plugins: [
     cloudflareTest({
-      main: '../../do/match-room/src/MatchRoom.ts',
+      main: './test/worker.ts',
       config: '../../worker/play/cloudflare.config.ts',
       miniflare: {
         bindings: { TEST_MIGRATIONS: migrations },

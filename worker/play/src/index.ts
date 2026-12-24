@@ -14,8 +14,11 @@ import {
 } from '@/server/context.server'
 
 import { handleSparringMatchLiveRequest } from './sparring-match-live'
+import { handleTournamentLiveRequest } from './tournament-live'
 
 export { MatchRoom } from '@ks/match-room'
+
+export { TournamentLive } from '@ks/tournament-live'
 
 // Only Vite needs a reloadable build. React Router derives its routes on every request for callbacks.
 const requestHandler = createRequestHandler(
@@ -31,7 +34,7 @@ export default {
     const requestTimeZone = v.parse(RequestTimeZone, request.cf?.timezone)
 
     const application = createApplication(
-      { DB: env.DB, MATCH_ROOM: exports.MatchRoom },
+      { DB: env.DB, MATCH_ROOM: exports.MatchRoom, TOURNAMENT_LIVE: exports.TournamentLive },
       new SystemClock(requestTimeZone),
     )
 
@@ -39,6 +42,11 @@ export default {
     const liveResponse = await handleSparringMatchLiveRequest(request, application)
 
     if (liveResponse) return liveResponse
+
+    // Tournament sockets and revision checks stay outside React Router, which costs far more CPU.
+    const tournamentResponse = await handleTournamentLiveRequest(request, application)
+
+    if (tournamentResponse) return tournamentResponse
 
     const superadminAccess = await checkSuperadminAccess(request, env)
 

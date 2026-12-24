@@ -1,0 +1,19 @@
+{
+  "name": "@ks/tournament-live",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/TournamentLive.ts",
+    "./contract": "./src/contract.ts"
+  },
+  "dependencies": {
+    "@ks/competition": "workspace:*",
+    "@ks/core": "workspace:*",
+    "valibot": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -4,7 +4,7 @@ Play is a two-player billiards scorekeeper with public live scoring, served at `
 
 ## Components
 
-Domain dependencies flow `core <- gameplay <- competition`. The Worker owns HTTP and presentation; application owns use-case orchestration and D1; MatchRoom owns serialized active/finalizing execution and per-match SQLite. Finished reads use D1 only. Never mirror the active command ledger into D1. Reuse core seat contracts (`Seat`, `BySeatNumber`, `opponentOf`).
+Domain dependencies flow `core <- gameplay <- competition`. The Worker owns HTTP and presentation; application owns use-case orchestration and D1; MatchRoom owns serialized active/finalizing execution and per-match SQLite; TournamentLive only relays committed tournament changes to open pages. Finished reads use D1 only. Never mirror the active command ledger into D1. Reuse core seat contracts (`Seat`, `BySeatNumber`, `opponentOf`).
 
 Read the owning component's `AGENTS.md` before changing it:
 
@@ -13,6 +13,7 @@ Read the owning component's `AGENTS.md` before changing it:
 - [Competition](../../packages/competition/AGENTS.md): Match lifecycle, restoration, and Correction.
 - [Application](../../packages/application/AGENTS.md): workflows, projections, and D1.
 - [MatchRoom](../../do/match-room/AGENTS.md): active/finalizing execution, receipts, SQLite, checkpoints, Protocol persistence, and socket fan-out—even when changing a caller outside that directory.
+- [TournamentLive](../../do/tournament-live/AGENTS.md): the tournament live feed's messages and delivery guarantees.
 - [Browser E2E](../../packages/play-e2e/README.md): Playwright journeys against the built Worker.
 
 For cross-component changes, read the [architecture map](docs/decisions/current-architecture.md). For production data edits or schema/data migrations, read [database operations](docs/db.md). Read [design rules](docs/design.md) before changing UI appearance or interaction.
@@ -45,6 +46,7 @@ The `worker/play` workspace is Play's single Cloudflare Worker deployable. It ow
 - Import the MatchRoom class at runtime only to export it from the Worker entrypoint. Application owns the private typed capability; generated bindings verify structural compatibility.
 - The Worker gateway forwards admitted WebSocket handshakes to the selected room. Loader projections remain authoritative; versioned socket messages request revalidation, never apply command deltas locally.
 - Active pages catch up on reconnect, browser return (visible, persisted `pageshow`, focus, online), and independent HTTP deadlines that recover silent sockets and list membership. Never replay a Command POST during freshness recovery; gate background match reads across a local submission or discard and its loader refresh.
+- Tournament detail pages follow one socket per page. While it is healthy they poll no scores, and the public page's periodic read is a revision check; disconnected pages keep the 30/60-second schedule. The organizer console still reloads each minute because its elapsed times come from the loader. `/api/tournament/:id/live/` and `/revision/` are served before React Router to stay cheap.
 - A completed Router request is not a committed React projection: acknowledge match reads after the commit, and release live listeners, timers, and sockets at the Result commit, not in a passive effect.
 - Hide handlers do brief synchronous cleanup only; nothing may depend on hide events firing. The root error boundary retries failed GETs, excluding genuine 404s; single fetch assigns a failed request to root, so route-level boundaries cannot own network recovery. Finished pages have no live subscriptions or polling. Browser `offline` estimates must not disable controls or stop retries: they do not establish server reachability.
 
@@ -85,7 +87,7 @@ The `worker/play` workspace is Play's single Cloudflare Worker deployable. It ow
 
 ## Deployment And Checks
 
-- `cloudflare.config.ts` owns Worker bindings and the MatchRoom class declaration (`exports`; keep its `sqlite` storage). Per-room SQL migrations are separate; follow [database operations](docs/db.md) and Deployment Safety above.
+- `cloudflare.config.ts` owns Worker bindings and the Durable Object class declarations (`exports`; keep their `sqlite` storage). Per-room SQL migrations are separate; follow [database operations](docs/db.md) and Deployment Safety above.
 - Do not hand-reformat generated `.react-router/` or `worker-configuration.d.ts` (`cf workers types`) files.
 - Use `exports.MatchRoom` from `cloudflare:workers` for Application, the WebSocket gateway and Workerd tests. This [loopback namespace](https://developers.cloudflare.com/workers/runtime-apis/context/#exports) needs no self-binding. `cf workers types` infers it from the Worker entrypoint; each Vitest suite declares `Cloudflare.GlobalProps` for its own `main`.
 - Use the root fast gate for ordinary code changes and `play:check:full` for Worker/build/integration changes.

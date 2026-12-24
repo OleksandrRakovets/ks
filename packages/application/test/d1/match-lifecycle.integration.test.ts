@@ -160,6 +160,7 @@ describe('real D1 match lifecycle', () => {
     const application = createApplication(
       {
         DB: env.DB,
+        TOURNAMENT_LIVE: exports.TournamentLive,
         MATCH_ROOM: {
           getByName: () => {
             throw new Error('Discarded reads must not select MatchRoom')
@@ -290,6 +291,7 @@ describe('real D1 match lifecycle', () => {
     const application = createApplication(
       {
         DB: env.DB,
+        TOURNAMENT_LIVE: exports.TournamentLive,
         MATCH_ROOM: {
           getByName: () => {
             throw new Error('Finished reads must not select MatchRoom')
@@ -418,6 +420,7 @@ describe('real D1 match lifecycle', () => {
     const application = createApplication(
       {
         DB: env.DB,
+        TOURNAMENT_LIVE: exports.TournamentLive,
         MATCH_ROOM: {
           getByName: () => {
             throw new Error('Finished lists must not select MatchRoom')

@@ -8,7 +8,7 @@ Each app is a Worker entry workspace plus the workspaces in its Turbo dependency
 
 | App | Entry | Workspaces | Guidance |
 | --- | --- | --- | --- |
-| Play: two-player billiards scorekeeper with public live scoring at `https://play.ks.ua` | `worker/play` (`@ks/play`) | `packages/core`, `packages/gameplay`, `packages/competition`, `packages/i18n`, `packages/application`, `do/match-room`, `worker/play`, `packages/play-e2e` | [Play](worker/play/AGENTS.md) |
+| Play: two-player billiards scorekeeper with public live scoring at `https://play.ks.ua` | `worker/play` (`@ks/play`) | `packages/core`, `packages/gameplay`, `packages/competition`, `packages/i18n`, `packages/application`, `do/match-room`, `do/tournament-live`, `worker/play`, `packages/play-e2e` | [Play](worker/play/AGENTS.md) |
 
 An app owns its root scripts, prefixed with its name (`play:dev`, `play:check:full`, …), which run Turbo from its entry (`--filter=@ks/play...`). Unprefixed root scripts are shared across apps. A new app gets its entry under `worker/<app>`, its own `AGENTS.md` with domain glossary and docs beside it, `<app>:*` scripts, and `<app>-deploy-NNN` tags.
 

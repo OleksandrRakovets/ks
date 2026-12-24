@@ -20,7 +20,7 @@ export async function submitMatchCommand(
   if (record.status === 'finished') return { ok: false, reason: 'match-finished' }
 
   if (record.status !== 'active') return { ok: false, reason: 'unknown-match' }
-  const result = await callRoom(deps, matchId, (room) => room.submitCommand(command))
+  const result = await callRoom(deps, matchId, (room) => room.submitCommand(command, record.tournamentId))
 
   if (result._tag === 'discarded') {
     await deps.onMatchDiscarded?.(matchId)

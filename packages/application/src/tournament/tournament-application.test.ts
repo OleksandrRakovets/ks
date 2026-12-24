@@ -33,12 +33,12 @@ test('the public read carries no organizer-only fields', async () => {
   const { tournament } = result
   // Exact lists: a field added to the public read has to be added here on purpose.
   expect(Object.keys(tournament).sort().join(' ')).toBe(
-    'bracketFormat entrantMode entrants gameKey gameTitle readySlotNumbers slots standings status template title tournamentId',
+    'bracketFormat entrantMode entrants gameKey gameTitle readySlotNumbers revision slots standings status template title tournamentId',
   )
   expect(Object.keys(tournament.entrants[0]!).sort().join(' ')).toBe('displayName entrantId memberNames seed')
   expect(new Set(tournament.slots.map((slot) => Object.keys(slot).sort().join(' ')))).toEqual(
     new Set([
-      'framesWonBySeat liveMatchId liveScore loserTo manualFrames resultSource roundKey sides slotNumber startedAt status tableLabel winnerSide winnerTo',
+      'framesWonBySeat liveMatchId liveScore liveSeq loserTo manualFrames resultSource roundKey sides slotNumber startedAt status tableLabel winnerSide winnerTo',
     ]),
   )
   expect(tournament.readySlotNumbers).toEqual([2, 3, 4])
@@ -276,6 +276,7 @@ async function setup(clock: Clock = new FixedClock(new Date(createdAt), 'Europe/
   }
 
   const store: Pick<TournamentStorage, keyof TournamentStorage> = {
+    readHead: unused,
     create: async (record) => {
       snapshot = { ...record, entrants: [], matches: [] }
     },

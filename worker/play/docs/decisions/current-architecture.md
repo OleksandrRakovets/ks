@@ -12,6 +12,8 @@ Browser
             -> exports.MatchRoom loopback namespace
                  -> named MatchRoom Durable Object
                       -> per-match SQLite
+                      -> named TournamentLive Durable Object (scores)
+            -> exports.TournamentLive (bracket changes)
 ```
 
 | Component | Responsibility | Guidance |
@@ -21,6 +23,7 @@ Browser
 | competition | Match lifecycle, execution, restoration, Correction and projections | [Competition](../../../../packages/competition/AGENTS.md) |
 | application | Use-case orchestration, private D1 access, source selection, cross-store finalization | [Application](../../../../packages/application/AGENTS.md) |
 | MatchRoom | Serialized active/finalizing execution, SQLite authority, socket fan-out | [MatchRoom](../../../../do/match-room/AGENTS.md) |
+| TournamentLive | Stores nothing; relays committed tournament changes to open pages | [TournamentLive](../../../../do/tournament-live/AGENTS.md) |
 | i18n | Supported locales, UI message keys and `en`/`uk` resources | [Play](../../AGENTS.md) |
 | Play | HTTP, browser presentation, Worker deployment | [Play](../../AGENTS.md) |
 
@@ -82,6 +85,8 @@ Play's gateway uses application for transport-neutral D1 admission before forwar
 The match-ending notification precedes D1 archival: revalidation can read either the room's final projection or the D1 archive. Changing read source does not require another notification. A terminal socket hint forces a loader read even with an unchanged cursor; only the committed loader projection confirms Result and releases active-page resources.
 
 Play owns browser freshness separately from MatchRoom's invalidation transport. Browser return and independent HTTP deadlines recover missed notifications and list membership without replaying Command POSTs; match freshness acknowledges committed projections, not merely completed requests. Live lists use replacement score projections from application; finished lists read D1 without room access or polling.
+
+Tournament pages follow one TournamentLive socket each. Application announces the new revision after a tournament write commits to D1, and MatchRoom sends a linked Match's whole compact score after a new acceptance. Application resolves that link from D1 with each Command and passes it beside the Command, so the room stores no tournament identity. Publication is best effort and never changes a write's outcome: an HTTP revision check recovers a lost bracket change, while a lost score waits for the next message or read.
 
 Play's root route sends `Cache-Control: no-store` for SSR HTML and Router loader data, not assets. Cache policy cannot replace lifecycle catch-up after in-memory page restoration, and no freshness guarantee depends on hide events, which mobile process termination may skip.
 

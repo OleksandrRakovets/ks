@@ -1,6 +1,7 @@
 /** Server-only application composition over D1 and the MatchRoom namespace. */
 import type { D1Database } from '@cloudflare/workers-types'
-import { type Clock, newMatchId } from '@ks/core'
+import { type Clock, newMatchId, type TournamentId } from '@ks/core'
+import type { TournamentLive } from '@ks/tournament-live'
 
 import { createApplicationDatabaseClient } from './d1/client'
 import type { Application } from './index'
@@ -15,12 +16,20 @@ import { createTournamentApplication, tournamentHooks } from './tournament/tourn
 export type ApplicationBindings = {
   DB: D1Database
   MATCH_ROOM: MatchRoomNamespace
+  TOURNAMENT_LIVE: Pick<DurableObjectNamespace<TournamentLive>, 'getByName'>
 }
 
 export function createApplication(bindings: ApplicationBindings, clock: Clock): Application {
   const db = createApplicationDatabaseClient(bindings.DB)
 
-  const storage = new TournamentStorage(db)
+  // Best effort: the write has committed, and open pages also check the revision themselves.
+  const storage = new TournamentStorage(db, async (tournamentId: TournamentId, revision: number) => {
+    try {
+      await bindings.TOURNAMENT_LIVE.getByName(tournamentId).bracketChanged(revision)
+    } catch (error) {
+      console.error({ event: 'tournament-live.publish-failed', tournamentId, revision, error })
+    }
+  })
 
   const deps: SparringDependencies = {
     ...tournamentHooks(storage, clock),

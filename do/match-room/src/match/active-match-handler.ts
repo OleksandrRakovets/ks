@@ -29,7 +29,8 @@ export class ActiveMatchHandler {
     return { _tag: 'discarded' as const, endedAt: record.endedAt }
   }
 
-  submitCommand(command: MatchCommand): ActiveCommandResult {
+  /** `accepted` runs only for a new acceptance, never for a stored retry or a rejection. */
+  submitCommand(command: MatchCommand, accepted?: () => void): ActiveCommandResult {
     const priorReceipt = this.#storage.findCommandReceipt(command)
 
     if (priorReceipt) {
@@ -45,9 +46,13 @@ export class ActiveMatchHandler {
       return priorReceipt.receipt
     }
 
-    return isCorrectionCommand(command)
+    const result = isCorrectionCommand(command)
       ? this.#handleCorrectionCommand(command)
       : this.#handleAdvancingCommand(command)
+
+    if (result._tag === 'accepted') accepted?.()
+
+    return result
   }
 
   #handleAdvancingCommand(command: MatchCommand): ActiveCommandResult {

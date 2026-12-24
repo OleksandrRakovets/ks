@@ -90,6 +90,19 @@ export const TournamentStatus = v.picklist(['draft', 'active', 'finished'])
 
 export type TournamentStatus = v.InferOutput<typeof TournamentStatus>
 
+/** The revision check's response: a live page reloads the tournament only when this moves. */
+export const TournamentRevision = v.pipe(v.object({ revision: NonNegativeInteger }), v.readonly())
+
+export type TournamentRevision = v.InferOutput<typeof TournamentRevision>
+
+/** What the server needs to know without loading a published tournament: whether it changed or ended. */
+export const TournamentHead = v.pipe(
+  v.object({ status: v.picklist(['active', 'finished']), revision: NonNegativeInteger }),
+  v.readonly(),
+)
+
+export type TournamentHead = v.InferOutput<typeof TournamentHead>
+
 export const RoundTargets = v.pipe(v.record(BracketRoundKey, PositiveInteger), v.readonly())
 
 export type RoundTargets = v.InferOutput<typeof RoundTargets>

@@ -6,7 +6,6 @@ import {
   getBracketTemplate,
   InvalidBracketError,
   MatchCreationDefinition,
-  type MatchScoreProjection,
 } from '@ks/competition/definitions'
 import {
   type Clock,
@@ -42,7 +41,7 @@ import {
   UpdateTournamentSettingsInput,
 } from './contract'
 import { projectTournament, targets } from './projections'
-import { projectPublicTournament } from './public-projection'
+import { type LiveScore, projectPublicTournament } from './public-projection'
 import type { SlotRecord, TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
 
@@ -623,6 +622,9 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       return saved ? ok : fail('slot-changed')
     },
 
+    /** Null for a draft or unknown tournament, which has no public page. */
+    readTournamentHead: (tournamentId: TournamentId) => store.readHead(tournamentId),
+
     listAdminTournaments: (locale: SupportedLocale) => list(locale, true),
     listPublicTournaments: (locale: SupportedLocale) => list(locale, false),
 
@@ -654,13 +656,14 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
   }
 
   async function liveScores(snapshot: TournamentSnapshot) {
-    const scores = new Map<MatchId, MatchScoreProjection>()
+    const scores = new Map<MatchId, LiveScore>()
     await Promise.all(
       snapshot.matches.map(async (row) => {
         if (!row.liveMatchId || row.resultSource) return
         const room = await deps.matchRoomClient(row.liveMatchId).getScore()
 
-        if (room._tag !== 'discarded') scores.set(row.liveMatchId, room.score)
+        if (room._tag !== 'discarded')
+          scores.set(row.liveMatchId, { score: room.score, latestSeq: room.latestSeq })
       }),
     )
 

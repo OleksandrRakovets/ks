@@ -4,6 +4,13 @@ import type { TournamentApplication } from './tournament/contract'
 
 export * from './tournament/contract'
 
+export {
+  ScoreUpdate,
+  TOURNAMENT_LIVE_PING,
+  TOURNAMENT_LIVE_PONG,
+  TournamentLiveMessage,
+} from '@ks/tournament-live/contract'
+
 /** Browser-safe bracket format metadata for organizer forms. */
 export { BracketFormatKey, compatibleBracketFormats, listBracketTemplates } from '@ks/competition/definitions'
 
