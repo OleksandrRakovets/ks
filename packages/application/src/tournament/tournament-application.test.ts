@@ -1,11 +1,16 @@
 import { expect, test } from 'bun:test'
 
 import { projectMatchScore } from '@ks/competition/definitions'
-import { newCommandId, newMatchId, UnixEpochMilliseconds } from '@ks/core'
-import * as v from 'valibot'
+import { type Clock, FixedClock, newCommandId, newMatchId } from '@ks/core'
 
 import { createSparringApplication } from '../sparring/sparring-application'
-import { matchId, selectedClient, sparringDependencies, transfer } from '../sparring/sparring.fixtures'
+import {
+  createdAt,
+  matchId,
+  selectedClient,
+  sparringDependencies,
+  transfer,
+} from '../sparring/sparring.fixtures'
 import { defaultEntrantDisplayName } from './contract'
 import type { TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
@@ -104,7 +109,8 @@ test('discard restores readiness without awarding a result', async () => {
 })
 
 test('console play holds a table without a room until a result or a cancel ends it', async () => {
-  const { app, tournamentId, read, deps } = await setup()
+  const clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv')
+  const { app, tournamentId, read, deps } = await setup(clock)
   deps.matchRoomClient = () => {
     throw new Error('Console play selects no MatchRoom')
   }
@@ -131,18 +137,21 @@ test('console play holds a table without a room until a result or a cancel ends 
 
   // A form that does not name this start, such as one for editing a result, cannot finish it.
   expect(await app.recordManualSlotResult(tournamentId, 1, win)).toMatchObject({ reason: 'slot-changed' })
-  const stale = v.parse(UnixEpochMilliseconds, startedAt - 1)
-  expect(await app.cancelSlotConsoleMatch(tournamentId, 1, stale)).toMatchObject({ reason: 'slot-changed' })
   expect((await app.cancelSlotConsoleMatch(tournamentId, 1, startedAt)).ok).toBe(true)
   expect((await read()).slots[0]).toMatchObject({ startedAt: null, tableLabel: 'VIP 1' })
   expect((await read()).dispatchQueue.map((slot) => slot.slotNumber)).toContain(1)
 
-  const consoleStartedAt = await start(1)
-  expect((await app.recordManualSlotResult(tournamentId, 1, { ...win, consoleStartedAt })).ok).toBe(true)
+  clock.fixedDate.setTime(createdAt + 60_000)
+  const restartedAt = await start(1)
+  clock.fixedDate.setTime(createdAt + 180_000)
+  const stale = { ...win, consoleStartedAt: startedAt }
+  expect(await app.recordManualSlotResult(tournamentId, 1, stale)).toMatchObject({ reason: 'slot-changed' })
+  const current = { ...win, consoleStartedAt: restartedAt }
+  expect((await app.recordManualSlotResult(tournamentId, 1, current)).ok).toBe(true)
   expect((await read()).slots[0]).toMatchObject({
     resultSource: 'manual',
-    startedAt: consoleStartedAt,
-    endedAt: consoleStartedAt,
+    startedAt: createdAt + 60_000,
+    endedAt: createdAt + 180_000,
     tableLabel: 'VIP 1',
   })
 })
@@ -239,7 +248,7 @@ test('a failed slot write discards the newly activated room and preserves the D1
 
 type RoomState = { status: 'active' | 'finalizing' | 'discarded' }
 
-async function setup() {
+async function setup(clock: Clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv')) {
   let snapshot: TournamentSnapshot
 
   const unused = async (): Promise<never> => {
@@ -317,7 +326,7 @@ async function setup() {
   })
 
   const events: string[] = []
-  const base = sparringDependencies(room, events)
+  const base = sparringDependencies(room, events, { overrides: { clock } })
   const deps = { ...base, ...tournamentHooks(store, base.clock) }
   const app = createTournamentApplication(store, deps)
 

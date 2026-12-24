@@ -168,13 +168,24 @@ test('a console-scored slot plays, locks and ends like a live one, named by its 
     expect(discard(seen)).toEqual({ ok: false, reason: 'slot-changed' })
   }
 
+  const live = evaluate([2], { 9: liveMatchId })
   expect(
-    decideTournamentCommand(evaluate([2], { 9: liveMatchId }), {
-      type: 'discard',
-      slotNumber: 9,
-      consoleStartedAt: startedAt,
-    }),
+    decideTournamentCommand(live, { type: 'discard', slotNumber: 9, consoleStartedAt: startedAt }),
   ).toEqual({ ok: false, reason: 'slot-changed' })
+
+  // Naming both kinds of play matches neither mode, even when one identifier is right.
+  const both = { slotNumber: 9, liveMatchId, consoleStartedAt: startedAt }
+
+  for (const playing of [live, tournament]) {
+    expect(decideTournamentCommand(playing, { type: 'discard', ...both })).toEqual({
+      ok: false,
+      reason: 'slot-changed',
+    })
+    expect(decideTournamentCommand(playing, { type: 'manual-result', winnerSide: 'B', ...both })).toEqual({
+      ok: false,
+      reason: 'slot-changed',
+    })
+  }
 
   const downstream = evaluate([2, 9, 10], {}, 'active', [21])
   expect(decideTournamentCommand(downstream, { type: 'clear-result', slotNumber: 9 })).toEqual({

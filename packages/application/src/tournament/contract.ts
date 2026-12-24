@@ -183,8 +183,10 @@ export const RecordManualSlotResultInput = v.pipe(
     consoleStartedAt: v.exactOptional(UnixEpochMilliseconds),
     tableLabel: v.exactOptional(v.nullable(TableLabel)),
   }),
-  v.check((input) =>
-    input.winnerSide === 'A' ? input.framesWonA > input.framesWonB : input.framesWonB > input.framesWonA,
+  v.check(
+    (input) =>
+      (input.winnerSide === 'A' ? input.framesWonA > input.framesWonB : input.framesWonB > input.framesWonA) &&
+      (input.liveMatchId === undefined || input.consoleStartedAt === undefined),
   ),
   v.readonly(),
 )
