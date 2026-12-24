@@ -1,5 +1,5 @@
 import { projectMatchScore } from '@ks/competition'
-import type { MatchId, UnixEpochMilliseconds } from '@ks/core'
+import { type MatchId, TournamentId, type UnixEpochMilliseconds } from '@ks/core'
 import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 import * as v from 'valibot'
@@ -10,6 +10,7 @@ import {
   sparringMatchArchives,
   sparringMatches,
   StoredMatchStatus,
+  tournamentMatches,
   verifiedPlayers,
 } from '../../d1/schema'
 import type { MatchRoomArchiveTransfer } from '../../match/match-room'
@@ -110,6 +111,29 @@ export class SparringMatchStorage {
       .get()
 
     return row ? matchRecordFromRow(v.parse(MatchRow, row)) : null
+  }
+
+  /** `findMatch` for a Command: `tournamentId` is present while a slot still awaits this Match's result. */
+  async findCommandMatch(
+    matchId: MatchId,
+  ): Promise<(MatchRecord & Readonly<{ tournamentId?: TournamentId }>) | null> {
+    const row = await this.#db
+      .select({ ...matchRowSelection, tournamentId: tournamentMatches.tournamentId })
+      .from(sparringMatches)
+      .leftJoin(
+        tournamentMatches,
+        and(
+          eq(tournamentMatches.liveMatchId, sparringMatches.matchId),
+          isNull(tournamentMatches.resultSource),
+        ),
+      )
+      .where(eq(sparringMatches.matchId, matchId))
+      .get()
+
+    if (!row) return null
+    const record = matchRecordFromRow(v.parse(MatchRow, row))
+
+    return row.tournamentId ? { ...record, tournamentId: v.parse(TournamentId, row.tournamentId) } : record
   }
 
   async listMatches(matchIds: readonly MatchId[]): Promise<MatchRecord[]> {

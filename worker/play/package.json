@@ -17,6 +17,7 @@
     "@ks/gameplay": "workspace:*",
     "@ks/i18n": "workspace:*",
     "@ks/match-room": "workspace:*",
+    "@ks/tournament-live": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "i18next": "^26.7.1",

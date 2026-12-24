@@ -5,7 +5,7 @@ import * as v from 'valibot'
 
 import type { ApplicationDatabase } from '../../d1/client'
 import { tournamentEntrants, tournamentMatches, tournaments } from '../../d1/schema'
-import { TableLabel, type TournamentLink, TournamentTitle } from '../contract'
+import { TableLabel, TournamentHead, type TournamentLink, TournamentTitle } from '../contract'
 import {
   entrantFromRow,
   type EntrantRecord,
@@ -18,9 +18,12 @@ import {
 
 export class TournamentStorage {
   readonly #db: ApplicationDatabase
+  readonly #committed: (tournamentId: TournamentId, revision: number) => void
 
-  constructor(db: ApplicationDatabase) {
+  /** `committed` hears of each write that changes a published tournament; it must not throw or block. */
+  constructor(db: ApplicationDatabase, committed: (tournamentId: TournamentId, revision: number) => void) {
     this.#db = db
+    this.#committed = committed
   }
 
   async create(record: TournamentRecord) {
@@ -47,14 +50,14 @@ export class TournamentStorage {
       drawSeedsJson: resetDraw ? null : undefined,
     })
 
-    return saved.length === 1
+    return this.#announce(record, saved.length === 1)
   }
 
   async saveDraw(record: TournamentRecord) {
     const { drawSeedsJson, status, startedAt } = tournamentValues(record)
     const saved = await this.#advance(record, { drawSeedsJson, status, startedAt })
 
-    return saved.length === 1
+    return this.#announce(record, saved.length === 1)
   }
 
   async delete(record: TournamentRecord) {
@@ -124,7 +127,7 @@ export class TournamentStorage {
             .where(and(eq(tournamentEntrants.entrantId, row.entrantId), sql`changes() = 1`)),
     ])
 
-    return saved.length === 1
+    return this.#announce(snapshot, saved.length === 1)
   }
 
   async removeEntrant(snapshot: TournamentSnapshot, entrantId: TournamentEntrantId) {
@@ -170,7 +173,7 @@ export class TournamentStorage {
         }),
     ])
 
-    return saved.length === 1
+    return this.#announce(snapshot, saved.length === 1)
   }
 
   async links(matchIds: readonly MatchId[]) {
@@ -209,6 +212,26 @@ export class TournamentStorage {
     }
 
     return links
+  }
+
+  /** The status and revision of a published tournament, or null for a draft or unknown one. */
+  async readHead(tournamentId: TournamentId) {
+    const row = await this.#db
+      .select({ status: tournaments.status, revision: tournaments.revision })
+      .from(tournaments)
+      .where(and(eq(tournaments.tournamentId, tournamentId), ne(tournaments.status, 'draft')))
+      .get()
+
+    if (!row) return null
+
+    return v.parse(TournamentHead, row)
+  }
+
+  // Drafts have no public page. A guarded write succeeds only at the snapshot's revision, so it made the next.
+  #announce(record: TournamentRecord, saved: boolean) {
+    if (saved && record.status !== 'draft') this.#committed(record.tournamentId, record.revision + 1)
+
+    return saved
   }
 
   // In a D1 batch the immediately following child write checks changes() on this update.

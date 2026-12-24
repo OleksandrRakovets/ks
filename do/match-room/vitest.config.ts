@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       // Keep Play's bindings without loading its Worker and application import graph.
-      main: './src/MatchRoom.ts',
+      main: './test/worker.ts',
       config: '../../worker/play/cloudflare.config.ts',
     }),
   ],

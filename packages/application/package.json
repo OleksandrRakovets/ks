@@ -20,6 +20,7 @@
     "@ks/gameplay": "workspace:*",
     "@ks/i18n": "workspace:*",
     "@ks/match-room": "workspace:*",
+    "@ks/tournament-live": "workspace:*",
     "drizzle-orm": "catalog:",
     "valibot": "catalog:"
   },

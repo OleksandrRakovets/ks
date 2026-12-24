@@ -1,6 +1,7 @@
 /** Worker-only Durable Object exported by Play. */
-import { type MatchCommand } from '@ks/core'
-import { DurableObject } from 'cloudflare:workers'
+import { type MatchCommand, type TournamentId } from '@ks/core'
+import type { TournamentLive } from '@ks/tournament-live'
+import { DurableObject, exports } from 'cloudflare:workers'
 
 import { LiveConnectionHandler } from './live/live-connection-handler'
 import { ActiveMatchHandler } from './match/active-match-handler'
@@ -33,8 +34,13 @@ export class MatchRoom extends DurableObject {
     return this.#requireHandler().discard()
   }
 
-  async submitCommand(command: MatchCommand) {
-    return this.#requireHandler().submitCommand(command)
+  /** `tournamentId` routes a newly accepted score to that tournament's viewers; it is not part of the Command. */
+  async submitCommand(command: MatchCommand, tournamentId?: TournamentId) {
+    const handler = this.#requireHandler()
+
+    return handler instanceof ActiveMatchHandler && tournamentId
+      ? handler.submitCommand(command, () => this.#publishScore(tournamentId))
+      : handler.submitCommand(command)
   }
 
   async getControls() {
@@ -87,6 +93,23 @@ export class MatchRoom extends DurableObject {
     return handler.prepareArchive()
   }
 
+  /** Never awaited: viewers must not delay or fail the referee's Command. */
+  #publishScore(tournamentId: TournamentId): void {
+    const { matchId, latestSeq, score } = this.#storage.anyMatchRecord
+
+    const publish = async () => {
+      try {
+        // SAFETY: Play, and MatchRoom's test entry, export both classes, so the loopback namespace exists.
+        const { TournamentLive } = exports as TournamentLiveExports
+        await TournamentLive.getByName(tournamentId).publishScore({ matchId, latestSeq, score })
+      } catch (error) {
+        console.error({ event: 'tournament-live.publish-failed', tournamentId, matchId, latestSeq, error })
+      }
+    }
+
+    this.ctx.waitUntil(publish())
+  }
+
   #requireHandler(): ActiveMatchHandler | FinalizingMatchHandler | DiscardedMatchHandler {
     const record = this.#storage.anyMatchRecord
 
@@ -102,3 +125,7 @@ export class MatchRoom extends DurableObject {
     }
   }
 }
+
+type TournamentLiveExports = Readonly<{
+  TournamentLive: Pick<DurableObjectNamespace<TournamentLive>, 'getByName'>
+}>

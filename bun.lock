@@ -23,6 +23,7 @@
         "@ks/competition": "workspace:*",
         "@ks/core": "workspace:*",
         "@ks/gameplay": "workspace:*",
+        "@ks/tournament-live": "workspace:*",
         "drizzle-orm": "catalog:",
         "valibot": "catalog:",
       },
@@ -36,6 +37,19 @@
         "vitest": "catalog:",
       },
     },
+    "do/tournament-live": {
+      "name": "@ks/tournament-live",
+      "version": "0.0.0",
+      "dependencies": {
+        "@ks/competition": "workspace:*",
+        "@ks/core": "workspace:*",
+        "valibot": "catalog:",
+      },
+      "devDependencies": {
+        "@cloudflare/workers-types": "catalog:",
+        "typescript": "catalog:",
+      },
+    },
     "packages/application": {
       "name": "@ks/application",
       "dependencies": {
@@ -44,6 +58,7 @@
         "@ks/gameplay": "workspace:*",
         "@ks/i18n": "workspace:*",
         "@ks/match-room": "workspace:*",
+        "@ks/tournament-live": "workspace:*",
         "drizzle-orm": "catalog:",
         "valibot": "catalog:",
       },
@@ -111,6 +126,7 @@
         "@ks/gameplay": "workspace:*",
         "@ks/i18n": "workspace:*",
         "@ks/match-room": "workspace:*",
+        "@ks/tournament-live": "workspace:*",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "i18next": "^26.7.1",
@@ -370,6 +386,8 @@
     "@ks/play": ["@ks/play@workspace:worker/play"],
 
     "@ks/play-e2e": ["@ks/play-e2e@workspace:packages/play-e2e"],
+
+    "@ks/tournament-live": ["@ks/tournament-live@workspace:do/tournament-live"],
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.6", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2" } }, "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw=="],
 
@@ -972,6 +990,8 @@
     "@cspotcode/source-map-support/@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.9", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.0.3", "@jridgewell/sourcemap-codec": "^1.4.10" } }, "sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ=="],
 
     "@img/sharp-wasm32/@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
+
+    "@ks/tournament-live/@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261217.1", "", {}, "sha512-0Mav2trcrOoKasQhMZ23WjvmwMMRGfM2obbKsn24dWEq6i/75pZHy/4qNLkqrPQZjNG1N02o3zZokwbw74Zdqg=="],
 
     "@tailwindcss/node/lightningcss": ["lightningcss@1.32.0", "", { "dependencies": { "detect-libc": "^2.0.3" }, "optionalDependencies": { "lightningcss-android-arm64": "1.32.0", "lightningcss-darwin-arm64": "1.32.0", "lightningcss-darwin-x64": "1.32.0", "lightningcss-freebsd-x64": "1.32.0", "lightningcss-linux-arm-gnueabihf": "1.32.0", "lightningcss-linux-arm64-gnu": "1.32.0", "lightningcss-linux-arm64-musl": "1.32.0", "lightningcss-linux-x64-gnu": "1.32.0", "lightningcss-linux-x64-musl": "1.32.0", "lightningcss-win32-arm64-msvc": "1.32.0", "lightningcss-win32-x64-msvc": "1.32.0" } }, "sha512-NXYBzinNrblfraPGyrbPoD19C1h9lfI/1mzgWYvXUTe414Gz/X1FD2XBZSZM7rRTrMA8JL3OtAaGifrIKhQ5yQ=="],
 

@@ -92,16 +92,24 @@
         ]
       },
       "do/match-room": {
+        "entry": [
+          "test/worker.ts"
+        ],
         "project": [
           "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!",
           "!test/rpc/fixtures.ts!",
-          "!drizzle/migrations.d.ts"
+          "!drizzle/migrations.d.ts",
+          "!test/worker.ts!"
         ]
       },
       "packages/application": {
+        "entry": [
+          "test/worker.ts"
+        ],
         "project": [
           "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!",
-          "!src/sparring/sparring.fixtures.ts!"
+          "!src/sparring/sparring.fixtures.ts!",
+          "!test/worker.ts!"
         ]
       }
     },

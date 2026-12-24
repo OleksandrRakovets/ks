@@ -6,6 +6,9 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { createApplication } from '../../src/server'
 import { TournamentStorage } from '../../src/tournament/storage/tournament-storage'
 
+/** These tests observe D1; publication has its own test. */
+const ignore = () => {}
+
 afterEach(() => {
   vi.restoreAllMocks()
 })
@@ -14,8 +17,8 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   await reset()
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS)
   const clock = new FixedClock(new Date('2026-10-12T12:00:00Z'), 'Europe/Kyiv')
-  const bindings = { DB: env.DB, MATCH_ROOM: exports.MatchRoom }
-  const { tournaments: app, sparring } = createApplication(bindings, clock)
+  const bindings = { DB: env.DB, MATCH_ROOM: exports.MatchRoom, TOURNAMENT_LIVE: exports.TournamentLive }
+  const { tournaments: app, sparring } = createApplication(bindings, clock, ignore)
 
   const created = await app.createTournament({
     title: 'Cup',
@@ -93,7 +96,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     tournament,
     lifecycle: 'finished',
   })
-  const restored = createApplication(bindings, clock).tournaments
+  const restored = createApplication(bindings, clock, ignore).tournaments
   const score = { winnerSide: 'B', framesWonA: 0, framesWonB: 1 } as const
   expect(await restored.recordManualSlotResult(tournamentId, 1, { ...score, liveMatchId: matchId })).toEqual({
     ok: false,
@@ -201,4 +204,121 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   if (!after.ok) throw new Error(after.reason)
   expect(after.tournament.slots[6]).toMatchObject({ status: 'waiting', liveMatchId: null })
   expect((await sparring.listLiveMatches('en')).matches.some((match) => match.status === 'active')).toBe(false)
+})
+
+test('a tournament feed hears each commit once, and losing it fails no write', async () => {
+  await reset()
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS)
+  const clock = new FixedClock(new Date('2026-10-12T12:00:00Z'), 'Europe/Kyiv')
+  const bindings = { DB: env.DB, MATCH_ROOM: exports.MatchRoom, TOURNAMENT_LIVE: exports.TournamentLive }
+  const scheduled: Promise<void>[] = []
+
+  const { tournaments: app, sparring } = createApplication(bindings, clock, (work) => {
+    scheduled.push(work)
+  })
+
+  const created = await app.createTournament({
+    title: 'Cup',
+    gameKey: 'free-pyramid',
+    bracketFormat: 's8',
+    entrantMode: 'singles',
+    defaultMatchTargetFrames: 1,
+  })
+
+  if (!created.ok) throw new Error(created.reason)
+  const { tournamentId } = created
+
+  for (let player = 1; player <= 8; player++)
+    await app.addEntrant(tournamentId, { memberNames: [`Ivan Player${player}`] })
+  await app.generateDraw(tournamentId, { mode: 'manual' })
+
+  const upgrade = await exports.TournamentLive.getByName(tournamentId).fetch('https://tournament-live/', {
+    headers: { Upgrade: 'websocket' },
+  })
+
+  const socket = upgrade.webSocket!
+  const received: unknown[] = []
+  socket.addEventListener('message', (event) => {
+    received.push(JSON.parse(String(event.data)))
+  })
+  socket.accept()
+
+  const revision = async () => (await app.readTournamentHead(tournamentId))!.revision
+
+  const heard = async (count: number) => {
+    await vi.waitFor(() => expect(received.length).toBeGreaterThanOrEqual(count))
+
+    return received.slice(count - 1)
+  }
+
+  const bracketChanged = async () => ({
+    contractVersion: 1,
+    type: 'bracket-changed',
+    revision: await revision(),
+  })
+
+  expect(await heard(1)).toEqual([{ contractVersion: 1, type: 'ready' }])
+  // Draft edits stay quiet; publishing the draw announces itself.
+  expect((await app.startTournament(tournamentId)).ok).toBe(true)
+  expect(await heard(2)).toEqual([await bracketChanged()])
+  const started = await app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: '1' })
+
+  if (!started.ok) throw new Error(started.reason)
+  const { matchId } = started
+  expect(await heard(3)).toEqual([await bracketChanged()])
+
+  const submit = async (commandId: ReturnType<typeof newCommandId>, type: string, seat: 'A' | 'B') =>
+    sparring.submitMatchCommand(
+      matchId,
+      { commandId, source: 'match', command: { type, seat } },
+      'free-pyramid',
+    )
+
+  const commence = newCommandId()
+  expect(await submit(commence, 'frame.commence', 'A')).toMatchObject({ outcome: { _tag: 'accepted' } })
+  expect(await heard(4)).toMatchObject([{ type: 'score', update: { matchId, latestSeq: 1 } }])
+
+  // A stored retry and a rejection commit nothing new, so the next message is the table edit's.
+  expect(await submit(commence, 'frame.commence', 'A')).toMatchObject({ outcome: { _tag: 'accepted' } })
+  expect(await submit(newCommandId(), 'frame.commence', 'A')).toMatchObject({
+    outcome: { _tag: 'rejected' },
+  })
+  expect((await app.updateSlotTableLabel(tournamentId, 1, '2')).ok).toBe(true)
+  expect(await heard(5)).toEqual([await bracketChanged()])
+
+  expect((await submit(newCommandId(), 'frame.concede', 'B')).ok).toBe(true)
+  await heard(7)
+  expect(received.slice(5)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ type: 'score', update: expect.objectContaining({ latestSeq: 2 }) }),
+      await bracketChanged(),
+    ]),
+  )
+
+  const hub = (bracketChanged: () => Promise<void>) => {
+    const stub = Object.assign(exports.TournamentLive.getByName(tournamentId), { bracketChanged })
+
+    return createApplication({ ...bindings, TOURNAMENT_LIVE: { getByName: () => stub } }, clock, (work) => {
+      scheduled.push(work)
+    }).tournaments
+  }
+
+  // A hub that never answers holds no write.
+  const stalled = hub(() => new Promise<void>(() => {}))
+  expect((await stalled.startSlotConsoleMatch(tournamentId, 2, { tableLabel: '3' })).ok).toBe(true)
+
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  const offline = hub(async () => {
+    throw new Error('unreachable')
+  })
+
+  scheduled.length = 0
+  expect((await offline.updateSlotTableLabel(tournamentId, 2, '4')).ok).toBe(true)
+  await Promise.all(scheduled)
+  expect(logged).toHaveBeenCalledWith(
+    expect.objectContaining({ event: 'tournament-live.publish-failed', revision: await revision() }),
+  )
+  expect(received).toHaveLength(7)
+  socket.close()
 })
