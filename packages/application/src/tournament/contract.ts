@@ -7,6 +7,7 @@ import {
   PositiveInteger,
   Seat,
   type TournamentId,
+  UnixEpochMilliseconds,
 } from '@ks/core'
 import { GameKey } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
@@ -161,6 +162,13 @@ export const StartSlotLiveMatchInput = v.pipe(
 
 export type StartSlotLiveMatchInput = v.InferOutput<typeof StartSlotLiveMatchInput>
 
+export const StartSlotConsoleMatchInput = v.pipe(
+  v.strictObject({ tableLabel: TableLabel, matchTargetFrames: v.exactOptional(PositiveInteger) }),
+  v.readonly(),
+)
+
+export type StartSlotConsoleMatchInput = v.InferOutput<typeof StartSlotConsoleMatchInput>
+
 export const ManualFrames = v.pipe(v.array(BySeatNumber), v.maxLength(50), v.readonly())
 
 export type ManualFrames = v.InferOutput<typeof ManualFrames>
@@ -172,6 +180,7 @@ export const RecordManualSlotResultInput = v.pipe(
     framesWonB: NonNegativeInteger,
     manualFrames: v.exactOptional(ManualFrames),
     liveMatchId: v.exactOptional(MatchId),
+    consoleStartedAt: v.exactOptional(UnixEpochMilliseconds),
     tableLabel: v.exactOptional(v.nullable(TableLabel)),
   }),
   v.check((input) =>

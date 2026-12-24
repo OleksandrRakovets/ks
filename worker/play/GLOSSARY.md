@@ -23,6 +23,9 @@ An Active Match soft-deleted without a competitive result or Protocol archive. P
 **Sparring Match**:
 A two-player match scored by the players themselves, without a dedicated referee or secretary. It deliberately supports less officiating detail and fewer statistics than a tournament match may require.
 
+**Console-scored Match**:
+A tournament match in play on a table that only the organizer scores, by entering its result in the console. It has a table and a start time but no Match record, so no scoring Commands, live score or Protocol.
+
 **Frame**:
 One scoring contest within a match. Winning a frame advances a player toward the match's target number of frames.
 

@@ -1,4 +1,4 @@
-import type { MatchId, Seat, TournamentEntrantId } from '@ks/core'
+import type { MatchId, Seat, TournamentEntrantId, UnixEpochMilliseconds } from '@ks/core'
 
 import { evaluateBracket } from './bracket'
 import type {
@@ -12,12 +12,13 @@ import { InvalidBracketError } from './templates'
 
 export type SlotEntrants = Readonly<Record<Seat, TournamentEntrantId>>
 
-/** Where one slot stands. A console-scored slot will be a second `playing` mode. */
+/** Where one slot stands. `playing` is scored either in a Live Match or only in the organizer console. */
 export type SlotLifecycle =
   | Readonly<{ phase: 'waiting' }>
   | Readonly<{ phase: 'bye' }>
   | Readonly<{ phase: 'ready'; entrants: SlotEntrants }>
   | Readonly<{ phase: 'playing'; mode: 'live'; liveMatchId: MatchId }>
+  | Readonly<{ phase: 'playing'; mode: 'console'; startedAt: UnixEpochMilliseconds }>
   | Readonly<{ phase: 'completed'; winnerSide: Seat }>
 
 /** The stored tournament state that decides every slot's lifecycle. */
@@ -26,8 +27,14 @@ export type TournamentFacts = Readonly<{
   bracketFormat: BracketFormatKey
   drawSeeds: BracketSeedAssignments | null
   roundTargets: Readonly<Partial<Record<BracketRoundKey, number>>>
-  /** Only slots that have been written; a result outlives its Live Match link. */
-  matches: readonly Readonly<{ slotNumber: number; winnerSide: Seat | null; liveMatchId: MatchId | null }>[]
+  /** Only slots that have been written; a result outlives its Live Match link. A started slot without a
+   * result or a Live Match is scored in the console. */
+  matches: readonly Readonly<{
+    slotNumber: number
+    winnerSide: Seat | null
+    liveMatchId: MatchId | null
+    startedAt: UnixEpochMilliseconds | null
+  }>[]
 }>
 
 export type EvaluatedTournament = Pick<TournamentFacts, 'status' | 'bracketFormat' | 'roundTargets'> &
@@ -38,8 +45,8 @@ export type EvaluatedTournament = Pick<TournamentFacts, 'status' | 'bracketForma
     slots: readonly SlotLifecycle[]
   }>
 
-/** Evaluates the bracket once. Throws InvalidBracketError for unplayable results, and for a Live Match on a
- * waiting or BYE slot of the draw; rows outside the draw's slots get no lifecycle. */
+/** Evaluates the bracket once. Throws InvalidBracketError for unplayable results, and for play on a waiting
+ * or BYE slot of the draw; rows outside the draw's slots get no lifecycle. */
 export function evaluateTournament({
   status,
   bracketFormat,
@@ -57,7 +64,10 @@ export function evaluateTournament({
 
   const slots =
     bracket?.slots.map((slot) =>
-      slotLifecycle(slot, matches.find((match) => match.slotNumber === slot.slotNumber)?.liveMatchId ?? null),
+      slotLifecycle(
+        slot,
+        matches.find((match) => match.slotNumber === slot.slotNumber),
+      ),
     ) ?? []
 
   return { status, bracketFormat, roundTargets, bracket, slots }
@@ -65,16 +75,21 @@ export function evaluateTournament({
 
 function slotLifecycle(
   { slotNumber, status, winnerSide, sides: { A, B } }: EvaluatedBracketSlot,
-  liveMatchId: MatchId | null,
+  match: TournamentFacts['matches'][number] | undefined,
 ): SlotLifecycle {
   if (status === 'completed') return { phase: 'completed', winnerSide: winnerSide! }
+  const liveMatchId = match?.liveMatchId ?? null
+  const startedAt = match?.startedAt ?? null
 
-  if (status === 'ready' && A.kind === 'entrant' && B.kind === 'entrant')
-    return liveMatchId
-      ? { phase: 'playing', mode: 'live', liveMatchId }
-      : { phase: 'ready', entrants: { A: A.entrantId, B: B.entrantId } }
+  if (status === 'ready' && A.kind === 'entrant' && B.kind === 'entrant') {
+    if (liveMatchId) return { phase: 'playing', mode: 'live', liveMatchId }
 
-  if (liveMatchId) throw new InvalidBracketError(`Live Match on unplayable slot ${slotNumber}`)
+    if (startedAt !== null) return { phase: 'playing', mode: 'console', startedAt }
+
+    return { phase: 'ready', entrants: { A: A.entrantId, B: B.entrantId } }
+  }
+
+  if (liveMatchId || startedAt !== null) throw new InvalidBracketError(`Play on unplayable slot ${slotNumber}`)
 
   return { phase: status === 'bye' ? 'bye' : 'waiting' }
 }

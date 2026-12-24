@@ -1,19 +1,27 @@
 /** Organizer decisions. Public projections need only ./lifecycle, through ./definitions. */
-import type { MatchId, Seat } from '@ks/core'
+import type { MatchId, Seat, UnixEpochMilliseconds } from '@ks/core'
 
 import { findDownstreamSlots } from './bracket'
-import type { EvaluatedTournament, SlotEntrants, TournamentFacts } from './lifecycle'
+import type { EvaluatedTournament, SlotEntrants, SlotLifecycle, TournamentFacts } from './lifecycle'
 import { getBracketTemplate } from './templates'
 
 type Slot = Readonly<{ slotNumber: number }>
 
+/** The play the organizer saw, so a stale request cannot touch a later one: the Live Match, or the start
+ * time of a console-scored slot. */
+type SeenPlay = Readonly<{
+  liveMatchId?: MatchId | undefined
+  consoleStartedAt?: UnixEpochMilliseconds | undefined
+}>
+
 type Commands = {
   start: Slot
   'edit-table': Slot
-  /** `liveMatchId` names the Live Match the organizer is overriding; omit it to edit a result. */
-  'manual-result': Slot & Readonly<{ winnerSide: Seat; liveMatchId?: MatchId | undefined }>
+  /** Name the play the result ends; omit it to edit a result. */
+  'manual-result': Slot & SeenPlay & Readonly<{ winnerSide: Seat }>
   'clear-result': Slot
-  discard: Slot & Readonly<{ liveMatchId: MatchId }>
+  /** Returns a playing slot to ready without a result. */
+  discard: Slot & SeenPlay
   'change-targets': Readonly<{ roundTargets: TournamentFacts['roundTargets'] }>
 }
 
@@ -64,12 +72,13 @@ const decisions: Deciders = {
     return getBracketTemplate(bracketFormat).slots[slotNumber - 1] ? ok : reject('invalid-input')
   },
 
-  'manual-result'(tournament, { slotNumber, winnerSide, liveMatchId }) {
+  'manual-result'(tournament, command) {
     if (tournament.status === 'draft') return reject('invalid-status')
+    const { slotNumber, winnerSide } = command
     const slot = tournament.slots[slotNumber - 1]
 
-    if (liveMatchId) {
-      if (slot?.phase !== 'playing' || slot.liveMatchId !== liveMatchId) return reject('slot-changed')
+    if (command.liveMatchId !== undefined || command.consoleStartedAt !== undefined) {
+      if (slot?.phase !== 'playing' || !isSeenPlay(slot, command)) return reject('slot-changed')
     } else if (slot?.phase !== 'completed')
       return reject(slot?.phase === 'playing' ? 'slot-changed' : 'no-live-match')
     else if (winnerSide !== slot.winnerSide && !canChangeSlotOutcome(tournament, slotNumber))
@@ -87,12 +96,12 @@ const decisions: Deciders = {
     return canChangeSlotOutcome(tournament, slotNumber) ? ok : reject('downstream-locked')
   },
 
-  discard({ slots }, { slotNumber, liveMatchId }) {
-    const slot = slots[slotNumber - 1]
+  discard({ slots }, command) {
+    const slot = slots[command.slotNumber - 1]
 
     if (slot?.phase !== 'playing') return reject('no-live-match')
 
-    return slot.liveMatchId === liveMatchId ? ok : reject('slot-changed')
+    return isSeenPlay(slot, command) ? ok : reject('slot-changed')
   },
 
   'change-targets'({ bracketFormat, roundTargets, slots }, command) {
@@ -137,6 +146,13 @@ export function canChangeSlotOutcome(
  * which is the last one, so no other result can finish an open bracket. */
 export function completesTournament({ bracket }: EvaluatedTournament, slotNumber: number): boolean {
   return !!bracket && (bracket.isComplete || slotNumber === bracket.slots.length)
+}
+
+function isSeenPlay(
+  slot: Extract<SlotLifecycle, { phase: 'playing' }>,
+  { liveMatchId, consoleStartedAt }: SeenPlay,
+) {
+  return slot.mode === 'live' ? slot.liveMatchId === liveMatchId : slot.startedAt === consoleStartedAt
 }
 
 function reject<Reason extends string>(reason: Reason) {
