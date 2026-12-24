@@ -152,7 +152,10 @@ function isSeenPlay(
   slot: Extract<SlotLifecycle, { phase: 'playing' }>,
   { liveMatchId, consoleStartedAt }: SeenPlay,
 ) {
-  return slot.mode === 'live' ? slot.liveMatchId === liveMatchId : slot.startedAt === consoleStartedAt
+  // A command naming both kinds of play is rejected: callers act on whichever identifier they find.
+  return slot.mode === 'live'
+    ? slot.liveMatchId === liveMatchId && consoleStartedAt === undefined
+    : slot.startedAt === consoleStartedAt && liveMatchId === undefined
 }
 
 function reject<Reason extends string>(reason: Reason) {
