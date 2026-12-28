@@ -13,7 +13,8 @@ The `Play E2E` GitHub workflow (`.github/workflows/play-e2e.yml`) runs both brow
 to `dev` and push to `dev`, and uploads `test-results/` and `playwright-report/` when a run
 fails. It replays Play's build from the Turbo remote cache when orbs already built that commit.
 
-To debug locally, from the repository root:
+Run the suite locally only when writing or changing tests, or to reproduce a CI failure. From
+the repository root:
 
 ```sh
 bun run play:test:e2e          # Chromium

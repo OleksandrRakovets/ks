@@ -23,7 +23,7 @@ Run from the repository root:
 
 - Dev server on strict port `7529`: `bun run play:dev` (`play:dev:human` for the Turbo TUI).
 - Full gate: `bun run play:check:full` (the root fast gate plus Workerd integration and the Play build). Turbo replays unchanged tasks from the shared [remote cache](../../docs/maintenance.md#turbo-remote-cache), so always run the full command.
-- Delivery review: the root Knip review, then the `Play E2E` GitHub workflow, which runs browser E2E in Chromium and WebKit on the pushed commit. Fix failures from its uploaded traces; run E2E in an orb only to debug one, following the [E2E README](../../packages/play-e2e/README.md#run).
+- Delivery review: the root Knip review, then the `Play E2E` GitHub workflow, which runs browser E2E in Chromium and WebKit on the pushed commit. Run E2E in an orb only when writing or changing E2E tests, or to reproduce a CI failure from its uploaded traces; follow the [E2E README](../../packages/play-e2e/README.md#run).
 - Reset local D1 and MatchRoom state: `bun run play:db:reset:local`.
 
 ## Deployment Safety
