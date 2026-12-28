@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react'
+import type { MouseEventHandler, ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
 
 type PageProps = {
   title: string
-  backLink?: { to: string; label: string }
+  backLink?: { to: string; label: string; onClick?: MouseEventHandler<HTMLAnchorElement> }
   headerAction?: ReactNode
   children: ReactNode
   className?: string
@@ -18,6 +18,7 @@ export function Page({ title, backLink, headerAction, children, className }: Pag
         {backLink ? (
           <Link
             to={backLink.to}
+            onClick={backLink.onClick}
             className="mb-1 inline-flex min-h-11 items-center gap-1 text-[17px] text-muted-foreground outline-none hover:text-foreground focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring/40"
           >
             <ChevronLeftIcon />

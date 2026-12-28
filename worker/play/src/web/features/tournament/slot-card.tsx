@@ -9,6 +9,7 @@ import { cn } from '@/components/ui/utils'
 import { presentMatchCard } from '@/features/sparring/matches/match-card-presentation'
 import { matchUrl } from '@/features/sparring/urls'
 import {
+  fromTournament,
   placeLabel,
   SHEET,
   type SlotPhase,
@@ -23,6 +24,8 @@ export type SlotCardContext = Readonly<{
   gameKey: GameKey
   entrants: ReadonlyMap<TournamentEntrantId, Entrant>
   onJump: (slotNumber: number) => void
+  /** The entrant's own page in this tournament. */
+  participantUrl: (entrantId: TournamentEntrantId) => string
 }>
 
 /**
@@ -145,6 +148,22 @@ export function SheetCard({
       </p>
     </article>
   )
+}
+
+/** A slot's scores as cards show them: frames won, and the current frame's points while live. */
+export function scoreFor(slot: TournamentSlot, phase: SlotPhase, gameKey: GameKey) {
+  if (phase === 'live' && slot.liveScore) {
+    const card = presentMatchCard({
+      gameKey,
+      status: 'active',
+      score: slot.liveScore,
+      hasCustomFrameTarget: false,
+    })
+
+    return { score: card.score, frame: card.activeFrameScore }
+  }
+
+  return slot.framesWonBySeat && phase === 'completed' ? { score: slot.framesWonBySeat, frame: null } : null
 }
 
 /** The slot number, and the table while it is played. */
@@ -374,16 +393,18 @@ function SideRow({
       >
         {side.seed}
       </span>
-      <span
+      <Link
+        to={context.participantUrl(side.entrantId)}
+        state={fromTournament}
         title={entrant?.displayName}
         className={cn(
-          'min-w-0 truncate',
+          'min-w-0 truncate rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
           won && 'font-bold text-[var(--bone)]',
           lost && 'text-muted-foreground',
         )}
       >
         {entrant?.displayName}
-      </span>
+      </Link>
       <span className="flex items-baseline justify-end gap-[0.5em] tabular-nums">
         {frame === undefined ? null : <span className="text-[1.0625em] text-amber">{frame}</span>}
         {score === undefined ? null : (
@@ -399,19 +420,4 @@ function SideRow({
       </span>
     </>
   )
-}
-
-function scoreFor(slot: TournamentSlot, phase: SlotPhase, gameKey: GameKey) {
-  if (phase === 'live' && slot.liveScore) {
-    const card = presentMatchCard({
-      gameKey,
-      status: 'active',
-      score: slot.liveScore,
-      hasCustomFrameTarget: false,
-    })
-
-    return { score: card.score, frame: card.activeFrameScore }
-  }
-
-  return slot.framesWonBySeat && phase === 'completed' ? { score: slot.framesWonBySeat, frame: null } : null
 }

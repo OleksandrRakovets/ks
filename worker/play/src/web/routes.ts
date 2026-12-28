@@ -32,6 +32,7 @@ export default [
         route('sparring/matches/', 'routes/sparring/matches/live.tsx'),
         route('sparring/matches/finished/:day?/', 'routes/sparring/matches/finished.tsx'),
         route('tournaments/', 'routes/tournaments/index.tsx'),
+        route('tournaments/:tournamentId/participants/:entrantId/', 'routes/tournaments/participant.tsx'),
       ]),
       route('sparring/match/strila-v2/:matchId/', 'routes/sparring/match/strila-v2-match.tsx'),
       route('sparring/match/strila-v2/:matchId/protocol/', 'routes/sparring/match/strila-v2-protocol.tsx'),
