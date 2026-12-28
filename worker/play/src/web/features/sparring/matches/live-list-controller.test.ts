@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 test('thirty-minute visible list alternates scores and full reads, with full priority at equality', async () => {
-  const reads: string[] = []
+  const reads: Array<string> = []
   controller = new LiveListController({
     hasScores: () => true,
     readScores: async () => {
@@ -108,7 +108,7 @@ test('pagehide stops scores; overnight pageshow reads immediately and late work 
 })
 
 test('score timeout does not defer the independent membership deadline', async () => {
-  const reads: string[] = []
+  const reads: Array<string> = []
   let signal: AbortSignal | undefined
   controller = new LiveListController({
     hasScores: () => true,
@@ -132,7 +132,7 @@ test('score timeout does not defer the independent membership deadline', async (
 })
 
 test('a discovered Active Match starts scores at the next score deadline even if React commits after the GET', async () => {
-  const reads: string[] = []
+  const reads: Array<string> = []
   let hasScores = false
   controller = new LiveListController({
     hasScores: () => hasScores,

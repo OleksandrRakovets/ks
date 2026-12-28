@@ -186,7 +186,7 @@ export function ManualResultForm({
 }) {
   const { fetcher, error, busy } = useConsoleAction()
 
-  const [rows, setRows] = useState<FrameRow[]>(() =>
+  const [rows, setRows] = useState<Array<FrameRow>>(() =>
     (slot.manualFrames ?? []).map((f, key) => ({ key, a: String(f.A), b: String(f.B) })),
   )
 

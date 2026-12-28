@@ -136,7 +136,7 @@ export class SparringMatchStorage {
     return row.tournamentId ? { ...record, tournamentId: v.parse(TournamentId, row.tournamentId) } : record
   }
 
-  async listMatches(matchIds: readonly MatchId[]): Promise<MatchRecord[]> {
+  async listMatches(matchIds: ReadonlyArray<MatchId>): Promise<Array<MatchRecord>> {
     if (matchIds.length === 0) return []
 
     const rows = await this.#db
@@ -147,7 +147,7 @@ export class SparringMatchStorage {
     return rows.map((row) => matchRecordFromRow(v.parse(MatchRow, row)))
   }
 
-  async listLive(finishedSince: UnixEpochMilliseconds): Promise<MatchListRecord[]> {
+  async listLive(finishedSince: UnixEpochMilliseconds): Promise<Array<MatchListRecord>> {
     const rows = await this.#selectJoinedMatchRows()
       .where(
         or(
@@ -170,7 +170,7 @@ export class SparringMatchStorage {
   async listFinished(range: {
     readonly start: UnixEpochMilliseconds
     readonly end: UnixEpochMilliseconds
-  }): Promise<MatchListRecord[]> {
+  }): Promise<Array<MatchListRecord>> {
     const rows = await this.#selectJoinedMatchRows()
       .where(
         and(

@@ -56,9 +56,11 @@ export async function startServer(): Promise<E2EServer> {
   try {
     await run(cf, [...migrate, '--local', '--persist-to', statePath], env)
     const port = await freePort()
-    const output: string[] = []
+    const output: Array<string> = []
     // Detached: the group id lets teardown stop workerd children that Vite's Miniflare spawns.
-    server = spawn('node', [vite, 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+    // Each server has its own store, so Vite's one-preview-per-project lock does not apply.
+    const args = ['preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock']
+    server = spawn('node', [vite, ...args], {
       cwd: play,
       detached: true,
       env,
@@ -79,6 +81,7 @@ export async function startServer(): Promise<E2EServer> {
     try {
       await close()
     } catch (cleanupError) {
+      // oxlint-disable-next-line preserve-caught-error -- AggregateError keeps both errors.
       throw new AggregateError([error, cleanupError], 'E2E server startup and cleanup failed')
     }
 
@@ -86,7 +89,7 @@ export async function startServer(): Promise<E2EServer> {
   }
 }
 
-async function run(command: string, args: string[], env: NodeJS.ProcessEnv) {
+async function run(command: string, args: Array<string>, env: NodeJS.ProcessEnv) {
   await new Promise<void>((complete, reject) => {
     execFile('node', [command, ...args], { env }, (error, stdout, stderr) => {
       if (error !== null) reject(new Error(`${args.join(' ')} failed: ${stdout}\n${stderr}`, { cause: error }))
@@ -113,7 +116,7 @@ async function freePort() {
 }
 
 /** Waits until the Worker answers a real route, failing early if Vite exits. */
-async function ready(server: ChildProcess, baseURL: string, output: readonly string[]) {
+async function ready(server: ChildProcess, baseURL: string, output: ReadonlyArray<string>) {
   const deadline = Date.now() + 60_000
 
   while (Date.now() < deadline) {
@@ -141,7 +144,7 @@ async function stop(server: ChildProcess) {
 
   process.kill(-server.pid, 'SIGTERM')
 
-  if (!(await Promise.race([exited.then(() => true), delay(5_000, false)]))) {
+  if (!(await Promise.race([exited.then(() => true), delay(5000, false)]))) {
     process.kill(-server.pid, 'SIGKILL')
     await exited
   }

@@ -1,4 +1,4 @@
-import { type BySeatNumber, type Seat } from '@ks/core'
+import type { BySeatNumber, Seat } from '@ks/core'
 import invariant from 'tiny-invariant'
 
 import type { LongFreePyramidContext, LongFreePyramidPhase, LongFreePyramidRack } from './definitions'
@@ -7,14 +7,14 @@ export function zeroScore(): BySeatNumber {
   return { A: 0, B: 0 }
 }
 
-export function totalScore(racks: readonly LongFreePyramidRack[]): BySeatNumber {
+export function totalScore(racks: ReadonlyArray<LongFreePyramidRack>): BySeatNumber {
   return racks.reduce(
     (sum, rack) => ({ A: sum.A + rack.scoreBySeat.A, B: sum.B + rack.scoreBySeat.B }),
     zeroScore(),
   )
 }
 
-export function currentRack(racks: readonly LongFreePyramidRack[]): LongFreePyramidRack {
+export function currentRack(racks: ReadonlyArray<LongFreePyramidRack>): LongFreePyramidRack {
   const rack = racks.at(-1)
 
   invariant(rack, 'Long free pyramid state must contain at least one rack')
@@ -26,7 +26,7 @@ export function removedByRack(rack: LongFreePyramidRack): number {
   return rack.scoreBySeat.A + rack.scoreBySeat.B
 }
 
-export function ballsOnTableFromRacks(racks: readonly LongFreePyramidRack[]): number {
+export function ballsOnTableFromRacks(racks: ReadonlyArray<LongFreePyramidRack>): number {
   return Math.max(0, 16 - removedByRack(currentRack(racks)))
 }
 
@@ -35,24 +35,24 @@ function addRackScore(rack: LongFreePyramidRack, seat: Seat, pottedBallCount: nu
 }
 
 export function applyPotToRacks(
-  racks: readonly LongFreePyramidRack[],
+  racks: ReadonlyArray<LongFreePyramidRack>,
   seat: Seat,
   pottedBallCount: number,
-): LongFreePyramidRack[] {
+): Array<LongFreePyramidRack> {
   const rack = currentRack(racks)
 
   return [...racks.slice(0, -1), addRackScore(rack, seat, pottedBallCount)]
 }
 
 export function applyFoulToRacks(
-  racks: readonly LongFreePyramidRack[],
+  racks: ReadonlyArray<LongFreePyramidRack>,
   awardedSeat: Seat,
-): LongFreePyramidRack[] {
+): Array<LongFreePyramidRack> {
   return applyPotToRacks(racks, awardedSeat, 1)
 }
 
 export function maybeRollRacks(args: {
-  readonly racks: readonly LongFreePyramidRack[]
+  readonly racks: ReadonlyArray<LongFreePyramidRack>
   readonly rackRollover: 14 | 15
   readonly phase: LongFreePyramidPhase
 }): Pick<LongFreePyramidContext, 'racks' | 'messages'> {

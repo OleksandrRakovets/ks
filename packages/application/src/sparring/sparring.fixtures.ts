@@ -150,7 +150,7 @@ export function sparring(...args: Parameters<typeof sparringDependencies>) {
 
 export function sparringDependencies(
   room: MatchRoomClient,
-  events: string[] = [],
+  events: Array<string> = [],
   options: {
     initialStatus?: 'active' | 'finished' | 'discarded'
     overrides?: Partial<Omit<SparringDependencies, 'players' | 'matches'>>

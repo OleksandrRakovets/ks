@@ -32,7 +32,7 @@ export function placeLabel(place: PlaceRange): string {
  */
 export function currentRound(
   template: Pick<BracketTemplateView, 'rounds'>,
-  slots: readonly Pick<TournamentSlot, 'status' | 'startedAt' | 'resultSource'>[],
+  slots: ReadonlyArray<Pick<TournamentSlot, 'status' | 'startedAt' | 'resultSource'>>,
 ): BracketTemplateView['rounds'][number] {
   const ordered = [...template.rounds].sort((a, b) => a.roundOrder - b.roundOrder)
 
@@ -48,7 +48,7 @@ export type TreeLayout = Readonly<{
   columns: number
   rows: Readonly<{ top: number; bottom: number }>
   positions: ReadonlyMap<number, Readonly<{ column: number; row: number; group: 'top' | 'bottom' }>>
-  edges: readonly Readonly<{ from: number; to: number }>[]
+  edges: ReadonlyArray<Readonly<{ from: number; to: number }>>
 }>
 
 /**
@@ -60,8 +60,8 @@ export type TreeLayout = Readonly<{
 export function treeLayout(template: Pick<BracketTemplateView, 'rounds' | 'slots'>): TreeLayout {
   const groupOf = (section: string) => (section === 'lower' ? 'bottom' : 'top')
   const sectionOf = new Map(template.slots.map((s) => [s.slotNumber, s.section]))
-  const feeders = new Map<number, number[]>()
-  const edges: { from: number; to: number }[] = []
+  const feeders = new Map<number, Array<number>>()
+  const edges: Array<{ from: number; to: number }> = []
 
   for (const slot of template.slots) {
     const to = slot.winnerTo

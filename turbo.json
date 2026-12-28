@@ -3,6 +3,10 @@
   "agentGuidance": false,
   "noUpdateNotifier": true,
   "globalDependencies": ["tsconfig.base.json"],
+  "remoteCache": {
+    "apiUrl": "https://ks-turbo-cache.play9.workers.dev",
+    "teamSlug": "ks"
+  },
   "tasks": {
     "build": {
       "description": "Keep ^build so source-only workspace transit nodes propagate their file hashes without running build scripts.",
@@ -38,12 +42,14 @@
     "test:e2e": {
       "dependsOn": ["^build"],
       "cache": false,
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["GITHUB_ACTIONS", "GITHUB_WORKSPACE"]
     },
     "test:e2e:webkit": {
       "dependsOn": ["^build"],
       "cache": false,
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["GITHUB_ACTIONS", "GITHUB_WORKSPACE"]
     },
     "dev": {
       "cache": false,

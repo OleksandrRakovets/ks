@@ -134,7 +134,7 @@ type StructuralValue =
   | boolean
   | number
   | string
-  | readonly StructuralValue[]
+  | ReadonlyArray<StructuralValue>
   | StructuralObject
   | MatchState
   | ProtocolEntries
@@ -163,7 +163,7 @@ function structuralEqual(left: StructuralValue, right: StructuralValue): boolean
   )
 }
 
-function isStructuralArray(value: StructuralValue): value is readonly StructuralValue[] {
+function isStructuralArray(value: StructuralValue): value is ReadonlyArray<StructuralValue> {
   return Array.isArray(value)
 }
 

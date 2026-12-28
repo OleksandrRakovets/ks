@@ -36,7 +36,7 @@ export class PlayerStorage {
       )
       .limit(1)
 
-    if (existing[0]?.guestPlayerId) return formatPlayerRef('gp', existing[0].guestPlayerId)
+    if (existing[0]?.guestPlayerId !== undefined) return formatPlayerRef('gp', existing[0].guestPlayerId)
 
     const guestPlayerId = newGuestPlayerId()
     await this.#db.insert(guestPlayers).values({

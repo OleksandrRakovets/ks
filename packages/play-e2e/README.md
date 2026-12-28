@@ -9,17 +9,24 @@ local persistence to that store.
 
 ## Run
 
-From the repository root:
+The `Play CI` GitHub workflow (`.github/workflows/play-ci.yml`) runs both browsers on every PR
+to `dev` and push to `dev`, and uploads `test-results/` and `playwright-report/` when a run
+fails. It replays Play's build from the Turbo remote cache when orbs already built that commit.
+
+Run the suite locally only when writing or changing tests, or to reproduce a CI failure. From
+the repository root:
 
 ```sh
-bun run play:test:e2e          # Chromium: the delivery-review run
-bun run play:test:e2e:webkit   # WebKit: when changing freshness or lifecycle wiring
+bun run play:test:e2e          # Chromium
+bun run play:test:e2e:webkit   # WebKit
 ```
 
 Both commands build Play through Turbo first. On first use they install the lockfile's
 browser and, when the host lacks its system libraries, run `playwright install-deps` with
 `sudo -n`; later runs skip both. Orb and repository setup deliberately do not install
-browsers, so agents start without that cost.
+browsers, so agents start without that cost. On a 2-vCPU orb (`nproc` 2), first stop the dev
+and preview services (`amp orb service stop play-dev`) and `agent-browser close`; even then,
+the full suite can time out waiting for network quiet, so prefer CI for full runs.
 
 For a focused rerun against an **already current build**:
 
@@ -82,7 +89,10 @@ Rule matrices stay with gameplay, competition, and Play unit tests.
 Ordinary Playwright launches apply focus emulation and disable BFCache. The native helper
 launches Playwright's versioned Chromium directly and attaches with
 `chromium.connectOverCDP(endpoint, { noDefaults: true })`, using the **existing default
-context**; creating a new context reinstalls Playwright's defaults. CDP minimizes/restores the
+context**; creating a new context reinstalls Playwright's defaults. Playwright 1.66 and later enable focus
+emulation on every attached page even with `noDefaults`, which keeps a minimized page visible, and
+only Playwright's own session can turn it off. Keep `@playwright/test` pinned to 1.65.2 until this
+helper stops attaching Playwright to the page it hides. CDP minimizes/restores the
 window and freezes/activates the page. Accepted CDP commands alone do not prove suspension, so
 tests also require trusted events and observed timer quiescence. Cleanup tolerates a lost CDP
 client, terminates the owned process, then removes its profile. These cases are skipped on

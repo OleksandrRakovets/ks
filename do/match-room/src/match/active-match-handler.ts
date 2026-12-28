@@ -9,8 +9,8 @@ import {
 } from '@ks/competition'
 import type { Control, MatchCommand, NonNegativeInteger } from '@ks/core'
 
-import { type LiveConnectionCursor, LiveConnectionHandler } from '../live/live-connection-handler'
-import { MatchStorage } from '../storage/match-storage'
+import type { LiveConnectionCursor, LiveConnectionHandler } from '../live/live-connection-handler'
+import type { MatchStorage } from '../storage/match-storage'
 import type { ActiveMatchRecord, CommandReceipt } from '../storage/records'
 
 export class ActiveMatchHandler {

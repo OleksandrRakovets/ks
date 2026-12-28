@@ -1,5 +1,5 @@
 import { type Control, opponentOf, type Seat } from '@ks/core'
-import { type StrilaBall, type StrilaGamePresentation } from '@ks/gameplay/definitions'
+import type { StrilaBall, StrilaGamePresentation } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import { useState } from 'react'
 
@@ -27,7 +27,7 @@ import { useTranslator } from '@/root'
 
 export function StrilaControlRenderer(props: MatchControlRendererProps<StrilaGamePresentation>) {
   const t = useTranslator()
-  const [selectedBalls, setSelectedBalls] = useState<StrilaBall[]>([])
+  const [selectedBalls, setSelectedBalls] = useState<Array<StrilaBall>>([])
   const { sections } = props
   const details = props.game.details
   const notes = presentRuleNotes(details.ruleNotes, props.participants, t)

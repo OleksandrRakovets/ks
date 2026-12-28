@@ -141,7 +141,7 @@ function FrameScore({ score, label }: { score: BySeatNumber | undefined; label: 
   )
 }
 
-function StrilaReconciliation(props: { balls: readonly StrilaBall[]; align: 'left' | 'right' }) {
+function StrilaReconciliation(props: { balls: ReadonlyArray<StrilaBall>; align: 'left' | 'right' }) {
   return (
     <div className={cn('grid w-fit grid-cols-[repeat(8,13px)] gap-1', props.align === 'right' && 'ml-auto')}>
       {props.balls.map((ball, index) => (

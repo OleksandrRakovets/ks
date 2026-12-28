@@ -330,7 +330,7 @@ describe('sparring match and Protocol reads', () => {
   })
 
   test('reads finalizing controls from MatchRoom without archiving', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
     const nextDayClock = new FixedClock(new Date('2023-11-15T22:30:00.000Z'), 'Europe/Kyiv')
 
     const room = selectedClient({
@@ -367,7 +367,7 @@ describe('sparring match and Protocol reads', () => {
   })
 
   test('enriches archived reads from D1 only and preserves forward Protocol chronology', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
 
     const app = sparring(selectedClient(), events, {
       initialStatus: 'finished',
@@ -463,7 +463,7 @@ describe('sparring match and Protocol reads', () => {
   })
 
   test('reads finalizing Protocol when the Match ends between room calls without archiving', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
 
     const room = selectedClient({
       getProtocol: async () => ({
@@ -520,7 +520,7 @@ describe('sparring match and Protocol reads', () => {
   })
 
   test('assembles between-frames payloads from one selected room response per read', async () => {
-    const calls: string[] = []
+    const calls: Array<string> = []
 
     const projection = {
       _tag: 'active' as const,

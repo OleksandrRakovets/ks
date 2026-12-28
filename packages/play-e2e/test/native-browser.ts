@@ -11,7 +11,12 @@ declare global {
     e2eLifecycle: {
       token: string
       ticks: number
-      events: { type: string; trusted: boolean; persisted: boolean; visibility: DocumentVisibilityState }[]
+      events: Array<{
+        type: string
+        trusted: boolean
+        persisted: boolean
+        visibility: DocumentVisibilityState
+      }>
     }
   }
 }
@@ -63,13 +68,13 @@ export async function nativeBrowser() {
       try {
         if (browser?.isConnected() === true) {
           const graceful = browser.newBrowserCDPSession().then((session) => session.send('Browser.close'))
-          await Promise.race([graceful.catch(() => undefined), delay(1_000)])
-          await Promise.race([exited, delay(1_000)])
+          await Promise.race([graceful.catch(() => undefined), delay(1000)])
+          await Promise.race([exited, delay(1000)])
         }
 
         if (process.pid !== undefined && process.exitCode === null && process.signalCode === null) {
           process.kill('SIGTERM')
-          const terminated = await Promise.race([exited.then(() => true), delay(1_000, false)])
+          const terminated = await Promise.race([exited.then(() => true), delay(1000, false)])
 
           if (!terminated) process.kill('SIGKILL')
         }
@@ -138,6 +143,7 @@ export async function nativeBrowser() {
     try {
       await close()
     } catch (cleanupError) {
+      // oxlint-disable-next-line preserve-caught-error -- AggregateError keeps both errors.
       throw new AggregateError([failure, cleanupError], 'Native Chromium launch and cleanup failed')
     }
 

@@ -11,8 +11,13 @@ export default defineConfig({
   workers: 1,
   forbidOnly: true,
   timeout: 30_000,
-  reporter: [['list'], ['html', { open: 'never' }]],
-  use: { trace: 'retain-on-failure' },
+  // On GitHub Actions, also annotate failing lines on the PR (needs Turbo's --log-prefix=none).
+  reporter: [
+    ...(process.env.GITHUB_ACTIONS === 'true' ? [['github'] as const] : []),
+    ['list'],
+    ['html', { open: 'never' }],
+  ],
+  use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },
     { name: 'webkit', use: { browserName: 'webkit' } },

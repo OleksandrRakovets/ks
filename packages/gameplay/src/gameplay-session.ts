@@ -25,7 +25,7 @@ export type GameCommandRejection = v.InferOutput<typeof GameCommandRejection>
 export type GameCommandExecution =
   | {
       readonly _tag: 'accepted'
-      readonly gameProtocolEntries: readonly [GameProtocolEntry, ...GameProtocolEntry[]]
+      readonly gameProtocolEntries: readonly [GameProtocolEntry, ...Array<GameProtocolEntry>]
       readonly outcome?: FrameOutcome
     }
   | { readonly _tag: 'rejected'; readonly reason: GameCommandRejection }
@@ -65,7 +65,7 @@ export interface GameplaySession<K extends GameKey> {
   canConcede(): boolean
 
   /** Coherently derives game presentation and its flat controls from the same resident snapshot. */
-  deriveControls(): { readonly game: GamePresentationFor<K>; readonly controls: readonly GameControl[] }
+  deriveControls(): { readonly game: GamePresentationFor<K>; readonly controls: ReadonlyArray<GameControl> }
 
   /** Returns game-owned result data when this game has a bespoke finished presentation. */
   deriveResult?(): GameResult
@@ -74,7 +74,7 @@ export interface GameplaySession<K extends GameKey> {
    * Returns game-owned Protocol entries for a frame that has just ended, by award or concession.
    * Competition writes them before the frame-awarded entry in the same Accepted Command.
    */
-  frameEndProtocolEntries?(winnerSeat: Seat): readonly GameProtocolEntry[]
+  frameEndProtocolEntries?(winnerSeat: Seat): ReadonlyArray<GameProtocolEntry>
 }
 
 export const commandNotAvailable = (): GameCommandExecution => ({

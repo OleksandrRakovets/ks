@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from 'node:util'
 
 import { buildMatchConfig, createMatch, type CreateMatchRequest, projectMatchScore } from '@ks/competition'
-import { type MatchId, type UnixEpochMilliseconds } from '@ks/core'
+import type { MatchId, UnixEpochMilliseconds } from '@ks/core'
 
-import { MatchStorage } from '../storage/match-storage'
+import type { MatchStorage } from '../storage/match-storage'
 
 export function initializeMatch(storage: MatchStorage, input: InitializeMatchInput): InitializeMatchResult {
   const config = buildMatchConfig(input.matchId, input)

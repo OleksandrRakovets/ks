@@ -26,11 +26,11 @@ export type PresentedControl = {
 }
 
 export function presentControls(
-  controls: readonly Control[],
+  controls: ReadonlyArray<Control>,
   renderControl: (control: Control, index: number) => ControlPresentation,
   submitting: boolean,
   onSubmit: (command: MatchCommand) => void,
-): PresentedControl[] {
+): Array<PresentedControl> {
   return controls.map((control, index) => {
     const presentation = renderControl(control, index)
 

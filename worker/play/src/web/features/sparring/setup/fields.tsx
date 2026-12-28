@@ -22,8 +22,8 @@ import type { MatchCreateProfile } from '@/features/sparring/setup/profile'
 export function PlayerNameFields(props: {
   seatAName: string
   seatBName: string
-  suggestionsA: readonly string[]
-  suggestionsB: readonly string[]
+  suggestionsA: ReadonlyArray<string>
+  suggestionsB: ReadonlyArray<string>
   onSeatANameChange: (value: string) => void
   onSeatBNameChange: (value: string) => void
   isSeatANameInvalid: boolean
@@ -78,7 +78,7 @@ export function PlayerNameFields(props: {
   )
 }
 
-function RecentPlayerDatalist(props: { id: string; suggestions: readonly string[] }) {
+function RecentPlayerDatalist(props: { id: string; suggestions: ReadonlyArray<string> }) {
   return (
     <datalist id={props.id}>
       {props.suggestions.map((name) => (

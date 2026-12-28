@@ -1,6 +1,7 @@
 import { type Control, type FrameOutcome, type MatchCommand, opponentOf, Seat } from '@ks/core'
 import { GameKey, type GamePresentationFor, type GameResult } from '@ks/gameplay/definitions'
 import {
+  createGameplaySession,
   GameCommandRejection,
   GameplayCheckpoint,
   type GameplaySession,
@@ -8,7 +9,6 @@ import {
   parseGameCommand,
   restoreGameplaySession,
 } from '@ks/gameplay/server'
-import { createGameplaySession } from '@ks/gameplay/server'
 import * as v from 'valibot'
 
 import type { FrameState, MatchConfig, MatchState, MatchStateFor } from './definitions'
@@ -56,7 +56,7 @@ type MatchCommandResult =
   | {
       readonly _tag: 'accepted'
       readonly command: MatchCommand
-      readonly protocolEntryContents: readonly ProtocolEntryContent[]
+      readonly protocolEntryContents: ReadonlyArray<ProtocolEntryContent>
     }
 
 export type { Match }
@@ -73,20 +73,20 @@ type MatchControlProjection =
       readonly controlPhase: 'finished'
       readonly state: Extract<MatchState, { status: 'finished' }>
       readonly game: undefined
-      readonly controls: readonly Control[]
+      readonly controls: ReadonlyArray<Control>
     }
   | {
       readonly controlPhase: 'between-frames'
       readonly state: Extract<MatchState, { status: 'active' }>
       readonly game: undefined
-      readonly controls: readonly Control[]
+      readonly controls: ReadonlyArray<Control>
     }
   | {
       [K in GameKey]: {
         readonly controlPhase: 'frame-active'
         readonly state: MatchStateFor<K> & { readonly status: 'active' }
         readonly game: GamePresentationFor<K>
-        readonly controls: readonly Control[]
+        readonly controls: ReadonlyArray<Control>
       }
     }[GameKey]
 
@@ -149,7 +149,7 @@ class Match {
   state(): MatchState {
     const lifecycle = deriveLifecycleState(this.#snapshot)
 
-    const frames: FrameState[] = lifecycle.completedFrames.map((frame) => ({
+    const frames: Array<FrameState> = lifecycle.completedFrames.map((frame) => ({
       frameIndex: frame.frameIndex,
       pointsBySeat: frame.outcome.score,
       breakerSeat: frame.breakerSeat,
@@ -196,7 +196,7 @@ class Match {
 
     if (state.status === 'finished') return { controlPhase: 'finished', state, game: undefined, controls: [] }
 
-    const matchControls: Control[] = []
+    const matchControls: Array<Control> = []
 
     if (lifecycle.phase !== 'frame-in-progress') {
       return { controlPhase: 'between-frames', state, game: undefined, controls: matchControls }
@@ -369,7 +369,7 @@ class Match {
   #completeFrame(
     outcome: FrameOutcome,
     acceptedCommand: MatchCommand,
-    protocolEntryContents: ProtocolEntryContent[],
+    protocolEntryContents: Array<ProtocolEntryContent>,
   ): MatchCommandResult {
     const lifecycle = deriveLifecycleState(this.#snapshot)
 
@@ -470,13 +470,15 @@ function createGameplay(key: GameKey, config: MatchConfig): AnyCorrelatedGamepla
       return wrapGameplay(key, createGameplaySession(key, { targetPointsBySeat }))
     case 'free-pyramid':
       return wrapGameplay(key, createGameplaySession(key, { targetPointsBySeat }))
-    case 'free-pyramid-long':
+    case 'free-pyramid-long': {
       const rackRollover = config.gameConfiguration?.rackRollover
 
       if (rackRollover !== 14 && rackRollover !== 15)
         throw new Error('Long free pyramid requires rack rollover')
 
       return wrapGameplay(key, createGameplaySession(key, { targetPointsBySeat, rackRollover }))
+    }
+
     case 'combined-pyramid':
       return wrapGameplay(key, createGameplaySession(key, { targetPointsBySeat }))
     case 'combined-pyramid-old':

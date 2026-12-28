@@ -13,7 +13,6 @@
     "valibot": "catalog:"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "catalog:",
-    "typescript": "catalog:"
+    "@cloudflare/workers-types": "catalog:"
   }
 }

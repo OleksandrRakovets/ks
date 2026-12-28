@@ -24,7 +24,6 @@
     "@types/node": "catalog:",
     "bun-types": "catalog:",
     "drizzle-kit": "catalog:",
-    "typescript": "catalog:",
     "vitest": "catalog:"
   }
 }

@@ -17,10 +17,10 @@ export function useLiveSlots<Slot extends TournamentSlot>(
     tournamentId: TournamentId
     revision: number
     status: string
-    slots: readonly Slot[]
+    slots: ReadonlyArray<Slot>
   }>,
   periodicRead: 'revision' | 'full',
-): readonly Slot[] {
+): ReadonlyArray<Slot> {
   const { tournamentId, revision, slots } = tournament
   const enabled = tournament.status === 'active'
   const [scores, setScores] = useState<ReadonlyMap<MatchId, ScoreUpdate>>(() => new Map())
@@ -35,7 +35,7 @@ export function useLiveSlots<Slot extends TournamentSlot>(
   useEffect(() => {
     if (!enabled) return undefined
 
-    const update = (entries: readonly ScoreUpdate[]) => {
+    const update = (entries: ReadonlyArray<ScoreUpdate>) => {
       setScores((previous) => {
         const next = new Map(previous)
 
@@ -131,6 +131,8 @@ async function readRevision(tournamentId: TournamentId, signal: AbortSignal): Pr
   return v.parse(TournamentRevision, await response.json()).revision
 }
 
-function liveMatchIds(slots: readonly TournamentSlot[]): readonly MatchId[] {
-  return slots.flatMap((slot) => (slot.liveMatchId && slot.resultSource === null ? [slot.liveMatchId] : []))
+function liveMatchIds(slots: ReadonlyArray<TournamentSlot>): ReadonlyArray<MatchId> {
+  return slots.flatMap((slot) =>
+    slot.liveMatchId !== null && slot.resultSource === null ? [slot.liveMatchId] : [],
+  )
 }

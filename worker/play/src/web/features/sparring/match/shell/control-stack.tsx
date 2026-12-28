@@ -52,7 +52,7 @@ function presentZone(
 ): ZonePresentation | null {
   if (controls.A.length === 0 && controls.B.length === 0) return null
 
-  function lane(controls: readonly Control[]) {
+  function lane(controls: ReadonlyArray<Control>) {
     const items = presentControls(controls, props.renderControl, props.submitting, props.onSubmit)
 
     return { items, compact: items.length > 1 && items.every((item) => item.visibleLabel.length <= 3) }

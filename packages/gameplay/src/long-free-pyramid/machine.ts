@@ -61,7 +61,7 @@ function isValidPottedBallCount(pottedBallCount: number): pottedBallCount is 1 |
 }
 
 function finalizeScoringUpdate(args: {
-  readonly racks: readonly LongFreePyramidRack[]
+  readonly racks: ReadonlyArray<LongFreePyramidRack>
   readonly rackRollover: 14 | 15
   readonly phase: LongFreePyramidPhase
   readonly winner: Seat | null

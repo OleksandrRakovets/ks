@@ -55,10 +55,10 @@ export function createLongFreePyramidProtocolEntries(args: {
   readonly previous: LongFreePyramidFrameSnapshot
   readonly command: LongFreePyramidCommand
   readonly next: LongFreePyramidFrameSnapshot
-}): [LongFreePyramidProtocolEntry, ...LongFreePyramidProtocolEntry[]] {
+}): [LongFreePyramidProtocolEntry, ...Array<LongFreePyramidProtocolEntry>] {
   const { previous, command, next } = args
 
-  const entries: [LongFreePyramidProtocolEntry, ...LongFreePyramidProtocolEntry[]] = [
+  const entries: [LongFreePyramidProtocolEntry, ...Array<LongFreePyramidProtocolEntry>] = [
     {
       gameKey: 'free-pyramid-long',
       source: 'player',
@@ -85,7 +85,7 @@ export function createLongFreePyramidProtocolEntries(args: {
 export function createLongFreePyramidFrameEndProtocolEntries(
   snapshot: LongFreePyramidFrameSnapshot,
   seat: Seat,
-): LongFreePyramidProtocolEntry[] {
+): Array<LongFreePyramidProtocolEntry> {
   const rack = currentRack(snapshot.context.racks)
 
   return removedByRack(rack) === 0 ? [] : [rackCompletedEntry(rack, seat)]

@@ -12,7 +12,7 @@ let browser: LiveTestBrowser
 
 let controller: TournamentLiveController
 
-let reads: string[]
+let reads: Array<string>
 
 /** The revision the page shows, and the one D1 holds. */
 let loaded: number
@@ -69,8 +69,8 @@ async function say(message: Said) {
 
 /** Runs the page's clock while the server answers each ping. */
 async function answering(milliseconds: number) {
-  for (let elapsed = 0; elapsed < milliseconds; elapsed += 1_000) {
-    await browser.advance(1_000)
+  for (let elapsed = 0; elapsed < milliseconds; elapsed += 1000) {
+    await browser.advance(1000)
 
     if (socket().sent.length > 0) {
       socket().sent.length = 0
@@ -114,7 +114,7 @@ test('a socket that stops answering pings is replaced, with polling until the ne
   await browser.advance(60_000)
   expect(first.closeCalls).toBe(1)
 
-  await browser.advance(5_000)
+  await browser.advance(5000)
   expect(socket()).not.toBe(first)
   // The periodic check came due before the loss; scores wait a full interval after it.
   reads = []
@@ -144,7 +144,7 @@ test('a return reconnects and reads once', async () => {
 test('a return reads without waiting for a socket that does not connect', async () => {
   browser.visibility('hidden')
   browser.visibility('visible')
-  await browser.advance(1_000)
+  await browser.advance(1000)
   expect(reads).toEqual(['full'])
 })
 
@@ -173,22 +173,22 @@ test('a socket that drops right after ready backs off until it proves stable', a
   }
 
   // Three flaps: retries within 5 s, 3 s and 6 s.
-  for (const wait of [5_000, 3_000, 6_000]) {
+  for (const wait of [5000, 3000, 6000]) {
     await drop()
     await browser.advance(wait)
   }
 
   expect(browser.sockets).toHaveLength(4)
   await drop()
-  await browser.advance(3_999)
+  await browser.advance(3999)
   expect(browser.sockets).toHaveLength(4)
-  await browser.advance(8_001)
+  await browser.advance(8001)
   expect(browser.sockets).toHaveLength(5)
 
   // An answered ping ends the backoff.
   await say({ type: 'ready' })
   await answering(31_000)
   socket().closed()
-  await browser.advance(5_000)
+  await browser.advance(5000)
   expect(browser.sockets).toHaveLength(6)
 })

@@ -185,9 +185,9 @@ function RoundNavigation({
   slots,
   base,
 }: {
-  rounds: readonly Round[]
+  rounds: ReadonlyArray<Round>
   selected: Round
-  slots: readonly TournamentSlot[]
+  slots: ReadonlyArray<TournamentSlot>
   base: string
 }) {
   const t = useTranslator()
@@ -277,7 +277,7 @@ function LiveTab({
   context,
 }: {
   tournament: PublicTournamentView
-  slots: readonly TournamentSlot[]
+  slots: ReadonlyArray<TournamentSlot>
   context: SlotCardContext
 }) {
   const t = useTranslator()

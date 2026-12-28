@@ -36,6 +36,7 @@ export function Button({
   type = 'button',
   ...props
 }: ComponentProps<'button'> & { tone?: Tone; size?: 'sm' | 'md' }) {
+  // oxlint-disable-next-line react/button-has-type -- `type` defaults to 'button'; forms pass 'submit'.
   return <button type={type} className={cn(buttonClass(tone, size), className)} {...props} />
 }
 

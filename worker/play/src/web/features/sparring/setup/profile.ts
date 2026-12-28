@@ -12,7 +12,7 @@ export type MatchCreateProfile = {
     | { mode: 'fixed'; fixedValue: number }
   rackRollover?: {
     defaultValue: RackRolloverOption
-    options: RackRolloverOption[]
+    options: Array<RackRolloverOption>
   }
 }
 

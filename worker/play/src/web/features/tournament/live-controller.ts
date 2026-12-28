@@ -6,7 +6,7 @@ import { LiveListController } from '@/features/sparring/matches/live-list-contro
 import { subscribeTournamentLive, type TournamentLiveSubscription } from '@/features/tournament/live-client'
 
 /** How long a browser return waits for the new socket, so one read covers both. */
-const RETURN_SOCKET_WAIT_MS = 1_000
+const RETURN_SOCKET_WAIT_MS = 1000
 
 export type TournamentLiveControllerOptions = Readonly<{
   tournamentId: TournamentId

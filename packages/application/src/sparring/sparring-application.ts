@@ -1,7 +1,6 @@
 import type { Clock, MatchId, UnixEpochMilliseconds } from '@ks/core'
 
-import type { MatchRoomArchiveTransfer } from '../match/match-room'
-import type { MatchRoomClient } from '../match/match-room'
+import type { MatchRoomArchiveTransfer, MatchRoomClient } from '../match/match-room'
 import type { PlayerStorage } from '../player/storage/player-storage'
 import type { TournamentLink } from '../tournament/contract'
 import { admitMatchLive } from './admit-live'
@@ -20,7 +19,7 @@ export type SparringDependencies = {
     endedAt: UnixEpochMilliseconds,
   ): Promise<void>
   onMatchDiscarded?(matchId: MatchId): Promise<void>
-  tournamentLinks?(ids: readonly MatchId[]): Promise<ReadonlyMap<MatchId, TournamentLink>>
+  tournamentLinks?(ids: ReadonlyArray<MatchId>): Promise<ReadonlyMap<MatchId, TournamentLink>>
   clock: Clock
   newMatchId(): MatchId
   newControlSecret(): string

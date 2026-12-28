@@ -297,7 +297,7 @@ function AllMatchesPanel({ tournament, names }: { tournament: TournamentView; na
   const close = useCallback(() => setEditing(null), [])
   const visible = tournament.slots.filter((s) => filter === 'all' || slotPhase(s) === filter)
 
-  const filters: readonly (readonly [Filter, string])[] = [
+  const filters: ReadonlyArray<readonly [Filter, string]> = [
     ['all', 'Усі'],
     ['ready', 'Готові'],
     ['live', 'Наживо'],

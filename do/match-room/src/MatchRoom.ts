@@ -1,5 +1,5 @@
 /** Worker-only Durable Object exported by Play. */
-import { type MatchCommand, type TournamentId } from '@ks/core'
+import type { MatchCommand, TournamentId } from '@ks/core'
 import type { TournamentLive } from '@ks/tournament-live'
 import { DurableObject, exports } from 'cloudflare:workers'
 

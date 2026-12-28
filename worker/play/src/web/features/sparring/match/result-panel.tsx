@@ -31,7 +31,7 @@ function ResultScoreList({
   rows,
 }: {
   title: string
-  rows: readonly { index: number; score: BySeatNumber }[]
+  rows: ReadonlyArray<{ index: number; score: BySeatNumber }>
 }) {
   return (
     <div className="mt-3 pt-5">

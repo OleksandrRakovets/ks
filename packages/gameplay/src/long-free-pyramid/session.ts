@@ -10,7 +10,7 @@ import {
   type GameplaySessionCreateArgsFor,
 } from '../gameplay-session'
 import { totalScore } from './calculations'
-import { LongFreePyramidCheckpoint, type LongFreePyramidCommand } from './definitions'
+import type { LongFreePyramidCheckpoint, LongFreePyramidCommand } from './definitions'
 import {
   createInitialSnapshot,
   getPhase,
@@ -60,17 +60,21 @@ class LongFreePyramidGameplaySession implements GameplaySession<'free-pyramid-lo
   getScore() {
     return totalScore(this.#snapshot.context.racks)
   }
+
   canCommence(seat: Seat) {
     return this.#snapshot.can({ type: 'frame.commence', seat })
   }
+
   canConcede() {
     const phase = getPhase(this.#snapshot)
 
     return phase !== 'winner-determined' && phase !== 'awaiting-award' && phase !== 'frame-over'
   }
+
   deriveControls() {
     return deriveLongFreePyramidControlProjection(this.#snapshot)
   }
+
   deriveResult() {
     return {
       gameKey: this.gameKey,
@@ -80,6 +84,7 @@ class LongFreePyramidGameplaySession implements GameplaySession<'free-pyramid-lo
       })),
     }
   }
+
   frameEndProtocolEntries(winnerSeat: Seat) {
     return createLongFreePyramidFrameEndProtocolEntries(this.#snapshot, winnerSeat)
   }

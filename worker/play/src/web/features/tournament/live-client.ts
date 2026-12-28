@@ -6,7 +6,7 @@ const HANDSHAKE_TIMEOUT_MS = 10_000
 
 const FIRST_RETRY_MIN_MS = 500
 
-const FIRST_RETRY_SPREAD_MS = 4_500
+const FIRST_RETRY_SPREAD_MS = 4500
 
 /** A ping still unanswered at the next one means the socket is dead. */
 const PING_INTERVAL_MS = 30_000
@@ -43,7 +43,7 @@ export function subscribeTournamentLive(
     release()
     handlers.onDown()
     // A deploy drops every socket at once, so the first retry is spread widest.
-    const base = Math.min(30_000, 1_000 * 2 ** attempt)
+    const base = Math.min(30_000, 1000 * 2 ** attempt)
 
     const delay =
       attempt === 0 ? FIRST_RETRY_MIN_MS + Math.random() * FIRST_RETRY_SPREAD_MS : base * (0.5 + Math.random())

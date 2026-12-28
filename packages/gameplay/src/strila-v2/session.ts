@@ -9,7 +9,7 @@ import {
   type GameplaySession,
   type GameplaySessionCreateArgsFor,
 } from '../gameplay-session'
-import { StrilaCheckpoint, type StrilaCommand, StrilaSnapshotValue } from './definitions'
+import { type StrilaCheckpoint, type StrilaCommand, StrilaSnapshotValue } from './definitions'
 import { createInitialSnapshot, getPhase, StrilaFrameMachine, type StrilaFrameSnapshot } from './machine'
 import { deriveStrilaControlProjection } from './projections/control'
 import { createStrilaProtocolEntries } from './protocol'
@@ -51,14 +51,17 @@ class StrilaGameplaySession implements GameplaySession<'strila-v2'> {
   getScore() {
     return { ...this.#snapshot.context.score }
   }
+
   canCommence(seat: Seat) {
     return this.#snapshot.can({ type: 'frame.commence', seat })
   }
+
   canConcede() {
     const phase = getPhase(this.#snapshot)
 
     return phase !== 'winner-determined' && phase !== 'frame-over'
   }
+
   deriveControls() {
     return deriveStrilaControlProjection(this.#snapshot)
   }

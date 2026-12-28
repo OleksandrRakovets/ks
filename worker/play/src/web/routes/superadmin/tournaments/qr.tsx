@@ -19,12 +19,13 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   if (!id.success || !slotNumber.success) throw new Response('Not found', { status: 404 })
   const result = await requireApplication(context).tournaments.readAdminTournament(id.output, 'uk')
   const slot = result.ok ? result.tournament.slots[slotNumber.output - 1] : undefined
+  const liveMatchId = slot?.liveMatchId ?? null
 
   // A finished live match keeps its ID, but its URL now shows the Result, not scoring.
-  if (!result.ok || !slot?.liveMatchId || slot.resultSource !== null)
+  if (!result.ok || slot === undefined || liveMatchId === null || slot.resultSource !== null)
     throw new Response('No live match for this slot', { status: 404 })
   const names = entrantNames(result.tournament)
-  const url = new URL(matchUrl(result.tournament.gameKey, slot.liveMatchId, 'uk'), request.url).href
+  const url = new URL(matchUrl(result.tournament.gameKey, liveMatchId, 'uk'), request.url).href
 
   return {
     title: result.tournament.title,

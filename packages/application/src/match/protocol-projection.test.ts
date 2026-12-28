@@ -15,9 +15,9 @@ const start = Date.parse('2026-09-22T16:00:00Z')
 function batch(
   seq: number,
   minute: number,
-  contents: readonly ProtocolEntryContent[],
+  contents: ReadonlyArray<ProtocolEntryContent>,
   commandId: CommandId = newCommandId(),
-): ProtocolEntry[] {
+): Array<ProtocolEntry> {
   return contents.map((content, entryIndex) => ({
     ...content,
     acceptedSeq: seq,

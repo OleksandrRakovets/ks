@@ -1,0 +1,107 @@
+# Play's full gate, Knip, and browser E2E on every PR to dev and push to dev; see AGENTS.md.
+name: Play CI
+
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Holds the TURBO_TOKEN secret.
+    environment: e2e
+    env:
+      # Replay unchanged Turbo tasks from the cache orbs fill; CI never writes to it.
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_CACHE: local:rw,remote:r
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read declared Bun version
+        id: bun
+        run: echo "version=$(jq -r .devEngines.packageManager.version package.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ steps.bun.outputs.version }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run play:check:full
+
+      # The gate formats in place, so any diff means the pushed code was not formatted.
+      - name: Fail on unformatted files
+        run: git diff --exit-code
+
+      - run: bunx knip
+
+      - run: bunx knip --production
+
+  e2e:
+    name: 'e2e:${{ matrix.browser }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Holds the TURBO_TOKEN secret.
+    environment: e2e
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      # Replay Play's build from the cache orbs fill; CI never writes to it. Fork PRs get no token
+      # and fall back to the local cache.
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_CACHE: local:rw,remote:r
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read declared Bun version
+        id: bun
+        run: echo "version=$(jq -r .devEngines.packageManager.version package.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ steps.bun.outputs.version }}
+
+      # Playwright and ensure-browser.ts run on Node; match the orbs' major version.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - run: bun install --frozen-lockfile
+
+      # Same pinned system UI font as orbs, so text widths and wrapping match.
+      - run: .agents/install-roboto
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ matrix.browser }}-${{ hashFiles('bun.lock') }}
+
+      # Unprefixed logs let GitHub read the Playwright reporter's annotations.
+      - run: bun run play:test:e2e${{ matrix.browser == 'webkit' && ':webkit' || '' }} --log-prefix=none
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: play-e2e-${{ matrix.browser }}
+          path: |
+            packages/play-e2e/test-results/
+            packages/play-e2e/playwright-report/
+          retention-days: 14

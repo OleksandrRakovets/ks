@@ -6,7 +6,7 @@ type MessageTree = { [key: string]: string | MessageTree }
 
 const pluralSuffix = /_(zero|one|two|few|many|other)$/
 
-function messageKeys(value: MessageTree, prefix = ''): string[] {
+function messageKeys(value: MessageTree, prefix = ''): Array<string> {
   return Object.entries(value).flatMap(([key, entry]) => {
     const path = prefix ? `${prefix}.${key}` : key
 
@@ -17,7 +17,7 @@ function messageKeys(value: MessageTree, prefix = ''): string[] {
   })
 }
 
-function baseKeys(keys: readonly string[]): string[] {
+function baseKeys(keys: ReadonlyArray<string>): Array<string> {
   return [...new Set(keys.map((key) => key.replace(pluralSuffix, '')))].sort()
 }
 

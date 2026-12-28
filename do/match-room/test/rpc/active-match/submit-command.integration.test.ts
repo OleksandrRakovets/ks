@@ -205,6 +205,7 @@ test.each([true, false])(
         : [stub.submitCommand(matchEndingCommand()), stub.discard()],
     )
 
+    /* oxlint-disable vitest/no-conditional-expect -- Either call can win the race; each branch checks its outcome. */
     if (results.some((result) => result._tag === 'accepted')) {
       expect(await stub.discard()).toEqual({ _tag: 'finalizing' })
       expect(await stub.prepareArchive()).toMatchObject({
@@ -214,5 +215,6 @@ test.each([true, false])(
       expect(results.every((result) => result._tag === 'discarded')).toBe(true)
       expect(await stub.getScore()).toEqual({ _tag: 'discarded' })
     }
+    /* oxlint-enable vitest/no-conditional-expect */
   },
 )

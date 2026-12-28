@@ -4,7 +4,7 @@ import { matchId, selectedClient, sparring, state } from './sparring.fixtures'
 
 describe('sparring creation', () => {
   test('returns invalid-input before creating players, D1 rows, or a room', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
 
     const app = sparring(selectedClient(), events, {
       overrides: {
@@ -26,7 +26,7 @@ describe('sparring creation', () => {
   })
 
   test('returns initialization-conflict without activating D1', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
 
     const room = selectedClient({
       initialize: async () => {
@@ -48,7 +48,7 @@ describe('sparring creation', () => {
   })
 
   test('selects the room once for initialization and activates D1', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
 
     const room = selectedClient({
       initialize: async (input) => {

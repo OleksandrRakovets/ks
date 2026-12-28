@@ -1,13 +1,13 @@
-import { type Seat } from '@ks/core'
+import type { Seat } from '@ks/core'
 import invariant from 'tiny-invariant'
 
-import { type StrilaGamePresentationDetails } from '../definitions'
+import type { StrilaGamePresentationDetails } from '../definitions'
 import { getPhase, sendEvent, type StrilaFrameSnapshot } from '../machine'
 
 export function deriveStrilaRuleNotes(
   snapshot: StrilaFrameSnapshot,
 ): StrilaGamePresentationDetails['ruleNotes'] {
-  const ruleNotes: StrilaGamePresentationDetails['ruleNotes'][number][] = []
+  const ruleNotes: Array<StrilaGamePresentationDetails['ruleNotes'][number]> = []
 
   switch (getPhase(snapshot)) {
     case 'foul-committed.penalty-selection':

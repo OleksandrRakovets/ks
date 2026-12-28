@@ -17,7 +17,7 @@ function encodeQr(text: string) {
 const URL = 'https://play.ks.ua/sparring/match/combined-pyramid-old/01KRCFKR7BG27CTA9EEHHXB2FP/'
 
 /** Reads the 15 format bits around the top-left finder, most significant first. */
-function formatBits(modules: readonly (readonly boolean[])[]) {
+function formatBits(modules: ReadonlyArray<ReadonlyArray<boolean>>) {
   const at = (x: number, y: number) => (modules[y][x] ? 1 : 0)
 
   const positions = [
@@ -42,7 +42,7 @@ function formatBits(modules: readonly (readonly boolean[])[]) {
 }
 
 /** The second copy runs down the left column below the bottom-left finder, then along row 8 at the right. */
-function secondFormatBits(modules: readonly (readonly boolean[])[]) {
+function secondFormatBits(modules: ReadonlyArray<ReadonlyArray<boolean>>) {
   const size = modules.length
   const at = (x: number, y: number) => (modules[y][x] ? 1 : 0)
   let bits = 0

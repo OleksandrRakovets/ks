@@ -264,9 +264,9 @@ test('a failed slot write discards the newly activated room and preserves the D1
     throw new Error('D1 unavailable')
   }
 
-  expect(app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: '1' })).rejects.toThrow(
-    'D1 unavailable',
-  )
+  await expect(
+    app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: '1' }),
+  ).rejects.toThrow('D1 unavailable')
   expect(events).toContain('discard')
 })
 
@@ -350,7 +350,7 @@ async function setup(clock: Clock = new FixedClock(new Date(createdAt), 'Europe/
     prepareArchive: async () => transfer,
   })
 
-  const events: string[] = []
+  const events: Array<string> = []
   const base = sparringDependencies(room, events, { overrides: { clock } })
   const deps = { ...base, ...tournamentHooks(store, base.clock) }
   const app = createTournamentApplication(store, deps)

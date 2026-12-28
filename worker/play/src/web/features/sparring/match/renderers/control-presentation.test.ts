@@ -13,7 +13,7 @@ test('activation preserves the seat and merges selection input, with a fresh ID 
     fixedInput: {},
   }
 
-  const submitted: MatchCommand[] = []
+  const submitted: Array<MatchCommand> = []
 
   const [item] = presentControls(
     [control],

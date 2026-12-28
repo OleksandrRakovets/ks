@@ -11,7 +11,7 @@ import {
   type GameplaySessionCreateArgsFor,
 } from '../gameplay-session'
 import type { GamePresentationFor } from '../registry'
-import { PyramidCheckpoint, type PyramidCommand } from './definitions'
+import type { PyramidCheckpoint, PyramidCommand } from './definitions'
 import { createInitialSnapshot, getPhase, PyramidFrameMachine, type PyramidFrameSnapshot } from './machine'
 import { derivePyramidControlProjection } from './projections/control'
 import { createPyramidProtocolEntries } from './protocol'
@@ -64,20 +64,26 @@ class PyramidGameplaySession<K extends PyramidGameKey> implements GameplaySessio
   getScore() {
     return { ...this.#snapshot.context.score }
   }
+
   canCommence(seat: Seat) {
     return this.#snapshot.can({ type: 'frame.commence', seat })
   }
+
   canConcede() {
     const phase = getPhase(this.#snapshot)
 
     return phase !== 'winner-determined' && phase !== 'frame-over'
   }
-  deriveControls(): { readonly game: GamePresentationFor<K>; readonly controls: readonly GameControl[] } {
+
+  deriveControls(): { readonly game: GamePresentationFor<K>; readonly controls: ReadonlyArray<GameControl> } {
     const projection: unknown = derivePyramidControlProjection(this.#snapshot, this.#rules)
 
     // SAFETY: TypeScript cannot reduce the registry's indexed presentation type for generic K;
     // the projection and registry entry are both selected by this session's same game key.
-    return projection as { readonly game: GamePresentationFor<K>; readonly controls: readonly GameControl[] }
+    return projection as {
+      readonly game: GamePresentationFor<K>
+      readonly controls: ReadonlyArray<GameControl>
+    }
   }
 }
 

@@ -13,7 +13,7 @@ import { useTranslator } from '@/root'
 
 export function BallSet(props: {
   presentation: BallSetPresentation
-  notes: readonly RuleNotePresentation[]
+  notes: ReadonlyArray<RuleNotePresentation>
   onToggle: (ball: StrilaBallValue) => void
 }) {
   return (
@@ -56,7 +56,7 @@ export function BallSet(props: {
 }
 
 export function OpeningToss(props: {
-  notes: readonly RuleNotePresentation[]
+  notes: ReadonlyArray<RuleNotePresentation>
   playerNames: { A: string; B: string }
   submitting: boolean
   onSelectedSeatChange: (seat: Seat | null) => void
@@ -103,7 +103,7 @@ export function PotLabel({
   selectedBalls,
 }: {
   label: string
-  selectedBalls: readonly StrilaBallValue[]
+  selectedBalls: ReadonlyArray<StrilaBallValue>
 }) {
   return (
     <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
@@ -115,7 +115,7 @@ export function PotLabel({
   )
 }
 
-export function RuleNotes(props: { notes: readonly RuleNotePresentation[] }) {
+export function RuleNotes(props: { notes: ReadonlyArray<RuleNotePresentation> }) {
   if (props.notes.length === 0) return null
 
   return (

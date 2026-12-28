@@ -5,7 +5,7 @@ export class TestSocket extends EventTarget {
   readonly url: string
   closeCalls = 0
   /** Frames the client sent, oldest first. */
-  readonly sent: string[] = []
+  readonly sent: Array<string> = []
 
   constructor(url: string | URL) {
     super()
@@ -37,16 +37,18 @@ export class TestSocket extends EventTarget {
 export class LiveTestBrowser {
   now = 1_000_000
   /** Every socket the code under test opened, oldest first. */
-  readonly sockets: TestSocket[] = []
+  readonly sockets: Array<TestSocket> = []
   readonly document = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+
   readonly window = Object.assign(new EventTarget(), {
     location: { protocol: 'https:', host: 'play.example' },
     setTimeout: (callback: () => void, delay = 0) => this.#setTimeout(callback, delay),
     clearTimeout: (id: number) => this.#timers.delete(id),
   })
+
   #nextId = 1
   readonly #timers = new Map<number, { at: number; callback: () => void }>()
-  readonly #restores: (() => void)[] = []
+  readonly #restores: Array<() => void> = []
 
   constructor() {
     const clock = spyOn(Date, 'now').mockImplementation(() => this.now)

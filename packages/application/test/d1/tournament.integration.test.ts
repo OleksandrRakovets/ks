@@ -143,7 +143,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     const room = await restored.startSlotLiveMatch(tournamentId, slotNumber, start)
 
     if (!room.ok) throw new Error(room.reason)
-    clock.fixedDate.setTime(startedAt + 60000)
+    clock.fixedDate.setTime(startedAt + 60_000)
     expect(
       await restored.recordManualSlotResult(tournamentId, slotNumber, { ...score, liveMatchId: room.matchId }),
     ).toEqual({ ok: true })
@@ -211,7 +211,7 @@ test('a tournament feed hears each commit once, and losing it fails no write', a
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS)
   const clock = new FixedClock(new Date('2026-10-12T12:00:00Z'), 'Europe/Kyiv')
   const bindings = { DB: env.DB, MATCH_ROOM: exports.MatchRoom, TOURNAMENT_LIVE: exports.TournamentLive }
-  const scheduled: Promise<void>[] = []
+  const scheduled: Array<Promise<void>> = []
 
   const { tournaments: app, sparring } = createApplication(bindings, clock, (work) => {
     scheduled.push(work)
@@ -237,7 +237,7 @@ test('a tournament feed hears each commit once, and losing it fails no write', a
   })
 
   const socket = upgrade.webSocket!
-  const received: unknown[] = []
+  const received: Array<unknown> = []
   socket.addEventListener('message', (event) => {
     received.push(JSON.parse(String(event.data)))
   })
