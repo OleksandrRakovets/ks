@@ -57,7 +57,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ matrix.browser }}-${{ hashFiles('bun.lock') }}
 
-      - run: bun run play:test:e2e${{ matrix.browser == 'webkit' && ':webkit' || '' }}
+      # Unprefixed logs let GitHub read the Playwright reporter's annotations.
+      - run: bun run play:test:e2e${{ matrix.browser == 'webkit' && ':webkit' || '' }} --log-prefix=none
 
       - if: failure()
         uses: actions/upload-artifact@v7
