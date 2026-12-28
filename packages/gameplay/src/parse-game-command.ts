@@ -7,7 +7,7 @@ type GameCommandParseFailure = {
   readonly _tag: 'game-command-parse-failure'
   readonly gameKey: GameKey
   readonly commandType: string
-  readonly issues: readonly v.BaseIssue<unknown>[]
+  readonly issues: ReadonlyArray<v.BaseIssue<unknown>>
 }
 
 export type ParseGameCommandResult<K extends GameKey> =
@@ -17,7 +17,7 @@ export type ParseGameCommandResult<K extends GameKey> =
 function parseFailure(
   gameKey: GameKey,
   commandType: string,
-  issues: readonly v.BaseIssue<unknown>[],
+  issues: ReadonlyArray<v.BaseIssue<unknown>>,
 ): GameCommandParseFailure {
   return { _tag: 'game-command-parse-failure', gameKey, commandType, issues }
 }

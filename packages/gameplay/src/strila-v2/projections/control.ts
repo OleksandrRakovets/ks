@@ -2,7 +2,7 @@ import { opponentOf, type Seat } from '@ks/core'
 import invariant from 'tiny-invariant'
 import * as v from 'valibot'
 
-import { type GameControl, type GameControlProjection } from '../../constants'
+import type { GameControl, GameControlProjection } from '../../constants'
 import {
   StrilaBallStatuses,
   type StrilaBallStatuses as StrilaBallStatusesValue,
@@ -21,14 +21,14 @@ type MutableStrilaBallStatuses = {
 function seatControls(
   type: 'respotted-black.opening.select' | 'pot.record' | 'miss.record' | 'foul.commit',
   prominence: GameControl['prominence'],
-): GameControl[] {
+): Array<GameControl> {
   return (['A', 'B'] as const).map((seat) => ({ source: 'game', type, seat, fixedInput: {}, prominence }))
 }
 
 function controlsForSeat(
   seat: Seat,
   types: readonly ['pot.record', 'miss.record', 'foul.commit'],
-): GameControl[] {
+): Array<GameControl> {
   return types.map((type, index) => ({
     source: 'game',
     type,
@@ -90,7 +90,7 @@ function deriveBallStatuses(snapshot: StrilaFrameSnapshot): StrilaGamePresentati
 function controlProjection(
   snapshot: StrilaFrameSnapshot,
   args: {
-    readonly controls: readonly GameControl[]
+    readonly controls: ReadonlyArray<GameControl>
     readonly situationTitle: string
     readonly situationSummary: string
     readonly seat?: Seat
@@ -220,7 +220,7 @@ export function deriveStrilaControlProjection(snapshot: StrilaFrameSnapshot) {
       })
     case 'winner-determined': {
       invariant(snapshot.context.winner !== null, 'Winner is required before awarding a determined frame')
-      const controls: GameControl[] = []
+      const controls: Array<GameControl> = []
 
       if (snapshot.can({ type: 'pot.record', seat: snapshot.context.winner, pottedBalls: [0] })) {
         controls.push({

@@ -3,7 +3,7 @@ import { type Control, type ControlSections, type MatchCommand, newCommandId } f
 
 export type MatchControlRendererProps<Presentation> = {
   readonly game: Presentation
-  readonly controls: readonly Control[]
+  readonly controls: ReadonlyArray<Control>
   readonly sections: ControlSections
   readonly participants: HydratedMatchParticipants
   readonly onSubmitCommand: (command: MatchCommand) => void

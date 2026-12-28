@@ -140,7 +140,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     const room = await restored.startSlotLiveMatch(tournamentId, slotNumber, start)
 
     if (!room.ok) throw new Error(room.reason)
-    clock.fixedDate.setTime(startedAt + 60000)
+    clock.fixedDate.setTime(startedAt + 60_000)
     expect(
       await restored.recordManualSlotResult(tournamentId, slotNumber, { ...score, liveMatchId: room.matchId }),
     ).toEqual({ ok: true })

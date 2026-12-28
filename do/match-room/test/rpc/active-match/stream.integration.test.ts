@@ -25,26 +25,26 @@ async function connect(stub: Awaited<ReturnType<typeof initializedRoom>>['stub']
 /** Collects every message until the room closes the socket, preserving their order relative to the close. */
 function messagesUntilClose(
   socket: WebSocket,
-): Promise<{ messages: SparringMatchLiveServerMessage[]; close: CloseEvent }> {
-  const messages: SparringMatchLiveServerMessage[] = []
+): Promise<{ messages: Array<SparringMatchLiveServerMessage>; close: CloseEvent }> {
+  const messages: Array<SparringMatchLiveServerMessage> = []
   socket.addEventListener('message', (event) => {
     messages.push(v.parse(v.pipe(v.string(), v.parseJson(), SparringMatchLiveServerMessage), event.data))
   })
 
-  return new Promise((resolve) =>
-    socket.addEventListener('close', (close) => resolve({ messages, close }), { once: true }),
-  )
+  return new Promise((resolve) => {
+    socket.addEventListener('close', (close) => resolve({ messages, close }), { once: true })
+  })
 }
 
 function nextMessage(socket: WebSocket): Promise<SparringMatchLiveServerMessage> {
-  return new Promise((resolve) =>
+  return new Promise((resolve) => {
     socket.addEventListener(
       'message',
       (event) =>
         resolve(v.parse(v.pipe(v.string(), v.parseJson(), SparringMatchLiveServerMessage), event.data)),
       { once: true },
-    ),
-  )
+    )
+  })
 }
 
 test('rejects a routed identity mismatch before reading MatchRoom storage', async () => {

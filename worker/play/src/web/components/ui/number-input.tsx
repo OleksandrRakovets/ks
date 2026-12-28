@@ -1,8 +1,8 @@
-import * as React from 'react'
+import type { ComponentProps } from 'react'
 
 import { Input } from '@/components/ui/form'
 
-function NumberInput({ onFocus, onClick, onInput, ...props }: Omit<React.ComponentProps<'input'>, 'type'>) {
+function NumberInput({ onFocus, onClick, onInput, ...props }: Omit<ComponentProps<'input'>, 'type'>) {
   return (
     <Input
       type="number"

@@ -21,7 +21,7 @@ type LaneRow = Extract<ProtocolRow, { kind: 'lane' }>
  * same fixed width, so the colon sits on the panel's centre line in every row, as it does in the centred bands.
  */
 export function ProtocolPanel(props: {
-  rows: readonly ProtocolRow[]
+  rows: ReadonlyArray<ProtocolRow>
   names: BySeatNames
   showsFrames: boolean
   emptyLabel: string
@@ -240,7 +240,7 @@ function LaneLabel({ row }: { row: LaneRow }) {
   )
 }
 
-function SpineScore({ score, changedSeats }: { score: BySeatNumber; changedSeats: readonly Seat[] }) {
+function SpineScore({ score, changedSeats }: { score: BySeatNumber; changedSeats: ReadonlyArray<Seat> }) {
   const tone = (seat: Seat) =>
     changedSeats.includes(seat) ? 'font-bold text-foreground' : 'text-muted-foreground'
 
@@ -291,7 +291,7 @@ function Band(props: {
   score: BySeatNumber
   emphasizedSeat?: Seat
   names: BySeatNames
-  caption: readonly string[]
+  caption: ReadonlyArray<string>
   className: string
   scoreClassName: string
   captionClassName: string

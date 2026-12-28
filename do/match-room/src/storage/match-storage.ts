@@ -39,7 +39,7 @@ import {
   matchRecordFromRow,
   protocolEntryFromRow,
 } from './records'
-import * as schema from './schema'
+import { activeMatches, checkpoints, commands, protocolEntries } from './schema'
 
 export class MatchStorage {
   readonly #db
@@ -56,7 +56,7 @@ export class MatchStorage {
 
   commitCreation(initialization: MatchCreation): void {
     this.#db.transaction((tx) => {
-      tx.insert(schema.activeMatches)
+      tx.insert(activeMatches)
         .values({
           controlSecret: initialization.controlSecret,
           createdAt: initialization.createdAt,
@@ -68,7 +68,7 @@ export class MatchStorage {
           endedAt: null,
         })
         .run()
-      tx.insert(schema.checkpoints)
+      tx.insert(checkpoints)
         .values({
           seq: 0,
           previousCheckpointSeq: null,
@@ -122,11 +122,9 @@ export class MatchStorage {
     const endedAt = this.#clock.nowMs()
 
     const result = this.#db
-      .update(schema.activeMatches)
+      .update(activeMatches)
       .set({ status: 'discarded', endedAt })
-      .where(
-        and(eq(schema.activeMatches.matchId, matchRecord.matchId), eq(schema.activeMatches.status, 'active')),
-      )
+      .where(and(eq(activeMatches.matchId, matchRecord.matchId), eq(activeMatches.status, 'active')))
       .run()
 
     if (result.rowsWritten !== 1) throw new Error('Active Match discard conflict')
@@ -138,11 +136,7 @@ export class MatchStorage {
   }
 
   findCommandReceipt(command: MatchCommand): CommandReceiptLookup | null {
-    const row = this.#db
-      .select()
-      .from(schema.commands)
-      .where(eq(schema.commands.commandId, command.commandId))
-      .get()
+    const row = this.#db.select().from(commands).where(eq(commands.commandId, command.commandId)).get()
 
     if (!row) return null
 
@@ -156,7 +150,7 @@ export class MatchStorage {
     reason: MatchRejection
   }): Extract<CommandReceipt, { _tag: 'rejected' }> {
     this.#db
-      .insert(schema.commands)
+      .insert(commands)
       .values({
         commandId: args.command.commandId,
         matchId: this.activeMatchRecord.matchId,
@@ -208,7 +202,7 @@ export class MatchStorage {
     const score = projectMatchScore(args.state)
 
     const committed = this.#db.transaction((tx) => {
-      tx.insert(schema.commands)
+      tx.insert(commands)
         .values({
           commandId: acceptedCommand.commandId,
           matchId: matchRecord.matchId,
@@ -220,7 +214,7 @@ export class MatchStorage {
         })
         .run()
 
-      tx.insert(schema.checkpoints)
+      tx.insert(checkpoints)
         .values({
           seq: acceptedCommand.acceptedSeq,
           previousCheckpointSeq: previousCheckpoint.seq,
@@ -233,7 +227,7 @@ export class MatchStorage {
         .run()
 
       for (const entry of entries)
-        tx.insert(schema.protocolEntries)
+        tx.insert(protocolEntries)
           .values({
             acceptedSeq: entry.acceptedSeq,
             entryIndex: entry.entryIndex,
@@ -242,7 +236,7 @@ export class MatchStorage {
           .run()
 
       const result = tx
-        .update(schema.activeMatches)
+        .update(activeMatches)
         .set({
           latestSeq: acceptedCommand.acceptedSeq,
           scoreJson: JSON.stringify(score),
@@ -251,9 +245,9 @@ export class MatchStorage {
         })
         .where(
           and(
-            eq(schema.activeMatches.matchId, matchRecord.matchId),
-            eq(schema.activeMatches.latestSeq, matchRecord.latestSeq),
-            eq(schema.activeMatches.status, 'active'),
+            eq(activeMatches.matchId, matchRecord.matchId),
+            eq(activeMatches.latestSeq, matchRecord.latestSeq),
+            eq(activeMatches.status, 'active'),
           ),
         )
         .run()
@@ -329,11 +323,11 @@ export class MatchStorage {
 
     const entry = this.#db
       .select()
-      .from(schema.protocolEntries)
+      .from(protocolEntries)
       .where(
         and(
-          eq(schema.protocolEntries.acceptedSeq, row.lastPlayerAcceptedSeq),
-          eq(schema.protocolEntries.entryIndex, row.lastPlayerEntryIndex),
+          eq(protocolEntries.acceptedSeq, row.lastPlayerAcceptedSeq),
+          eq(protocolEntries.entryIndex, row.lastPlayerEntryIndex),
         ),
       )
       .get()
@@ -346,13 +340,13 @@ export class MatchStorage {
     }
   }
 
-  readProtocol(): ProtocolEntry[] {
+  readProtocol(): Array<ProtocolEntry> {
     const matchRecord = this.anyMatchRecord
 
     const rows = this.#db
       .select()
-      .from(schema.protocolEntries)
-      .orderBy(asc(schema.protocolEntries.acceptedSeq), asc(schema.protocolEntries.entryIndex))
+      .from(protocolEntries)
+      .orderBy(asc(protocolEntries.acceptedSeq), asc(protocolEntries.entryIndex))
       .all()
 
     const entries = rows.map((row) => protocolEntryFromRow(row))
@@ -378,17 +372,17 @@ export class MatchStorage {
     return entries
   }
 
-  #readProtocolEntriesAt(seq: number): ProtocolEntry[] {
+  #readProtocolEntriesAt(seq: number): Array<ProtocolEntry> {
     return this.#db
       .select()
-      .from(schema.protocolEntries)
-      .where(eq(schema.protocolEntries.acceptedSeq, seq))
-      .orderBy(asc(schema.protocolEntries.entryIndex))
+      .from(protocolEntries)
+      .where(eq(protocolEntries.acceptedSeq, seq))
+      .orderBy(asc(protocolEntries.entryIndex))
       .all()
       .map((row) => protocolEntryFromRow(row))
   }
 
-  #selectEffectiveCheckpointRow(seq: number): typeof schema.checkpoints.$inferSelect {
+  #selectEffectiveCheckpointRow(seq: number): typeof checkpoints.$inferSelect {
     let row = this.#selectCheckpointRow(seq)
 
     while (row.seq > 0) {
@@ -403,8 +397,8 @@ export class MatchStorage {
     return row
   }
 
-  #selectAcceptedCommandRow(seq: number): typeof schema.commands.$inferSelect {
-    const row = this.#db.select().from(schema.commands).where(eq(schema.commands.acceptedSeq, seq)).get()
+  #selectAcceptedCommandRow(seq: number): typeof commands.$inferSelect {
+    const row = this.#db.select().from(commands).where(eq(commands.acceptedSeq, seq)).get()
 
     if (row?.outcome !== 'accepted') throw new Error('MatchRoom accepted Command storage corruption')
 
@@ -412,7 +406,7 @@ export class MatchStorage {
   }
 
   #readMatchRecord(): MatchRecord | null {
-    const rows = this.#db.select().from(schema.activeMatches).limit(2).all()
+    const rows = this.#db.select().from(activeMatches).limit(2).all()
 
     if (rows.length > 1) throw new Error('MatchRoom contains multiple Match rows')
 
@@ -421,8 +415,8 @@ export class MatchStorage {
     return matchRecordFromRow(rows[0])
   }
 
-  #selectCheckpointRow(seq: number): typeof schema.checkpoints.$inferSelect {
-    const row = this.#db.select().from(schema.checkpoints).where(eq(schema.checkpoints.seq, seq)).get()
+  #selectCheckpointRow(seq: number): typeof checkpoints.$inferSelect {
+    const row = this.#db.select().from(checkpoints).where(eq(checkpoints.seq, seq)).get()
 
     if (!row) throw new Error('MatchRoom checkpoint storage corruption')
 
@@ -442,7 +436,7 @@ type AcceptedCommandCommit = {
   readonly command: MatchCommand
   readonly checkpoint: MatchCheckpoint
   readonly state: MatchState
-  readonly protocolEntryContents: readonly ProtocolEntryContent[]
+  readonly protocolEntryContents: ReadonlyArray<ProtocolEntryContent>
 }
 
 export type StoredCorrectionTarget = MatchCorrectionTarget & {

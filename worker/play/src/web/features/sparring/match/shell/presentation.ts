@@ -1,13 +1,13 @@
 import type { MatchReadFacts } from '@ks/application'
 import { type BySeatNumber, type HydratedMatchParticipants, opponentOf, type Seat } from '@ks/core'
-import { type GameKey, type StrilaBall } from '@ks/gameplay/definitions'
+import type { GameKey, StrilaBall } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import type { TFunction } from 'i18next'
 
 import type { ActiveMatchData, ActiveProtocolData, FinishedSurfaceData } from '@/features/sparring/match/types'
 
 type BoardDetails =
-  | { kind: 'balls'; ballsBySeat: { A: readonly StrilaBall[]; B: readonly StrilaBall[] } }
+  | { kind: 'balls'; ballsBySeat: { A: ReadonlyArray<StrilaBall>; B: ReadonlyArray<StrilaBall> } }
   | { kind: 'rack'; scoreBySeat: BySeatNumber; tableLabel: string }
 
 export type BoardPresentation = {

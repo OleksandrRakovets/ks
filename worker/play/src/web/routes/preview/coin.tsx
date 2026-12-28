@@ -1,4 +1,4 @@
-import { type Seat } from '@ks/core'
+import type { Seat } from '@ks/core'
 import { useState } from 'react'
 
 import { SeatChoiceToss } from '@/components/seat-choice-toss'

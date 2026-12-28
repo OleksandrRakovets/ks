@@ -7,7 +7,7 @@ import { localeContext } from '@/i18n'
 import type { Route } from './+types/layout-locale'
 
 /** Localized pages choose a narrow (`layout-base`) or wide (`layout-wide`) width tree below this route. */
-export const middleware: Route.MiddlewareFunction[] = [
+export const middleware: Array<Route.MiddlewareFunction> = [
   ({ request, context }) => {
     const url = new URL(request.url)
 

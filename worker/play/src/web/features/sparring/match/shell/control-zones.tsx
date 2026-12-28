@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/components/ui/utils'
 import type { PresentedControl } from '@/features/sparring/match/renderers/control-presentation'
 
-export type ZonePresentation = Record<Seat, { items: readonly PresentedControl[]; compact: boolean }>
+export type ZonePresentation = Record<Seat, { items: ReadonlyArray<PresentedControl>; compact: boolean }>
 
 export function ControlZones(props: {
   selector?: ReactNode

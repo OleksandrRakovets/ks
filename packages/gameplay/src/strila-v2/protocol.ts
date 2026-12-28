@@ -70,10 +70,10 @@ export function createStrilaProtocolEntries(args: {
   readonly previous: StrilaFrameSnapshot
   readonly command: StrilaCommand
   readonly next: StrilaFrameSnapshot
-}): [StrilaProtocolEntry, ...StrilaProtocolEntry[]] {
+}): [StrilaProtocolEntry, ...Array<StrilaProtocolEntry>] {
   const { previous, command, next } = args
 
-  const entries: [StrilaProtocolEntry, ...StrilaProtocolEntry[]] = [playerEntry(previous, command, next)]
+  const entries: [StrilaProtocolEntry, ...Array<StrilaProtocolEntry>] = [playerEntry(previous, command, next)]
 
   if (
     getPhase(previous) !== 'respotted-black.opening-selection' &&

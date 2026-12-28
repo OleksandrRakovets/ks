@@ -7,7 +7,7 @@ export { expect }
 
 declare global {
   interface Window {
-    e2eSockets: WebSocket[]
+    e2eSockets: Array<WebSocket>
   }
 }
 
@@ -102,7 +102,7 @@ const QUIET_PERIOD_MS = 300
 
 /** Records browser-side GET/POST traffic. API fixture writes do not enter this ledger. */
 export function traffic(page: Page) {
-  const requests: Request[] = []
+  const requests: Array<Request> = []
   // Track identities: requests already running when the ledger attaches finish unseen.
   const inFlight = new Set<Request>()
   let lastActivity = Date.now()
@@ -143,7 +143,7 @@ export function traffic(page: Page) {
 export async function pageSockets(page: Page) {
   await page.addInitScript(() => {
     const Native = window.WebSocket
-    const opened: WebSocket[] = []
+    const opened: Array<WebSocket> = []
     window.e2eSockets = opened
     window.WebSocket = class extends Native {
       constructor(...args: ConstructorParameters<typeof Native>) {

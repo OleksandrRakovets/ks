@@ -78,7 +78,7 @@ type ActiveFrame = NonNullable<MatchMachineCheckpoint['context']['activeFrame']>
 
 type MatchLifecycleStateBase = {
   readonly config: MatchConfig
-  readonly completedFrames: readonly CompletedFrame[]
+  readonly completedFrames: ReadonlyArray<CompletedFrame>
   readonly framesWonBySeat: BySeatNumber
 }
 

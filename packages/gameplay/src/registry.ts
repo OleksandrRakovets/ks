@@ -111,7 +111,7 @@ export const registry = {
 } as const satisfies Record<string, RegistryEntry>
 
 // SAFETY: registry is a non-empty object, and Object.keys returns exactly its runtime string keys.
-const registeredGameKeys = Object.keys(registry) as [keyof typeof registry, ...(keyof typeof registry)[]]
+const registeredGameKeys = Object.keys(registry) as [keyof typeof registry, ...Array<keyof typeof registry>]
 
 export const GameKey = v.picklist(registeredGameKeys)
 

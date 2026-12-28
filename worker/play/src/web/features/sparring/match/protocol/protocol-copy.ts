@@ -5,7 +5,7 @@ export function protocolRowLabel(t: TFunction, row: { message: ProtocolMessage }
   return t(row.message.key, { ...row.message.params, balls: protocolBallsLabel(t, row.message.pottedBalls) })
 }
 
-function protocolBallsLabel(t: TFunction, balls: readonly number[] | undefined): string {
+function protocolBallsLabel(t: TFunction, balls: ReadonlyArray<number> | undefined): string {
   return balls ? balls.map((ball) => protocolBallLabel(t, ball)).join(', ') : t('match.protocol.balls.none')
 }
 

@@ -39,7 +39,7 @@ export function projectTournament(
     const slotNumber = slot.slotNumber
     const row = matches.find((match) => match.slotNumber === slotNumber)
 
-    if (row?.endedAt != null) {
+    if (row !== undefined && row.endedAt !== null) {
       for (const side of Object.values(slot.sides)) {
         if (side.kind !== 'entrant') continue
         const previous = lastFinishedAt.get(side.entrantId) ?? 0
@@ -66,7 +66,7 @@ export function projectTournament(
       return next.status === 'waiting' && next.sides[opponentOf(to.side)].kind !== 'pending'
     })
 
-    const waitStarts: number[] = []
+    const waitStarts: Array<number> = []
 
     for (const side of Object.values(slot.sides)) {
       if (side.kind !== 'entrant') continue

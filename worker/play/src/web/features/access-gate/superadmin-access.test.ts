@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 
 import { checkSuperadminAccess } from '@/features/access-gate/superadmin-access'
 
-type Claims = { aud: string[]; iss: string; exp: number; iat: number; nbf?: number; email?: string }
+type Claims = { aud: Array<string>; iss: string; exp: number; iat: number; nbf?: number; email?: string }
 
 const audience = 'a'.repeat(64)
 

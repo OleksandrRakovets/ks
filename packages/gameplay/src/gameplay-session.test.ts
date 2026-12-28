@@ -215,7 +215,7 @@ describe('GameplaySession', () => {
       { type: 'pot.record', seat: 'B', pottedBalls: [0, 4, 5, 6] },
       { type: 'pot.record', seat: 'B', pottedBalls: [0] },
       { type: 'pot.record', seat: 'A', pottedBalls: [7] },
-    ] satisfies StrilaCommand[])
+    ] satisfies Array<StrilaCommand>)
       expect(session.execute(command)._tag).toBe('accepted')
 
     expect(session.exportCheckpoint()).toMatchObject({
@@ -230,7 +230,7 @@ describe('GameplaySession', () => {
       },
       { command: { type: 'miss.record', seat: 'B' }, value: { 'respotted-black': 'play' } },
       { command: { type: 'foul.commit', seat: 'A' }, value: 'winner-determined' },
-    ] satisfies { command: StrilaCommand; value: StrilaCheckpoint['value'] }[]) {
+    ] satisfies Array<{ command: StrilaCommand; value: StrilaCheckpoint['value'] }>) {
       const checkpoint = v.parse(StrilaCheckpoint, session.exportCheckpoint())
 
       for (const coloredBallsOnTable of [[6], [7, 7]]) {

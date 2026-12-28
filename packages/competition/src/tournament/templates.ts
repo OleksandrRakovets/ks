@@ -1,11 +1,11 @@
-import {
-  type BracketFormatKey,
-  type BracketRoundKey,
-  type BracketRoundTemplate,
-  type BracketSection,
-  type BracketSlotTemplate,
-  type BracketTemplate,
-  type SlotDestination,
+import type {
+  BracketFormatKey,
+  BracketRoundKey,
+  BracketRoundTemplate,
+  BracketSection,
+  BracketSlotTemplate,
+  BracketTemplate,
+  SlotDestination,
 } from './contracts'
 
 export class InvalidBracketError extends Error {
@@ -20,11 +20,11 @@ export function getBracketTemplate(key: BracketFormatKey): BracketTemplate {
   return template
 }
 
-export function listBracketTemplates(): readonly BracketTemplate[] {
+export function listBracketTemplates(): ReadonlyArray<BracketTemplate> {
   return templates
 }
 
-export function compatibleBracketFormats(entrantCount: number): readonly BracketFormatKey[] {
+export function compatibleBracketFormats(entrantCount: number): ReadonlyArray<BracketFormatKey> {
   return templates.flatMap((t) =>
     Number.isInteger(entrantCount) && entrantCount >= t.minEntrants && entrantCount <= t.maxEntrants
       ? [t.key]
@@ -44,10 +44,10 @@ function build(
   key: BracketFormatKey,
   size: BracketTemplate['size'],
   playoffSize: BracketTemplate['playoffSize'],
-  crossovers: readonly number[] = [],
+  crossovers: ReadonlyArray<number> = [],
 ): BracketTemplate {
-  const slots: BracketSlotTemplate[] = []
-  const rounds: BracketRoundTemplate[] = []
+  const slots: Array<BracketSlotTemplate> = []
+  const rounds: Array<BracketRoundTemplate> = []
   const half = size / 2
   let firstSeeds = [1]
 

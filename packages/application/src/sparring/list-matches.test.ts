@@ -46,7 +46,7 @@ describe('sparring lists and score polling', () => {
     const app = sparring(room, [], {
       matches: {
         listLive: async (since) => {
-          expect(since).toBe(v.parse(UnixEpochMilliseconds, createdAt - 15 * 60 * 1_000))
+          expect(since).toBe(v.parse(UnixEpochMilliseconds, createdAt - 15 * 60 * 1000))
 
           return [
             {
@@ -118,7 +118,7 @@ describe('sparring lists and score polling', () => {
   })
 
   test('reads finalizing scores for the live list and polling without archiving', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
 
     const score = {
       matchTargetFrames: 1,
@@ -293,7 +293,7 @@ describe('sparring lists and score polling', () => {
     const before = v.parse(UnixEpochMilliseconds, Date.parse('2023-11-19T22:00:00Z'))
     const from = v.parse(UnixEpochMilliseconds, Date.parse('2023-11-20T22:00:00Z'))
     const newer = v.parse(UnixEpochMilliseconds, Date.parse('2023-11-25T23:00:00Z'))
-    const seeks: unknown[] = []
+    const seeks: Array<unknown> = []
 
     const app = sparring(selectedClient(), [], {
       matches: {

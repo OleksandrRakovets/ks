@@ -173,7 +173,7 @@ export class TournamentStorage {
     return saved.length === 1
   }
 
-  async links(matchIds: readonly MatchId[]) {
+  async links(matchIds: ReadonlyArray<MatchId>) {
     const links = new Map<MatchId, TournamentLink>()
 
     if (!matchIds.length) return links

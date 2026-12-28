@@ -23,13 +23,13 @@ const ColoredBall = v.union([
 
 export type StrilaColoredBall = v.InferOutput<typeof ColoredBall>
 
-const COLORED_BALLS: readonly StrilaColoredBall[] = [1, 2, 3, 4, 5, 6, 7]
+const COLORED_BALLS: ReadonlyArray<StrilaColoredBall> = [1, 2, 3, 4, 5, 6, 7]
 
 const Ball = v.union([CueBall, ColoredBall])
 
 export type StrilaBall = v.InferOutput<typeof Ball>
 
-const BALLS: readonly StrilaBall[] = [0, ...COLORED_BALLS]
+const BALLS: ReadonlyArray<StrilaBall> = [0, ...COLORED_BALLS]
 
 const PottedBalls = v.pipe(
   v.array(Ball),

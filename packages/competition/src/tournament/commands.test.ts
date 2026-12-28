@@ -12,16 +12,16 @@ const entrants = Array.from({ length: 32 }, () => newTournamentEntrantId())
 
 const liveMatchId = newMatchId()
 
-const startedAt = v.parse(UnixEpochMilliseconds, 1_000)
+const startedAt = v.parse(UnixEpochMilliseconds, 1000)
 
-const restartedAt = v.parse(UnixEpochMilliseconds, 2_000)
+const restartedAt = v.parse(UnixEpochMilliseconds, 2000)
 
 // Nine entrants leave BYEs in the lower bracket, so results advance through automatic slots.
 function facts(
-  won: readonly number[],
+  won: ReadonlyArray<number>,
   live: Readonly<Record<number, MatchId>> = {},
   status: TournamentFacts['status'] = 'active',
-  console: readonly number[] = [],
+  console: ReadonlyArray<number> = [],
 ): TournamentFacts {
   return {
     status,
@@ -85,10 +85,10 @@ test('only a ready slot of an active tournament starts, and only an existing slo
 })
 
 test('a result clears or flips only while every downstream slot is unplayed', () => {
-  const clear = (won: readonly number[], live: Record<number, MatchId> = {}) =>
+  const clear = (won: ReadonlyArray<number>, live: Record<number, MatchId> = {}) =>
     decideTournamentCommand(evaluate(won, live), { type: 'clear-result', slotNumber: 9 })
 
-  const flip = (won: readonly number[], winnerSide: Seat) =>
+  const flip = (won: ReadonlyArray<number>, winnerSide: Seat) =>
     decideTournamentCommand(evaluate(won), { type: 'manual-result', slotNumber: 9, winnerSide })
 
   // Slot 9's winner meets slot 10's in 21; its loser drops through the BYE in 20 to 24. Both are ready.
@@ -210,12 +210,12 @@ test('completion predicted from the state before a result matches the evaluator'
     for (let count = size / 2 + 1; count <= size; count++) {
       const drawSeeds = createBracketDraw(key, entrants.slice(0, count), { mode: 'manual' })
 
-      const matches: {
+      const matches: Array<{
         slotNumber: number
         winnerSide: Seat
         liveMatchId: null
         startedAt: typeof startedAt
-      }[] = []
+      }> = []
 
       let tournament = evaluateTournament({ ...facts([]), bracketFormat: key, drawSeeds, matches })
 

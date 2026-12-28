@@ -62,14 +62,14 @@ describe('StrilaFrameMachine: basic', () => {
 })
 
 describe('StrilaFrameMachine: empty table', () => {
-  const cases: readonly {
+  const cases: ReadonlyArray<{
     name: string
     targets?: BySeatNumber
-    commands: readonly StrilaCommand[]
+    commands: ReadonlyArray<StrilaCommand>
     score: BySeatNumber
     winner: Seat | null
     reason: 'table-cleared' | 'target-reached' | null
-  }[] = [
+  }> = [
     {
       name: 'final shooter wins 8:6',
       commands: [

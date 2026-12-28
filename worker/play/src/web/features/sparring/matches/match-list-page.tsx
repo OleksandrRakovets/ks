@@ -24,7 +24,7 @@ type MatchListView = 'live' | 'finished'
 type MatchListUpdates =
   | {
       readonly kind: 'poll-scores'
-      readonly matchIds: readonly MatchId[]
+      readonly matchIds: ReadonlyArray<MatchId>
     }
   | { readonly kind: 'none' }
 
@@ -75,7 +75,7 @@ function MatchListContent({
 }: {
   view: MatchListView
   page: MatchListPageData
-  matches: readonly MatchListEntry[]
+  matches: ReadonlyArray<MatchListEntry>
 }) {
   const t = useTranslator()
   const locale = useRootLocale()
@@ -360,7 +360,7 @@ type ScoreSnapshot = Pick<MatchListEntry, 'status' | 'latestSeq' | 'score'>
 
 type ScoreOverrides = ReadonlyMap<MatchId, MatchScorePollEntry>
 
-type ScoreOverridesAction = { readonly entries: readonly MatchScorePollEntry[] }
+type ScoreOverridesAction = { readonly entries: ReadonlyArray<MatchScorePollEntry> }
 
 function scoreOverridesReducer(state: ScoreOverrides, action: ScoreOverridesAction): ScoreOverrides {
   let next: Map<MatchId, MatchScorePollEntry> | undefined
@@ -407,7 +407,7 @@ function shouldReplaceScore(current: ScoreSnapshot, incoming: ScoreSnapshot): bo
 }
 
 function useLiveMatchList(
-  activeMatches: readonly MatchListEntry[],
+  activeMatches: ReadonlyArray<MatchListEntry>,
   dispatch: React.Dispatch<ScoreOverridesAction>,
   revalidate: () => Promise<void>,
 ) {

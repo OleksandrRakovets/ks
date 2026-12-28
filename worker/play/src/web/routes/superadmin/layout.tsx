@@ -5,7 +5,7 @@ import { superadminContext } from '@/server/context.server'
 import type { Route } from './+types/layout'
 
 /** 404s every console loader and action the Worker did not verify, such as a path variant its gate missed. */
-export const middleware: Route.MiddlewareFunction[] = [
+export const middleware: Array<Route.MiddlewareFunction> = [
   ({ context }) => {
     if (!context.get(superadminContext)) throw new Response('Not Found', { status: 404 })
   },

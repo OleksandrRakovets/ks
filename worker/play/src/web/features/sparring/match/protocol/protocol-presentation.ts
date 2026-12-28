@@ -13,11 +13,11 @@ export type ProtocolItem =
  * order or it is its frame's first lane row. The effective match time appears only for two or more frames.
  */
 export function presentProtocolItems(
-  rows: readonly ProtocolRow[],
+  rows: ReadonlyArray<ProtocolRow>,
   options: { showsFrames: boolean; newestFirst: boolean },
-): ProtocolItem[] {
+): Array<ProtocolItem> {
   const frameCount = rows.filter((row) => row.kind === 'frame-result').length
-  const frames: ProtocolRow[][] = []
+  const frames: Array<Array<ProtocolRow>> = []
 
   for (const row of rows) {
     if (row.kind === 'match-ended' && frameCount < 2) continue
@@ -34,7 +34,7 @@ export function presentProtocolItems(
     for (const frame of frames) frame.reverse()
   }
 
-  const items: ProtocolItem[] = []
+  const items: Array<ProtocolItem> = []
 
   for (const frame of frames) {
     const frameIndex = frame[0]?.frameIndex ?? 0

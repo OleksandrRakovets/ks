@@ -1,13 +1,13 @@
 import { Input as InputPrimitive } from '@base-ui/react/input'
-import * as React from 'react'
+import type { ComponentProps } from 'react'
 
 import { cn } from '@/components/ui/utils'
 
-function FieldGroup({ className, ...props }: React.ComponentProps<'div'>) {
+function FieldGroup({ className, ...props }: ComponentProps<'div'>) {
   return <div data-slot="field-group" className={cn('flex flex-col gap-5', className)} {...props} />
 }
 
-function Field({ className, ...props }: React.ComponentProps<'div'>) {
+function Field({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="field"
@@ -18,7 +18,7 @@ function Field({ className, ...props }: React.ComponentProps<'div'>) {
 }
 
 /* oxlint-disable jsx-a11y/label-has-associated-control -- consumers provide the control id via htmlFor */
-function FieldLabel({ className, ...props }: React.ComponentProps<'label'>) {
+function FieldLabel({ className, ...props }: ComponentProps<'label'>) {
   return (
     <label
       className={cn('text-base font-medium group-data-[disabled=true]/field:opacity-50', className)}
@@ -28,18 +28,18 @@ function FieldLabel({ className, ...props }: React.ComponentProps<'label'>) {
 }
 /* oxlint-enable jsx-a11y/label-has-associated-control */
 
-function FieldDescription({ className, ...props }: React.ComponentProps<'p'>) {
+function FieldDescription({ className, ...props }: ComponentProps<'p'>) {
   return <p className={cn('text-base leading-relaxed text-muted-foreground', className)} {...props} />
 }
 
 const controlClasses =
   'w-full rounded-md border border-input bg-field px-3 text-base text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-destructive aria-invalid:ring-destructive/20'
 
-function Input({ className, ...props }: React.ComponentProps<'input'>) {
+function Input({ className, ...props }: ComponentProps<'input'>) {
   return <InputPrimitive data-slot="input" className={cn(controlClasses, 'h-10', className)} {...props} />
 }
 
-function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
+function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
   return (
     <textarea
       data-slot="textarea"

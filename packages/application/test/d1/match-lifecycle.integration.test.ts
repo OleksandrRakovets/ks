@@ -41,7 +41,7 @@ const seatAPlayerRef = v.parse(PlayerRef, 'gp_01HX0000000000000000000000')
 
 const seatBPlayerRef = v.parse(PlayerRef, 'gp_01HX0000000000000000000001')
 
-const createdAt = v.parse(UnixEpochMilliseconds, 1_000)
+const createdAt = v.parse(UnixEpochMilliseconds, 1000)
 
 const createRequest = v.parse(CreateMatchRequest, {
   gameKey: 'free-pyramid',
@@ -65,8 +65,8 @@ function catalogInput(id = matchId, timestamp = createdAt): MatchCreationRecord 
 function finishedMatchTransfer(id = matchId, timestamp = createdAt): MatchRoomArchiveTransfer {
   const config = buildMatchConfig(id, createRequest)
   const session = createMatch(config)
-  const acceptedAt = v.parse(UnixEpochMilliseconds, timestamp + 1_000)
-  const protocolEntries: ProtocolEntry[] = []
+  const acceptedAt = v.parse(UnixEpochMilliseconds, timestamp + 1000)
+  const protocolEntries: Array<ProtocolEntry> = []
   let acceptedSeq = 0
 
   for (const command of [
@@ -77,7 +77,7 @@ function finishedMatchTransfer(id = matchId, timestamp = createdAt): MatchRoomAr
       command: { type: 'pot.record', seat: 'A', pottedBallCount: 2 },
     },
     { commandId: newCommandId(), source: 'game', command: { type: 'frame.award', seat: 'A' } },
-  ] satisfies MatchCommand[]) {
+  ] satisfies Array<MatchCommand>) {
     const decision = session.execute(command)
 
     if (decision._tag !== 'accepted') throw new Error(`Fixture command rejected: ${command.command.type}`)
@@ -119,7 +119,7 @@ beforeEach(async () => {
 describe('real D1 match lifecycle', () => {
   test('soft deletion preserves the row, excludes it from both lists and day navigation, and creates no archive', async () => {
     const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
-    const endedAt = v.parse(UnixEpochMilliseconds, 5_000)
+    const endedAt = v.parse(UnixEpochMilliseconds, 5000)
     await matches.beginCreation(catalogInput())
     await expect(matches.markDiscarded(matchId, endedAt)).rejects.toThrow('cannot mark Match')
     await matches.activate(matchId)
@@ -138,14 +138,14 @@ describe('real D1 match lifecycle', () => {
       'Match row conflicts with room creation',
     )
 
-    const otherCreatedAt = v.parse(UnixEpochMilliseconds, 3_000)
+    const otherCreatedAt = v.parse(UnixEpochMilliseconds, 3000)
     await matches.beginCreation(catalogInput(otherMatchId, otherCreatedAt))
     await matches.activate(otherMatchId)
     const archive = finishedMatchTransfer(otherMatchId, otherCreatedAt)
     await matches.archiveFinished(archive)
     await matches.markFinished(archive)
     await expect(matches.markDiscarded(otherMatchId, endedAt)).rejects.toThrow('cannot mark Match')
-    await matches.beginCreation(catalogInput(newestMatchId, v.parse(UnixEpochMilliseconds, 4_000)))
+    await matches.beginCreation(catalogInput(newestMatchId, v.parse(UnixEpochMilliseconds, 4000)))
     await matches.activate(newestMatchId)
     expect((await matches.listLive(v.parse(UnixEpochMilliseconds, 0))).map((row) => row.matchId)).toEqual([
       newestMatchId,
@@ -204,15 +204,15 @@ describe('real D1 match lifecycle', () => {
     )
     await matches.activate(matchId)
 
-    const otherCreatedAt = v.parse(UnixEpochMilliseconds, 3_000)
+    const otherCreatedAt = v.parse(UnixEpochMilliseconds, 3000)
     await matches.beginCreation(catalogInput(otherMatchId, otherCreatedAt))
     await matches.activate(otherMatchId)
     const otherArchive = finishedMatchTransfer(otherMatchId, otherCreatedAt)
     await matches.archiveFinished(otherArchive)
     await matches.markFinished(otherArchive)
-    await matches.beginCreation(catalogInput(newestMatchId, v.parse(UnixEpochMilliseconds, 4_000)))
+    await matches.beginCreation(catalogInput(newestMatchId, v.parse(UnixEpochMilliseconds, 4000)))
     await matches.activate(newestMatchId)
-    await matches.beginCreation(catalogInput(creatingMatchId, v.parse(UnixEpochMilliseconds, 5_000)))
+    await matches.beginCreation(catalogInput(creatingMatchId, v.parse(UnixEpochMilliseconds, 5000)))
 
     const record = await matches.findMatch(matchId)
     expect(record).toEqual({
@@ -233,7 +233,7 @@ describe('real D1 match lifecycle', () => {
 
     const archive = {
       ...finishedMatchTransfer(),
-      endedAt: v.parse(UnixEpochMilliseconds, 4_500),
+      endedAt: v.parse(UnixEpochMilliseconds, 4500),
     }
 
     await matches.archiveFinished(archive)
@@ -270,19 +270,19 @@ describe('real D1 match lifecycle', () => {
       (
         await matches.listFinished({
           start: createdAt,
-          end: v.parse(UnixEpochMilliseconds, 4_000),
+          end: v.parse(UnixEpochMilliseconds, 4000),
         })
       ).map((row) => row.matchId),
     ).toEqual([otherMatchId, matchId])
-    expect(await matches.findFinishedTime({ before: v.parse(UnixEpochMilliseconds, 3_000) })).toBe(createdAt)
-    expect(await matches.findFinishedTime({ from: v.parse(UnixEpochMilliseconds, 2_000) })).toBe(3_000)
-    expect((await matches.listLive(v.parse(UnixEpochMilliseconds, 3_000))).map((row) => row.matchId)).toEqual([
+    expect(await matches.findFinishedTime({ before: v.parse(UnixEpochMilliseconds, 3000) })).toBe(createdAt)
+    expect(await matches.findFinishedTime({ from: v.parse(UnixEpochMilliseconds, 2000) })).toBe(3000)
+    expect((await matches.listLive(v.parse(UnixEpochMilliseconds, 3000))).map((row) => row.matchId)).toEqual([
       newestMatchId,
       matchId,
       otherMatchId,
     ])
     // Finished rows leave the live list once they ended before the cutoff; active rows stay.
-    expect((await matches.listLive(v.parse(UnixEpochMilliseconds, 4_001))).map((row) => row.matchId)).toEqual([
+    expect((await matches.listLive(v.parse(UnixEpochMilliseconds, 4001))).map((row) => row.matchId)).toEqual([
       newestMatchId,
       matchId,
     ])
@@ -402,7 +402,7 @@ describe('real D1 match lifecycle', () => {
       gameKey: 'free-pyramid' as const,
       status: 'finished' as const,
       createdAt: v.parse(UnixEpochMilliseconds, createdAt + index),
-      endedAt: v.parse(UnixEpochMilliseconds, createdAt + 1_000 + index),
+      endedAt: v.parse(UnixEpochMilliseconds, createdAt + 1000 + index),
       seatAPlayerRef: seatA,
       seatBPlayerRef: seatB,
       finalSourceLatestSeq: 4,
@@ -598,6 +598,6 @@ async function seedArchive(
   await env.DB.prepare(
     'INSERT INTO sparring_match_archives (match_id, source_latest_seq, protocol_version, rows_json, state_json, created_at) VALUES (?, ?, ?, ?, ?, ?)',
   )
-    .bind(matchId, sourceLatestSeq, protocolVersion, rowsJson, stateJson, 2_000)
+    .bind(matchId, sourceLatestSeq, protocolVersion, rowsJson, stateJson, 2000)
     .run()
 }

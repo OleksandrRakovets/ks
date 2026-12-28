@@ -11,7 +11,7 @@ import { MatchCommand, MatchId, NonNegativeInteger, PositiveInteger, UnixEpochMi
 import { GameKey } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
-import * as schema from './schema'
+import type { activeMatches, checkpoints, commands, protocolEntries } from './schema'
 
 const CommandReceipt = v.variant('_tag', [
   v.pipe(v.object({ _tag: v.literal('accepted'), acceptedSeq: PositiveInteger }), v.readonly()),
@@ -59,7 +59,7 @@ export type FinalizingMatchRecord = Extract<MatchRecord, { status: 'finalizing' 
 
 export type DiscardedMatchRecord = Extract<MatchRecord, { status: 'discarded' }>
 
-export function matchRecordFromRow(row: typeof schema.activeMatches.$inferSelect): MatchRecord {
+export function matchRecordFromRow(row: typeof activeMatches.$inferSelect): MatchRecord {
   try {
     return v.parse(MatchRecord, row)
   } catch (cause) {
@@ -67,7 +67,7 @@ export function matchRecordFromRow(row: typeof schema.activeMatches.$inferSelect
   }
 }
 
-export function commandFromRow(row: typeof schema.commands.$inferSelect): MatchCommand {
+export function commandFromRow(row: typeof commands.$inferSelect): MatchCommand {
   try {
     return v.parse(v.pipe(v.string(), v.parseJson(), MatchCommand), row.requestJson)
   } catch (cause) {
@@ -75,7 +75,7 @@ export function commandFromRow(row: typeof schema.commands.$inferSelect): MatchC
   }
 }
 
-export function commandReceiptFromRow(row: typeof schema.commands.$inferSelect): CommandReceipt {
+export function commandReceiptFromRow(row: typeof commands.$inferSelect): CommandReceipt {
   try {
     if (row.outcome === 'accepted')
       return v.parse(CommandReceipt, { _tag: 'accepted', acceptedSeq: row.acceptedSeq })
@@ -88,7 +88,7 @@ export function commandReceiptFromRow(row: typeof schema.commands.$inferSelect):
 }
 
 export function checkpointFromRow(
-  row: typeof schema.checkpoints.$inferSelect,
+  row: typeof checkpoints.$inferSelect,
   matchRecord: MatchRecord,
 ): MatchCheckpoint {
   try {
@@ -106,7 +106,7 @@ export function checkpointFromRow(
   }
 }
 
-export function protocolEntryFromRow(row: typeof schema.protocolEntries.$inferSelect): ProtocolEntry {
+export function protocolEntryFromRow(row: typeof protocolEntries.$inferSelect): ProtocolEntry {
   try {
     const entry = v.parse(v.pipe(v.string(), v.parseJson(), ProtocolEntry), row.entryJson)
 
