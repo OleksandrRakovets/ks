@@ -17,7 +17,8 @@ import { useTranslator } from '@/root'
 
 /**
  * Учасники: every entrant by seed with where it stands now, so a player finds their own pair without
- * reading the bracket. Final places lead once the tournament has finished.
+ * reading the bracket. Each row opens the entrant's page. Final places lead once the tournament has
+ * finished.
  */
 export function ParticipantsTab({
   tournament,
@@ -40,40 +41,50 @@ export function ParticipantsTab({
           <h2 className="text-xl font-semibold">{t(keys.tournament.standings.places)}</h2>
           <ol className="flex flex-col">
             {tournament.standings.map((s) => (
-              <li
+              <RowLink
                 key={s.entrantId}
-                className="grid min-h-12 grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2 border-b border-divider py-2 first:border-t"
+                to={participantPath(base, s.entrantId)}
+                leadWidth="w-14"
+                lead={
+                  <span
+                    className={cn('text-lg font-semibold tabular-nums', s.place.from === 1 && 'text-primary')}
+                  >
+                    {placeLabel(s.place)}
+                  </span>
+                }
               >
-                <span
-                  className={cn('text-lg font-semibold tabular-nums', s.place.from === 1 && 'text-primary')}
-                >
-                  {placeLabel(s.place)}
-                </span>
-                <EntrantLink to={participantPath(base, s.entrantId)}>{names.get(s.entrantId)}</EntrantLink>
-              </li>
+                <span className="break-words">{names.get(s.entrantId)}</span>
+              </RowLink>
             ))}
           </ol>
         </section>
       ) : null}
       <section className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-semibold">{t(keys.tournament.standings.entrants)}</h2>
-          {finished ? null : <p className="text-muted-foreground">{t(keys.tournament.standings.hint)}</p>}
-        </div>
+        <h2 className="text-xl font-semibold">{t(keys.tournament.standings.entrants)}</h2>
         <ol className="flex flex-col">
           {bySeed.map((e) => {
             const state = finished ? null : entrantState(t, tournament, slots, e.entrantId)
 
             return (
-              <li
+              <RowLink
                 key={e.entrantId}
-                className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2 border-b border-divider py-3 first:border-t"
+                to={participantPath(base, e.entrantId)}
+                leadWidth="w-10"
+                lead={
+                  <span className="text-muted-foreground tabular-nums">
+                    {e.seed === null ? (
+                      '—'
+                    ) : (
+                      <>
+                        <span aria-hidden>{e.seed}</span>
+                        <span className="sr-only">{t(keys.tournament.seed, { seed: e.seed })}</span>
+                      </>
+                    )}
+                  </span>
+                }
               >
-                <span className="text-muted-foreground tabular-nums">{e.seed ?? '—'}</span>
                 <span className="flex min-w-0 flex-col">
-                  <EntrantLink to={participantPath(base, e.entrantId)} className="font-semibold">
-                    {e.displayName}
-                  </EntrantLink>
+                  <span className="font-semibold break-words">{e.displayName}</span>
                   {tournament.entrantMode === 'pairs' ? (
                     <span className="break-words text-muted-foreground">{e.memberNames.join(' · ')}</span>
                   ) : null}
@@ -81,7 +92,7 @@ export function ParticipantsTab({
                     <span className={state.live ? 'text-primary' : 'text-muted-foreground'}>{state.text}</span>
                   ) : null}
                 </span>
-              </li>
+              </RowLink>
             )
           })}
         </ol>
@@ -90,18 +101,32 @@ export function ParticipantsTab({
   )
 }
 
-function EntrantLink({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+/** A whole list row as one link, ending in a chevron so the row says it opens. */
+function RowLink({
+  to,
+  lead,
+  leadWidth,
+  children,
+}: {
+  to: string
+  lead: ReactNode
+  leadWidth: string
+  children: ReactNode
+}) {
   return (
-    <Link
-      to={to}
-      state={fromTournament}
-      className={cn(
-        'w-fit rounded-sm break-words outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
-        className,
-      )}
-    >
-      {children}
-    </Link>
+    <li className="border-b border-divider first:border-t">
+      <Link
+        to={to}
+        state={fromTournament}
+        className="flex min-h-12 items-center gap-2 rounded-sm py-3 outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className={cn('flex shrink-0 self-start', leadWidth)}>{lead}</span>
+        <span className="min-w-0 flex-1">{children}</span>
+        <span aria-hidden className="shrink-0 px-1 text-xl text-muted-foreground">
+          ›
+        </span>
+      </Link>
+    </li>
   )
 }
 
@@ -113,12 +138,18 @@ function entrantState(
   entrantId: TournamentEntrantId,
 ): { text: string; live: boolean } | null {
   const { open, seat } = entrantPath(slots, entrantId)
+  const single = tournament.entrantMode === 'singles'
 
   if (!open || !seat) {
     const standing = tournament.standings.find((s) => s.entrantId === entrantId)
 
     return standing
-      ? { text: t(keys.tournament.standings.out, { place: placeLabel(standing.place) }), live: false }
+      ? {
+          text: t(single ? keys.tournament.standings.outSingle : keys.tournament.standings.out, {
+            place: placeLabel(standing.place),
+          }),
+          live: false,
+        }
       : null
   }
 
@@ -130,8 +161,8 @@ function entrantState(
       live: true,
       text:
         open.tableLabel === null
-          ? t(keys.tournament.standings.playing, { round })
-          : t(keys.tournament.standings.playingAt, {
+          ? t(single ? keys.tournament.standings.playingSingle : keys.tournament.standings.playing, { round })
+          : t(single ? keys.tournament.standings.playingAtSingle : keys.tournament.standings.playingAt, {
               table: t(keys.tournament.table, { table: open.tableLabel }),
               round,
             }),
@@ -144,6 +175,6 @@ function entrantState(
     text:
       phase === 'waiting' && other.kind === 'pending'
         ? t(keys.tournament.standings.waiting, { slot: open.slotNumber, round, source: other.fromSlot })
-        : t(keys.tournament.standings.ready, { slot: open.slotNumber }),
+        : t(keys.tournament.standings.ready, { slot: open.slotNumber, round }),
   }
 }

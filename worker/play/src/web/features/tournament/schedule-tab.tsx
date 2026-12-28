@@ -12,7 +12,7 @@ import {
   type TournamentSlot,
 } from '@/features/tournament/presentation'
 import { ManualFrames, MatchLabel, scoreFor, type SlotCardContext } from '@/features/tournament/slot-card'
-import { useTranslator } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 
 /** An open side names who can arrive only while this few can. */
 const NAMED_CANDIDATES = 2
@@ -31,6 +31,8 @@ export function ScheduleTab({
   context: SlotCardContext
 }) {
   const t = useTranslator()
+  // Numeric, so Стіл 2 comes before Стіл 10; the page locale, so server and browser agree.
+  const tables = new Intl.Collator(useRootLocale(), { numeric: true })
 
   const sections = [
     {
@@ -38,7 +40,7 @@ export function ScheduleTab({
       empty: keys.tournament.schedule.noneLive,
       list: slots
         .filter((s) => slotPhase(s) === 'live')
-        .sort((a, b) => (a.tableLabel ?? '').localeCompare(b.tableLabel ?? '', undefined, { numeric: true })),
+        .sort((a, b) => tables.compare(a.tableLabel ?? '', b.tableLabel ?? '')),
     },
     {
       title: keys.tournament.schedule.queue,
@@ -65,8 +67,10 @@ export function ScheduleTab({
   return (
     <div className="flex w-full max-w-3xl flex-col gap-6">
       {sections.map(({ title, empty, list }) => (
-        <section key={title} className="flex flex-col gap-2">
-          <h2 className="text-xl font-semibold">{t(title)}</h2>
+        <section key={title} aria-labelledby={title} className="flex flex-col gap-2">
+          <h2 id={title} className="text-xl font-semibold">
+            {t(title)}
+          </h2>
           {list.length ? (
             <ol className="flex flex-col">
               {list.map((slot) => (
@@ -93,7 +97,10 @@ function ScheduleRow({
 }) {
   const t = useTranslator()
   const phase = slotPhase(slot)
-  const scores = scoreFor(slot, phase, context.gameKey)
+  const longPyramid = context.gameKey === 'free-pyramid-long'
+  // A finished long pyramid keeps only its 1:0 frame; only a manual result records the points.
+  const points = longPyramid && phase === 'completed' ? (slot.manualFrames?.[0] ?? null) : null
+  const scores = longPyramid && phase === 'completed' ? null : scoreFor(slot, phase, context.gameKey)
 
   return (
     <li className="flex flex-col gap-1 border-b border-divider py-3 first:border-t">
@@ -119,16 +126,24 @@ function ScheduleRow({
                 </span>
               ) : null}
             </>
+          ) : points ? (
+            <>
+              <span className="block text-xl leading-6 font-semibold text-[var(--bone)]">
+                {points.A}:{points.B}
+              </span>
+              <span className="block">{t(keys.tournament.pointDetails)}</span>
+            </>
           ) : (
             <>
-              <span aria-hidden>v</span>
+              <span aria-hidden>–:–</span>
               <span className="sr-only">{t(keys.tournament.schedule.versus)}</span>
             </>
           )}
         </span>
         <Side slot={slot} seat="B" phase={phase} slots={slots} context={context} />
       </div>
-      <ManualFrames slot={slot} gameKey={context.gameKey} />
+      {/* Long pyramid's one frame of points is the score above. */}
+      {longPyramid ? null : <ManualFrames slot={slot} gameKey={context.gameKey} />}
     </li>
   )
 }
@@ -180,6 +195,7 @@ function Side({
   }
 
   const decided = phase === 'completed' && slot.winnerSide !== null
+  const won = decided && slot.winnerSide === seat
 
   return (
     <span className={cn('min-w-0 break-words', align)}>
@@ -187,18 +203,22 @@ function Side({
         to={context.participantUrl(side.entrantId)}
         state={fromTournament}
         className={cn(
-          'rounded-sm underline decoration-border underline-offset-4 outline-none hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring',
-          decided && slot.winnerSide === seat && 'font-bold text-[var(--bone)]',
-          decided && slot.winnerSide !== seat && 'text-muted-foreground',
+          'rounded-sm underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-current focus-visible:decoration-current focus-visible:ring-2 focus-visible:ring-ring',
+          won && 'font-bold text-[var(--bone)]',
+          decided && !won && 'text-muted-foreground',
         )}
       >
         {context.entrants.get(side.entrantId)?.displayName}
-      </Link>{' '}
-      <span
-        className="text-muted-foreground tabular-nums"
-        aria-label={t(keys.tournament.seed, { seed: side.seed })}
-      >
+      </Link>
+      {/* The seed stays on the name's last line. */}
+      {'\u00a0'}
+      <span aria-hidden className="text-muted-foreground tabular-nums">
         ({side.seed})
+      </span>
+      <span className="sr-only">
+        {' '}
+        {t(keys.tournament.seed, { seed: side.seed })}
+        {won ? `, ${t(keys.tournament.participant.won)}` : ''}
       </span>
     </span>
   )
