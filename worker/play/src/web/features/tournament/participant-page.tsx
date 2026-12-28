@@ -26,8 +26,8 @@ import { useRootLocale, useTranslator } from '@/root'
 /** `fromTournament` as link state. */
 const FromTournament = v.object({ fromTournament: v.literal(true) })
 
-/** Candidates beyond this many collapse into a count. */
-const NAMED_CANDIDATES = 3
+/** Candidates beyond this many collapse into a count that opens the full list. */
+const NAMED_CANDIDATES = 4
 
 /**
  * One entrant's page in a tournament: what it plays now or next and against whom, where a win and a
@@ -71,6 +71,9 @@ export function ParticipantPage({
         // Back from the tournament's tabs returns to the same view and camera; a shared link opens it.
         onClick: v.is(FromTournament, location.state)
           ? (event) => {
+              // Modified and middle clicks keep their browser meaning, such as opening a new tab.
+              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                return
               event.preventDefault()
               void navigate(-1)
             }
@@ -142,21 +145,29 @@ function Current({
       )}
     >
       <p className={cn('font-semibold', phase === 'live' ? 'text-primary' : 'text-muted-foreground')}>
-        {phase === 'live' && slot.tableLabel !== null
-          ? t(keys.tournament.participant.playingNow, {
-              table: t(keys.tournament.table, { table: slot.tableLabel }),
-            })
-          : t(keys.tournament.participant.nextMatch)}
+        {phase !== 'live'
+          ? t(keys.tournament.participant.nextMatch)
+          : slot.tableLabel === null
+            ? t(keys.tournament.participant.playingNow)
+            : t(keys.tournament.participant.playingNowAt, {
+                table: t(keys.tournament.table, { table: slot.tableLabel }),
+              })}
       </p>
       <p className="text-muted-foreground">
         <SlotLabel slot={slot} context={context} />
       </p>
-      <p className="text-xl leading-snug font-semibold text-balance">
-        {t(keys.tournament.participant.against)} <Opponents side={other} context={context} />
-      </p>
+      <div className="text-xl leading-snug font-semibold text-balance">
+        <Opponents side={other} context={context} against />
+      </div>
       {scores ? (
         <p className="flex items-baseline gap-3 tabular-nums">
-          <span className="text-muted-foreground">{t(keys.tournament.frameDetails)}</span>
+          <span className="text-muted-foreground">
+            {t(
+              context.gameKey === 'free-pyramid-long'
+                ? keys.tournament.participant.points
+                : keys.tournament.frameDetails,
+            )}
+          </span>
           <span className="text-2xl font-semibold text-[var(--bone)]">
             {scores.score[mine]}:{scores.score[theirs]}
           </span>
@@ -204,10 +215,9 @@ function Branches({ slot, context }: { slot: TournamentSlot; context: Context })
           })
 
           opponent = (
-            <span className="text-muted-foreground">
-              {t(keys.tournament.participant.against)}{' '}
-              <Opponents side={next.sides[opponentOf(to.side)]} context={context} quiet />
-            </span>
+            <div className="text-muted-foreground">
+              <Opponents side={next.sides[opponentOf(to.side)]} context={context} against quiet />
+            </div>
           )
         }
 
@@ -216,10 +226,10 @@ function Branches({ slot, context }: { slot: TournamentSlot; context: Context })
             <span aria-hidden className={win ? 'text-primary' : 'text-muted-foreground'}>
               {win ? '✓' : '✕'}
             </span>
-            <span className="flex flex-col">
+            <div className="flex flex-col">
               <span>{text}</span>
               {opponent}
-            </span>
+            </div>
           </li>
         )
       })}
@@ -266,9 +276,12 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
         <div className="text-muted-foreground">
           {slot.manualFrames !== null && slot.manualFrames.length > 0 ? (
             <p className="tabular-nums">
-              {t(keys.tournament.participant.frames, {
-                score: slot.manualFrames.map((frame) => `${frame[mine]}:${frame[theirs]}`).join(' · '),
-              })}
+              {t(
+                context.gameKey === 'free-pyramid-long'
+                  ? keys.tournament.participant.pointsScore
+                  : keys.tournament.participant.frames,
+                { score: slot.manualFrames.map((frame) => `${frame[mine]}:${frame[theirs]}`).join(' · ') },
+              )}
             </p>
           ) : null}
           <p>{t(keys.tournament.manualCaption)}</p>
@@ -300,35 +313,78 @@ function SlotLabel({ slot, context }: { slot: TournamentSlot; context: Context }
   )
 }
 
-/** The entrant on a side, or everyone who can still arrive there; each name opens its own page. */
-function Opponents({ side, context, quiet = false }: { side: SlotSide; context: Context; quiet?: boolean }) {
+/**
+ * The entrant on a side, or everyone who can still arrive there; each name opens its own page. With
+ * `against`, the names follow the preposition; an empty side reads "no opponent" on its own.
+ */
+function Opponents({
+  side,
+  context,
+  against = false,
+  quiet = false,
+}: {
+  side: SlotSide
+  context: Context
+  against?: boolean
+  quiet?: boolean
+}) {
   const t = useTranslator()
   const candidates = sideCandidates(context.slots, side).filter((id) => id !== context.entrantId)
 
   if (candidates.length === 0) return t(keys.tournament.participant.noOpponent)
 
-  if (candidates.length > NAMED_CANDIDATES)
-    return t(keys.tournament.participant.candidates, { count: candidates.length })
+  const prefix = against ? `${t(keys.tournament.participant.against)} ` : ''
 
-  return candidates.map((id, index) => (
-    <span key={id}>
-      {index > 0 ? (
-        <span className="font-normal text-muted-foreground"> {t(keys.tournament.participant.or)} </span>
-      ) : null}
-      <Link
-        to={participantPath(context.base, id)}
-        className={cn(
-          'rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
-          quiet && 'text-muted-foreground',
-        )}
-      >
-        {context.entrants.get(id)?.displayName}
-      </Link>
-    </span>
-  ))
+  const link = (id: TournamentEntrantId, className?: string) => (
+    <Link
+      to={participantPath(context.base, id)}
+      className={cn(
+        'rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
+        quiet && 'text-muted-foreground',
+        className,
+      )}
+    >
+      {context.entrants.get(id)?.displayName}
+    </Link>
+  )
+
+  if (candidates.length > NAMED_CANDIDATES)
+    return (
+      <details className="group">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
+          <span className="transition-transform group-open:rotate-90" aria-hidden>
+            ›
+          </span>
+          {prefix}
+          {t(keys.tournament.participant.candidates, { count: candidates.length })}
+        </summary>
+        <ul className="flex flex-col pl-5 text-lg font-normal">
+          {candidates.map((id) => (
+            <li key={id}>{link(id, 'inline-flex min-h-10 items-center')}</li>
+          ))}
+        </ul>
+      </details>
+    )
+
+  return (
+    <>
+      {prefix}
+      {candidates.map((id, index) => (
+        <span key={id}>
+          {index > 0 ? (
+            <span className="font-normal text-muted-foreground"> {t(keys.tournament.participant.or)} </span>
+          ) : null}
+          {link(id)}
+        </span>
+      ))}
+    </>
+  )
 }
 
-/** How far the match that decides an open opponent has got. */
+/**
+ * How far the match that decides an open opponent has got. A live score reads in the source match's
+ * seat order, with its entrants, so it is clear who leads.
+ */
 function SourceState({ side, context }: { side: Extract<SlotSide, { kind: 'pending' }>; context: Context }) {
   const t = useTranslator()
   const source = context.slots[side.fromSlot - 1]
@@ -338,16 +394,41 @@ function SourceState({ side, context }: { side: Extract<SlotSide, { kind: 'pendi
     slot: side.fromSlot,
   })
 
-  return (
-    <p className="text-muted-foreground">
-      {phase === 'live'
-        ? t(keys.tournament.participant.sourceLive, {
-            source: name,
-            table: t(keys.tournament.table, { table: source.tableLabel ?? '' }),
-          })
-        : phase === 'ready'
+  if (phase !== 'live')
+    return (
+      <p className="text-muted-foreground">
+        {phase === 'ready'
           ? t(keys.tournament.participant.sourceReady, { source: name })
           : t(keys.tournament.participant.sourceWaiting, { source: name })}
+      </p>
+    )
+
+  const table = source.tableLabel === null ? null : t(keys.tournament.table, { table: source.tableLabel })
+  // Console matches have no live score; a live slot always has both entrants.
+  const scores = scoreFor(source, phase, context.gameKey)
+  const { A, B } = source.sides
+
+  if (scores === null || A.kind !== 'entrant' || B.kind !== 'entrant')
+    return (
+      <p className="text-muted-foreground">
+        {table === null
+          ? t(keys.tournament.participant.sourceLive, { source: name })
+          : t(keys.tournament.participant.sourceLiveAt, { source: name, table })}
+      </p>
+    )
+
+  const score = {
+    source: name,
+    first: context.entrants.get(A.entrantId)?.displayName,
+    score: `${scores.score.A}:${scores.score.B}`,
+    second: context.entrants.get(B.entrantId)?.displayName,
+  }
+
+  return (
+    <p className="text-muted-foreground tabular-nums">
+      {table === null
+        ? t(keys.tournament.participant.sourceScore, score)
+        : t(keys.tournament.participant.sourceScoreAt, { ...score, table })}
     </p>
   )
 }

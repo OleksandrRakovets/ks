@@ -93,7 +93,8 @@ export function seatOf(slot: Pick<TournamentSlot, 'sides'>, entrantId: Tournamen
 }
 
 /**
- * Every entrant who can still arrive on a side, by following open sides back to their source slots.
+ * Every entrant who can still arrive on a side, by following open sides back to their source slots, in
+ * first-seen order. Double elimination paths reconverge, so an entrant reachable both ways appears once.
  * The loser of a slot with a bye is itself a bye, so it brings no one.
  */
 export function sideCandidates(
@@ -107,7 +108,7 @@ export function sideCandidates(
   const a = sideCandidates(slots, source.A)
   const b = sideCandidates(slots, source.B)
 
-  return side.outcome === 'loser' && (a.length === 0 || b.length === 0) ? [] : [...a, ...b]
+  return side.outcome === 'loser' && (a.length === 0 || b.length === 0) ? [] : [...new Set([...a, ...b])]
 }
 
 /** World-space geometry of the bracket sheet, in CSS pixels at zoom 1. */

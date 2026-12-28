@@ -125,6 +125,35 @@ test('open sides list everyone who can still arrive, and the loser of a slot wit
   expect(sideCandidates(slots, from(4, 'loser'))).toEqual([e1, e4, e5])
   expect(sideCandidates(slots, from(5, 'winner'))).toEqual([e4, e5])
   expect(sideCandidates(slots, from(5, 'loser'))).toEqual([])
+
+  // In 8-4 the Final's upper side is #11's winner: #5's winner meets #9's winner, and #9 holds #7's
+  // winner, whose entrants (#1 and #2's losers) are #5's entrants too.
+  const eightFour = listBracketTemplates().find((t) => t.key === '8-4')!
+  const seeds = Array.from({ length: 8 }, () => newTournamentEntrantId())
+
+  const feederOf = (slotNumber: number, seat: 'A' | 'B'): SlotSide => {
+    const feeder = eightFour.slots.find((s) =>
+      [s.winnerTo, s.loserTo].some((to) => to.kind === 'slot' && to.slot === slotNumber && to.side === seat),
+    )!
+
+    return from(
+      feeder.slotNumber,
+      feeder.winnerTo.kind === 'slot' && feeder.winnerTo.slot === slotNumber ? 'winner' : 'loser',
+    )
+  }
+
+  const drawn = eightFour.slots.map((s) => ({
+    sides: s.initialSeeds
+      ? {
+          A: entrant(seeds[s.initialSeeds[0] - 1], s.initialSeeds[0]),
+          B: entrant(seeds[s.initialSeeds[1] - 1], s.initialSeeds[1]),
+        }
+      : { A: feederOf(s.slotNumber, 'A'), B: feederOf(s.slotNumber, 'B') },
+  }))
+
+  const bySeed = (...list: ReadonlyArray<number>) => list.map((seed) => seeds[seed - 1])
+
+  expect(sideCandidates(drawn, from(11, 'winner'))).toEqual(bySeed(1, 8, 5, 4, 3, 6, 7, 2))
 })
 
 test('an entrant path is its one undecided slot and its finished matches and byes', () => {
