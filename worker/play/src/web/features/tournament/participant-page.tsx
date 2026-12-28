@@ -55,7 +55,15 @@ export function ParticipantPage({
   const entrant = entrants.get(entrantId)!
   const path = entrantPath(slots, entrantId)
   const standing = tournament.standings.find((s) => s.entrantId === entrantId)
-  const context: Context = { slots, entrants, entrantId, base, gameKey: tournament.gameKey }
+
+  const context: Context = {
+    slots,
+    entrants,
+    entrantId,
+    base,
+    gameKey: tournament.gameKey,
+    longPyramid: tournament.gameKey === 'free-pyramid-long',
+  }
 
   const details = [
     ...(tournament.entrantMode === 'pairs' ? entrant.memberNames : []),
@@ -115,6 +123,8 @@ type Context = Readonly<{
   entrantId: TournamentEntrantId
   base: string
   gameKey: PublicTournamentView['gameKey']
+  /** Long pyramid is one frame scored in points, so its scores read as points, not frames. */
+  longPyramid: boolean
 }>
 
 /** The match being played now, or the next one with everyone who can still become the opponent. */
@@ -162,11 +172,7 @@ function Current({
       {scores ? (
         <p className="flex items-baseline gap-3 tabular-nums">
           <span className="text-muted-foreground">
-            {t(
-              context.gameKey === 'free-pyramid-long'
-                ? keys.tournament.participant.points
-                : keys.tournament.frameDetails,
-            )}
+            {t(context.longPyramid ? keys.tournament.pointDetails : keys.tournament.frameDetails)}
           </span>
           <span className="text-2xl font-semibold text-[var(--bone)]">
             {scores.score[mine]}:{scores.score[theirs]}
@@ -247,6 +253,9 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
   const bye = slotPhase(slot) === 'bye'
   const won = bye || slot.winnerSide === mine
   const frames = slot.framesWonBySeat
+  // Only a manual result records long pyramid points; a Live Match result keeps just the 1:0 frame.
+  const points = context.longPyramid ? (slot.manualFrames?.[0] ?? null) : null
+  const outcome = t(won ? keys.tournament.participant.won : keys.tournament.participant.lost)
 
   return (
     <li className="flex flex-col gap-1 border-b border-divider py-3 first:border-t">
@@ -263,25 +272,34 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
           )}
         </span>
         <span className={cn('font-semibold tabular-nums', won ? 'text-primary' : 'text-muted-foreground')}>
-          {bye ? t(keys.tournament.participant.walkover) : frames ? `${frames[mine]}:${frames[theirs]}` : null}
-          {bye ? null : (
-            <span className="sr-only">
-              {' '}
-              {t(won ? keys.tournament.participant.won : keys.tournament.participant.lost)}
-            </span>
+          {bye ? (
+            t(keys.tournament.participant.walkover)
+          ) : context.longPyramid ? (
+            points ? (
+              <>
+                <span className="font-normal text-muted-foreground">{t(keys.tournament.pointDetails)}</span>{' '}
+                {points[mine]}:{points[theirs]}
+                <span className="sr-only"> {outcome}</span>
+              </>
+            ) : (
+              outcome
+            )
+          ) : (
+            <>
+              {frames ? `${frames[mine]}:${frames[theirs]}` : null}
+              <span className="sr-only"> {outcome}</span>
+            </>
           )}
         </span>
       </div>
       {slot.resultSource === 'manual' ? (
         <div className="text-muted-foreground">
-          {slot.manualFrames !== null && slot.manualFrames.length > 0 ? (
+          {/* Long pyramid's one frame of points is the score above. */}
+          {!context.longPyramid && slot.manualFrames !== null && slot.manualFrames.length > 0 ? (
             <p className="tabular-nums">
-              {t(
-                context.gameKey === 'free-pyramid-long'
-                  ? keys.tournament.participant.pointsScore
-                  : keys.tournament.participant.frames,
-                { score: slot.manualFrames.map((frame) => `${frame[mine]}:${frame[theirs]}`).join(' · ') },
-              )}
+              {t(keys.tournament.participant.frames, {
+                score: slot.manualFrames.map((frame) => `${frame[mine]}:${frame[theirs]}`).join(' · '),
+              })}
             </p>
           ) : null}
           <p>{t(keys.tournament.manualCaption)}</p>
@@ -426,9 +444,13 @@ function SourceState({ side, context }: { side: Extract<SlotSide, { kind: 'pendi
 
   return (
     <p className="text-muted-foreground tabular-nums">
-      {table === null
-        ? t(keys.tournament.participant.sourceScore, score)
-        : t(keys.tournament.participant.sourceScoreAt, { ...score, table })}
+      {context.longPyramid
+        ? table === null
+          ? t(keys.tournament.participant.sourcePoints, score)
+          : t(keys.tournament.participant.sourcePointsAt, { ...score, table })
+        : table === null
+          ? t(keys.tournament.participant.sourceScore, score)
+          : t(keys.tournament.participant.sourceScoreAt, { ...score, table })}
     </p>
   )
 }

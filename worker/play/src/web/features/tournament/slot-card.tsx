@@ -76,7 +76,7 @@ export function SlotCard({ slot, context }: { slot: TournamentSlot; context: Slo
         ))}
       </div>
 
-      {slot.resultSource === 'manual' ? <ManualResult slot={slot} /> : null}
+      {slot.resultSource === 'manual' ? <ManualResult slot={slot} gameKey={context.gameKey} /> : null}
     </article>
   )
 }
@@ -265,7 +265,7 @@ function Route({
   )
 }
 
-function ManualResult({ slot }: { slot: TournamentSlot }) {
+function ManualResult({ slot, gameKey }: { slot: TournamentSlot; gameKey: GameKey }) {
   const t = useTranslator()
 
   return (
@@ -276,7 +276,8 @@ function ManualResult({ slot }: { slot: TournamentSlot }) {
             <span className="transition-transform group-open:rotate-90" aria-hidden>
               ›
             </span>
-            {t(keys.tournament.frameDetails)}
+            {/* Long pyramid is one frame scored in points. */}
+            {t(gameKey === 'free-pyramid-long' ? keys.tournament.pointDetails : keys.tournament.frameDetails)}
           </summary>
           <p className="text-foreground tabular-nums">
             {slot.manualFrames.map((frame) => `${frame.A}:${frame.B}`).join(' · ')}
