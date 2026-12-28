@@ -47,6 +47,9 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      # Same pinned system UI font as orbs, so text widths and wrapping match.
+      - run: .agents/install-roboto
+
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright

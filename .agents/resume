@@ -3,7 +3,7 @@ set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 setup_marker="${repo_root}/.amp/setup-complete"
-setup_checksum="$(sha256sum "${repo_root}/.agents/setup")"
+setup_checksum="$(cat "${repo_root}/.agents/setup" "${repo_root}/.agents/install-roboto" | sha256sum)"
 expected_checksum="${setup_checksum%% *}"
 actual_checksum="$(cat "$setup_marker" 2>/dev/null || true)"
 
