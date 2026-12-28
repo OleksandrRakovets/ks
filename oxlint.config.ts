@@ -109,7 +109,6 @@ export default defineConfig({
     'unicorn/prefer-string-raw': 'off',
     'unicorn/prefer-string-replace-all': 'off',
     'unicorn/prefer-structured-clone': 'off',
-    'vitest/no-conditional-expect': 'off',
   },
   overrides: [
     {
