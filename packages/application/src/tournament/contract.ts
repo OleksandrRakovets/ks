@@ -54,7 +54,7 @@ function label(limit: number) {
   return v.pipe(
     v.string(),
     v.trim(),
-    v.transform((value) => value.replace(/\s+/g, ' ')),
+    v.transform((value) => value.replaceAll(/\s+/g, ' ')),
     v.minLength(1),
     v.maxLength(limit),
   )

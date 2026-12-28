@@ -24,7 +24,7 @@ const RecentPlayersStore = v.object({
 })
 
 function normalizeRecentKey(name: string): string {
-  return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+  return name.trim().replaceAll(/\s+/g, ' ').toLocaleLowerCase()
 }
 
 function readRecentPlayers(): RecentPlayer[] {
