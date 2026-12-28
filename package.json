@@ -19,7 +19,7 @@
       "react": "^19.3.1",
       "react-dom": "^19.3.1",
       "tailwindcss": "^4.3.3",
-      "typescript": "7.0.2",
+      "typescript": "7.1.2",
       "vite": "^8.3.5",
       "xstate": "^5.33.3",
       "valibot": "^1.5.0",
@@ -49,13 +49,13 @@
     "play:test:e2e:webkit": "turbo run test:e2e:webkit --filter=@ks/play-e2e --log-order=grouped"
   },
   "devDependencies": {
-    "@oxlint/plugins": "1.90.0",
+    "@oxlint/plugins": "1.99.0",
     "@types/node": "catalog:",
     "bun-types": "catalog:",
     "knip": "^6.44.1",
     "oxfmt": "^0.75.0",
-    "oxlint": "1.90.0",
-    "oxlint-tsgolint": "7.0.2005",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
     "turbo": "^2.11.10",
     "typescript": "catalog:"
   },

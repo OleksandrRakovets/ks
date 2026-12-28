@@ -82,14 +82,15 @@ function slotLifecycle(
   const startedAt = match?.startedAt ?? null
 
   if (status === 'ready' && A.kind === 'entrant' && B.kind === 'entrant') {
-    if (liveMatchId) return { phase: 'playing', mode: 'live', liveMatchId }
+    if (liveMatchId !== null) return { phase: 'playing', mode: 'live', liveMatchId }
 
     if (startedAt !== null) return { phase: 'playing', mode: 'console', startedAt }
 
     return { phase: 'ready', entrants: { A: A.entrantId, B: B.entrantId } }
   }
 
-  if (liveMatchId || startedAt !== null) throw new InvalidBracketError(`Play on unplayable slot ${slotNumber}`)
+  if (liveMatchId !== null || startedAt !== null)
+    throw new InvalidBracketError(`Play on unplayable slot ${slotNumber}`)
 
   return { phase: status === 'bye' ? 'bye' : 'waiting' }
 }

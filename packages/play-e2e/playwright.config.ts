@@ -13,7 +13,7 @@ export default defineConfig({
   timeout: 30_000,
   // On GitHub Actions, also annotate failing lines on the PR (needs Turbo's --log-prefix=none).
   reporter: [
-    ...(process.env.GITHUB_ACTIONS ? [['github'] as const] : []),
+    ...(process.env.GITHUB_ACTIONS === 'true' ? [['github'] as const] : []),
     ['list'],
     ['html', { open: 'never' }],
   ],
