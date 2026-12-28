@@ -13,15 +13,19 @@ import { GameKey } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
 import type { projectTournament } from './projections'
+import type { projectPublicTournament } from './public-projection'
 import type { createTournamentApplication } from './tournament-application'
 
 export type TournamentApplication = ReturnType<typeof createTournamentApplication>
 
-type Projection = ReturnType<typeof projectTournament>
-
-export type TournamentView = {
+type Projected<Projection> = {
   readonly [K in keyof Projection]: Projection[K] extends Array<infer Item> ? readonly Item[] : Projection[K]
 }
+
+/** The organizer's read; it includes everything the public one does except `readySlotNumbers`. */
+export type TournamentView = Projected<ReturnType<typeof projectTournament>>
+
+export type PublicTournamentView = Projected<ReturnType<typeof projectPublicTournament>>
 
 export type TournamentListEntry = Pick<
   TournamentView,

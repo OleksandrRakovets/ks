@@ -9,6 +9,7 @@ import {
   type EntrantNames,
   entrantNames,
   ManualResultForm,
+  type OrganizerSlot,
   PlayFields,
   sideName,
   StartSlotForm,
@@ -25,7 +26,7 @@ import {
   RoundLabel,
   useConsoleAction,
 } from '@/features/superadmin/ui'
-import { placeLabel, slotPhase, type SlotPhase, type TournamentSlot } from '@/features/tournament/presentation'
+import { placeLabel, slotPhase, type SlotPhase } from '@/features/tournament/presentation'
 
 type Filter = 'all' | 'ready' | 'live' | 'completed' | 'waiting'
 
@@ -97,7 +98,7 @@ export function ActiveWorkspace({
   )
 }
 
-function Pairing({ slot, names }: { slot: TournamentSlot; names: EntrantNames }) {
+function Pairing({ slot, names }: { slot: OrganizerSlot; names: EntrantNames }) {
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5">
       {(['A', 'B'] as const).map((seat) => {
@@ -130,7 +131,7 @@ function Pairing({ slot, names }: { slot: TournamentSlot; names: EntrantNames })
   )
 }
 
-function SlotTitle({ slot }: { slot: TournamentSlot }) {
+function SlotTitle({ slot }: { slot: OrganizerSlot }) {
   return (
     <span className="flex items-center gap-2">
       <span className="text-lg font-bold tabular-nums">#{slot.slotNumber}</span>
@@ -149,7 +150,7 @@ function LiveSlotRow({
   origin,
 }: {
   tournament: TournamentView
-  slot: TournamentSlot
+  slot: OrganizerSlot
   names: EntrantNames
   now: number
   origin: string
@@ -224,7 +225,7 @@ function LiveSlotRow({
   )
 }
 
-function TableLabelForm({ slot }: { slot: TournamentSlot }) {
+function TableLabelForm({ slot }: { slot: OrganizerSlot }) {
   const { fetcher, error, busy } = useConsoleAction()
 
   return (
@@ -363,7 +364,7 @@ function SlotTableRow({
   onEdit,
   onDone,
 }: {
-  slot: TournamentSlot
+  slot: OrganizerSlot
   names: EntrantNames
   editing: boolean
   onEdit: () => void
