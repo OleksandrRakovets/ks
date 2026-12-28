@@ -54,7 +54,7 @@ jobs:
       - run: bunx knip --production
 
   e2e:
-    name: ${{ matrix.browser }}
+    name: 'e2e:${{ matrix.browser }}'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Holds the TURBO_TOKEN secret.
