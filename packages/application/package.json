@@ -30,7 +30,6 @@
     "bun-types": "catalog:",
     "cf": "catalog:",
     "drizzle-kit": "catalog:",
-    "typescript": "catalog:",
     "vitest": "catalog:"
   }
 }

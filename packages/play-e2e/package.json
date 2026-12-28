@@ -12,7 +12,6 @@
     "@ks/play": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@types/node": "catalog:",
-    "cf": "catalog:",
-    "typescript": "catalog:"
+    "cf": "catalog:"
   }
 }

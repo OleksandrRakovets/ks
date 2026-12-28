@@ -7,8 +7,8 @@ Read this before changing dependency versions, package-manager metadata, or the 
 - Audit all workspaces with `bun outdated --recursive`.
 - Shared versions belong in root `workspaces.catalog`; consumers use `"catalog:"`.
 - Change the owning manifest, then run `bun install` to regenerate `bun.lock`. Do not bypass the two-day release cooldown (`minimumReleaseAge` in root `bunfig.toml`) unless the owner approves a specific release, such as a security fix; then exclude only that exact version for one install with `bun install --minimum-release-age-excludes name@version` instead of committing an exclusion.
-- Use caret ranges, including for dev tools; `bun.lock` pins installs. Pin exact versions only with a reason: `typescript`, `tsrs`, `oxlint`, and `@oxlint/plugins` so diagnostic changes are deliberate, `bun-types` to match the declared Bun version, and prereleases such as drizzle RCs, where a caret admits later prereleases.
-- `tsrs`, the Rust port of TypeScript, runs both the root typecheck (`tsrs --build`) and Oxlint's type-aware rules (Oxlint uses its `tsrs-lint` automatically). Keep `typescript` at the release `tsrs --version` reports, for editors and tools that load it. Upgrade them together, update Oxlint and its plugin API deliberately, then run `bun install` and each app's full gate (`bun run play:check:full`).
+- Use caret ranges, including for dev tools; `bun.lock` pins installs. Pin exact versions only with a reason: `tsrs`, `oxlint`, and `@oxlint/plugins` so diagnostic changes are deliberate, `bun-types` to match the declared Bun version, and prereleases such as drizzle RCs, where a caret admits later prereleases.
+- `tsrs`, the Rust port of TypeScript, runs both the root typecheck (`tsrs --build`) and Oxlint's type-aware rules (Oxlint uses its `tsrs-lint` automatically). The repository installs no `typescript` package: tsrs replaces it, and dependencies only declare it as an optional peer. Upgrade tsrs and Oxlint together, update Oxlint and its plugin API deliberately, then run `bun install` and each app's full gate (`bun run play:check:full`).
 
 ## Build And Provisioning
 

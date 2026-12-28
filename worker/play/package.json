@@ -37,7 +37,6 @@
     "@types/react-dom": "catalog:",
     "cf": "catalog:",
     "tailwindcss": "catalog:",
-    "typescript": "catalog:",
     "vite": "catalog:"
   }
 }
