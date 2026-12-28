@@ -20,6 +20,8 @@ jobs:
     name: ${{ matrix.browser }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Holds the TURBO_TOKEN secret.
+    environment: e2e
     strategy:
       fail-fast: false
       matrix:
