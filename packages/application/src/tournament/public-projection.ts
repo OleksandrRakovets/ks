@@ -49,6 +49,8 @@ export function projectPublicTournament(
       manualFrames: row?.manualFrames ?? null,
       // With no result, a start time alone means play scored only in the console.
       startedAt: row?.startedAt ?? null,
+      // Orders finished slots in the schedule, newest first.
+      endedAt: row?.endedAt ?? null,
     } as const
   })
 

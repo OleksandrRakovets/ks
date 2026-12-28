@@ -56,7 +56,7 @@ export const resources = {
         playerCount_other: '{{count}} гравця',
         status: { active: 'Триває', finished: 'Завершено' },
         mode: { singles: 'Одиночний', pairs: 'Пари' },
-        tabs: { label: 'Розділи турніру', bracket: 'Сітка', live: 'Наживо', standings: 'Учасники' },
+        tabs: { label: 'Розділи турніру', bracket: 'Сітка', schedule: 'Розклад', participants: 'Учасники' },
         rounds: {
           R1: 'Раунд 1',
           WB1: 'ВС1',
@@ -86,8 +86,6 @@ export const resources = {
         destination: {
           winner: 'Переможець іде в матч #{{slot}}',
           loser: 'Той, хто програв, іде в матч #{{slot}}',
-          winnerPlace: 'Переможець посідає місце {{place}}',
-          loserPlace: 'Той, хто програв, посідає місце {{place}}',
         },
         manualCaption: 'Рахунок введено вручну, без протоколу.',
         matchLink: {
@@ -97,16 +95,27 @@ export const resources = {
         frameDetails: 'Партії',
         pointDetails: 'Очки',
         seed: 'Посів {{seed}}',
-        live: {
+        schedule: {
           onTables: 'На столах',
-          waiting: 'Очікують на стіл',
+          queue: 'Чекають на стіл',
+          next: 'Далі',
+          finished: 'Зіграні',
           noneLive: 'Зараз на столах нікого.',
           noneReady: 'Ніхто не чекає на стіл.',
+          noneNext: 'Наступні матчі ще не відомі.',
+          noneFinished: 'Ще ніхто не зіграв.',
+          versus: 'проти',
+          manual: 'рахунок вручну',
         },
         standings: {
           places: 'Місця',
           entrants: 'Учасники',
-          noPlaces: 'Місця з’являться, коли хтось завершить турнір.',
+          hint: 'Натисніть на пару, щоб побачити її шлях і наступного суперника.',
+          playing: 'Грають · {{round}}',
+          playingAt: 'Грають · {{table}}, {{round}}',
+          ready: 'Наступний матч #{{slot}} · чекає на стіл',
+          waiting: 'Наступний #{{slot}}, {{round}} · суперник із #{{source}}',
+          out: 'Вибули · місце {{place}}',
         },
         bracketLink: 'Сітка турніру',
         participant: {
@@ -488,7 +497,12 @@ export const resources = {
         playerCount_other: '{{count}} players',
         status: { active: 'In progress', finished: 'Finished' },
         mode: { singles: 'Singles', pairs: 'Pairs' },
-        tabs: { label: 'Tournament sections', bracket: 'Bracket', live: 'Live', standings: 'Standings' },
+        tabs: {
+          label: 'Tournament sections',
+          bracket: 'Bracket',
+          schedule: 'Schedule',
+          participants: 'Participants',
+        },
         rounds: {
           R1: 'Round 1',
           WB1: 'WB1',
@@ -518,8 +532,6 @@ export const resources = {
         destination: {
           winner: 'Winner goes to match #{{slot}}',
           loser: 'Loser goes to match #{{slot}}',
-          winnerPlace: 'Winner takes place {{place}}',
-          loserPlace: 'Loser takes place {{place}}',
         },
         manualCaption: 'Score entered manually, without a protocol.',
         matchLink: {
@@ -529,16 +541,27 @@ export const resources = {
         frameDetails: 'Frames',
         pointDetails: 'Points',
         seed: 'Seed {{seed}}',
-        live: {
+        schedule: {
           onTables: 'On tables',
-          waiting: 'Waiting for a table',
+          queue: 'Waiting for a table',
+          next: 'Next',
+          finished: 'Played',
           noneLive: 'Nobody is on a table right now.',
           noneReady: 'Nobody is waiting for a table.',
+          noneNext: 'The next matches are not known yet.',
+          noneFinished: 'No matches played yet.',
+          versus: 'versus',
+          manual: 'manual score',
         },
         standings: {
           places: 'Places',
           entrants: 'Entrants',
-          noPlaces: 'Places appear once someone is out of the tournament.',
+          hint: 'Tap a name to see its path and next opponent.',
+          playing: 'Playing · {{round}}',
+          playingAt: 'Playing · {{table}}, {{round}}',
+          ready: 'Next match #{{slot}} · waiting for a table',
+          waiting: 'Next #{{slot}}, {{round}} · opponent from #{{source}}',
+          out: 'Out · place {{place}}',
         },
         bracketLink: 'Tournament bracket',
         participant: {

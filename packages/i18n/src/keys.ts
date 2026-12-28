@@ -57,8 +57,8 @@ export const keys = {
     tabs: {
       label: 'tournament.tabs.label',
       bracket: 'tournament.tabs.bracket',
-      live: 'tournament.tabs.live',
-      standings: 'tournament.tabs.standings',
+      schedule: 'tournament.tabs.schedule',
+      participants: 'tournament.tabs.participants',
     },
     rounds: {
       R1: 'tournament.rounds.R1',
@@ -92,8 +92,6 @@ export const keys = {
     destination: {
       winner: 'tournament.destination.winner',
       loser: 'tournament.destination.loser',
-      winnerPlace: 'tournament.destination.winnerPlace',
-      loserPlace: 'tournament.destination.loserPlace',
     },
     manualCaption: 'tournament.manualCaption',
     matchLink: {
@@ -103,16 +101,27 @@ export const keys = {
     frameDetails: 'tournament.frameDetails',
     pointDetails: 'tournament.pointDetails',
     seed: 'tournament.seed',
-    live: {
-      onTables: 'tournament.live.onTables',
-      waiting: 'tournament.live.waiting',
-      noneLive: 'tournament.live.noneLive',
-      noneReady: 'tournament.live.noneReady',
+    schedule: {
+      onTables: 'tournament.schedule.onTables',
+      queue: 'tournament.schedule.queue',
+      next: 'tournament.schedule.next',
+      finished: 'tournament.schedule.finished',
+      noneLive: 'tournament.schedule.noneLive',
+      noneReady: 'tournament.schedule.noneReady',
+      noneNext: 'tournament.schedule.noneNext',
+      noneFinished: 'tournament.schedule.noneFinished',
+      versus: 'tournament.schedule.versus',
+      manual: 'tournament.schedule.manual',
     },
     standings: {
       places: 'tournament.standings.places',
       entrants: 'tournament.standings.entrants',
-      noPlaces: 'tournament.standings.noPlaces',
+      hint: 'tournament.standings.hint',
+      playing: 'tournament.standings.playing',
+      playingAt: 'tournament.standings.playingAt',
+      ready: 'tournament.standings.ready',
+      waiting: 'tournament.standings.waiting',
+      out: 'tournament.standings.out',
     },
     bracketLink: 'tournament.bracketLink',
     participant: {
