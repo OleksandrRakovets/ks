@@ -54,7 +54,7 @@ Run the applicable gate on the final code before reporting completion and before
 
 Before opening a PR or shipping to dev, also run the delivery review, which is not part of the gates: `bunx knip` and `bunx knip --production` from the repository root, then the app's browser E2E, which GitHub Actions runs on every PR to `dev` and push to `dev` (see the app's guidance). Review both Knip reports: fix genuine unused code/dependencies within scope, narrowly allowlist confirmed false positives with a reason, and report deferred findings rather than silently suppressing them. Rerun Knip after relevant code, dependency, or Knip configuration changes.
 
-Browser E2E is the only GitHub check; the gates and Knip run only locally. After pushing, subscribe to CI results for the pushed commit and fix E2E failures caused by the change, then subscribe to PR comments and reviews as usual.
+Browser E2E is the only GitHub check; the gates and Knip run only locally.
 
 ## Deployment
 
