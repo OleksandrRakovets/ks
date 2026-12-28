@@ -1,6 +1,7 @@
 import { type Control, type FrameOutcome, type MatchCommand, opponentOf, Seat } from '@ks/core'
 import { GameKey, type GamePresentationFor, type GameResult } from '@ks/gameplay/definitions'
 import {
+  createGameplaySession,
   GameCommandRejection,
   GameplayCheckpoint,
   type GameplaySession,
@@ -8,7 +9,6 @@ import {
   parseGameCommand,
   restoreGameplaySession,
 } from '@ks/gameplay/server'
-import { createGameplaySession } from '@ks/gameplay/server'
 import * as v from 'valibot'
 
 import type { FrameState, MatchConfig, MatchState, MatchStateFor } from './definitions'

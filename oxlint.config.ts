@@ -96,7 +96,6 @@ export default defineConfig({
     '@nkzw/no-instanceof': 'off',
     curly: 'off',
     'import/consistent-type-specifier-style': 'off',
-    'import/no-duplicates': 'off',
     'import/no-namespace': 'off',
     'no-case-declarations': 'off',
     'no-promise-executor-return': 'off',
