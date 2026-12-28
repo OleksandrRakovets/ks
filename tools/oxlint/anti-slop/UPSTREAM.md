@@ -4,14 +4,15 @@
 - Previous revision: `e8c4880471b23ab7f216fba7b27d173a6ef07d4c`
 - Current revision: `c44ef22ca116d0ba62a3ff663a0bd13a3f3fa40b`
 - Copied from: `skills/install-anti-slop/assets/anti-slop/`
-- Intentional deviation: `effect/` is omitted because KS does not use Effect.
+- Intentional deviations:
+  - `effect/` is omitted because KS does not use Effect yet.
+  - The 12 rules that `@cloudflare/oxlint-config` ships as `quality/*` are removed with the helpers only they used.
+    The plugin keeps `no-module-mocking`, `no-runtime-typeof`, `no-shape-in-symbol-names`,
+    `no-unknown-parameters`, `require-readable-spacing`, and `require-safety-comment-for-type-assertion`.
 - Tests are not vendored; focused upstream rule tests are run from the corresponding source revision during updates.
 
-This update adopted the complete generic plugin snapshot, including `no-array-filter-map`,
-`no-reduce-accumulator-copy`, `require-readable-spacing`, their shared helpers, and the vendored
-ESLint Stylistic spacing implementation. All generic rules and the companion native
-`oxc/no-accumulating-spread` rule are enabled as errors. `oxlint` and `@oxlint/plugins` are pinned
-to the same exact version in the root manifest.
+All kept rules are enabled as errors in the root `oxlint.config.ts`. `oxlint` and `@oxlint/plugins`
+are pinned to the same exact version in the root manifest.
 
 The generic upstream RuleTester suite passed at the current revision, and the copied installer
 assets were verified byte-for-byte before this baseline was advanced. There are no deferred

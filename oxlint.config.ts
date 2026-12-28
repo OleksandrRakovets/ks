@@ -37,7 +37,7 @@ export default defineConfig({
     'docs/**',
     '.windsurf/**',
     'tmp/**',
-    // Keep the intentionally unmodified vendored rules aligned with upstream.
+    // Keep the vendored rules aligned with upstream; UPSTREAM.md lists the deviations.
     'tools/oxlint/anti-slop/**',
     // Root maintenance scripts are outside the product-source lint policy.
     'tools/*.mjs',
