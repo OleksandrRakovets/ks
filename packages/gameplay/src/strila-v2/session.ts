@@ -51,14 +51,17 @@ class StrilaGameplaySession implements GameplaySession<'strila-v2'> {
   getScore() {
     return { ...this.#snapshot.context.score }
   }
+
   canCommence(seat: Seat) {
     return this.#snapshot.can({ type: 'frame.commence', seat })
   }
+
   canConcede() {
     const phase = getPhase(this.#snapshot)
 
     return phase !== 'winner-determined' && phase !== 'frame-over'
   }
+
   deriveControls() {
     return deriveStrilaControlProjection(this.#snapshot)
   }
