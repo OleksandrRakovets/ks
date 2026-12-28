@@ -116,9 +116,10 @@ export default defineConfig({
     curly: 'off',
     // Names such as cause, reason, and cleanupError say more than error.
     'unicorn/catch-error-name': 'off',
+    // Undecided: BIL-205.
+    '@nkzw/no-instanceof': 'off',
 
     // Preset rules with findings, each evaluated in its own commit.
-    '@nkzw/no-instanceof': 'off',
     'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
   },
