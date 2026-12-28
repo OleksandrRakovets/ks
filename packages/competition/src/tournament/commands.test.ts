@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 
-import { type MatchId, newMatchId, newTournamentEntrantId, type Seat } from '@ks/core'
+import { type MatchId, newMatchId, newTournamentEntrantId, type Seat, UnixEpochMilliseconds } from '@ks/core'
+import * as v from 'valibot'
 
 import { createBracketDraw, evaluateBracket } from './bracket'
 import { canChangeSlotOutcome, completesTournament, decideTournamentCommand } from './commands'
@@ -11,11 +12,16 @@ const entrants = Array.from({ length: 32 }, () => newTournamentEntrantId())
 
 const liveMatchId = newMatchId()
 
+const startedAt = v.parse(UnixEpochMilliseconds, 1_000)
+
+const restartedAt = v.parse(UnixEpochMilliseconds, 2_000)
+
 // Nine entrants leave BYEs in the lower bracket, so results advance through automatic slots.
 function facts(
   won: readonly number[],
   live: Readonly<Record<number, MatchId>> = {},
   status: TournamentFacts['status'] = 'active',
+  console: readonly number[] = [],
 ): TournamentFacts {
   return {
     status,
@@ -23,12 +29,14 @@ function facts(
     drawSeeds: createBracketDraw('16-4', entrants.slice(0, 9), { mode: 'manual' }),
     roundTargets: { R1: 3, WB1: 3, LB2: 3 },
     matches: [
-      ...won.map((slotNumber) => ({ slotNumber, winnerSide: 'A' as const, liveMatchId: null })),
+      ...won.map((slotNumber) => ({ slotNumber, winnerSide: 'A' as const, liveMatchId: null, startedAt })),
       ...Object.entries(live).map(([slot, id]) => ({
         slotNumber: Number(slot),
         winnerSide: null,
         liveMatchId: id,
+        startedAt,
       })),
+      ...console.map((slotNumber) => ({ slotNumber, winnerSide: null, liveMatchId: null, startedAt })),
     ],
   }
 }
@@ -47,6 +55,8 @@ test('each slot is waiting, a bye, ready, playing or completed', () => {
     entrants: { A: entrants[0]!, B: entrants[8]! },
   })
   expect(() => evaluate([], { 9: liveMatchId })).toThrow(InvalidBracketError)
+  expect(evaluate([2], {}, 'active', [9]).slots[8]).toEqual({ phase: 'playing', mode: 'console', startedAt })
+  expect(() => evaluate([], {}, 'active', [9])).toThrow(InvalidBracketError)
   expect(evaluateTournament({ ...facts([]), drawSeeds: null }).slots).toEqual([])
 })
 
@@ -134,6 +144,56 @@ test('a manual result or discard applies only to the Live Match the organizer sa
   ).toEqual({ ok: false, reason: 'invalid-status' })
 })
 
+test('a console-scored slot plays, locks and ends like a live one, named by its start time', () => {
+  const tournament = evaluate([2], {}, 'active', [9])
+
+  const decide = <Type extends 'start' | 'edit-table' | 'clear-result'>(type: Type) =>
+    decideTournamentCommand(tournament, { type, slotNumber: 9 })
+
+  const manual = (seen: Readonly<{ liveMatchId?: MatchId; consoleStartedAt?: typeof startedAt }>) =>
+    decideTournamentCommand(tournament, { type: 'manual-result', slotNumber: 9, winnerSide: 'B', ...seen })
+
+  const discard = (seen: Readonly<{ liveMatchId?: MatchId; consoleStartedAt?: typeof startedAt }>) =>
+    decideTournamentCommand(tournament, { type: 'discard', slotNumber: 9, ...seen })
+
+  expect(decide('start')).toEqual({ ok: false, reason: 'live-match-active' })
+  expect(decide('edit-table')).toEqual({ ok: true })
+  expect(decide('clear-result')).toEqual({ ok: false, reason: 'live-match-active' })
+  expect(manual({ consoleStartedAt: startedAt })).toEqual({ ok: true, completesTournament: false })
+  expect(discard({ consoleStartedAt: startedAt })).toEqual({ ok: true })
+
+  // A form opened for an earlier start, for a Live Match, or for editing a result changes nothing.
+  for (const seen of [{ consoleStartedAt: restartedAt }, { liveMatchId }, {}]) {
+    expect(manual(seen)).toEqual({ ok: false, reason: 'slot-changed' })
+    expect(discard(seen)).toEqual({ ok: false, reason: 'slot-changed' })
+  }
+
+  const live = evaluate([2], { 9: liveMatchId })
+  expect(
+    decideTournamentCommand(live, { type: 'discard', slotNumber: 9, consoleStartedAt: startedAt }),
+  ).toEqual({ ok: false, reason: 'slot-changed' })
+
+  // Naming both kinds of play matches neither mode, even when one identifier is right.
+  const both = { slotNumber: 9, liveMatchId, consoleStartedAt: startedAt }
+
+  for (const playing of [live, tournament]) {
+    expect(decideTournamentCommand(playing, { type: 'discard', ...both })).toEqual({
+      ok: false,
+      reason: 'slot-changed',
+    })
+    expect(decideTournamentCommand(playing, { type: 'manual-result', winnerSide: 'B', ...both })).toEqual({
+      ok: false,
+      reason: 'slot-changed',
+    })
+  }
+
+  const downstream = evaluate([2, 9, 10], {}, 'active', [21])
+  expect(decideTournamentCommand(downstream, { type: 'clear-result', slotNumber: 9 })).toEqual({
+    ok: false,
+    reason: 'downstream-locked',
+  })
+})
+
 test('a round keeps its target once one of its slots has started', () => {
   const change = (tournament: ReturnType<typeof evaluate>, roundTargets: TournamentFacts['roundTargets']) =>
     decideTournamentCommand(tournament, { type: 'change-targets', roundTargets })
@@ -149,13 +209,20 @@ test('completion predicted from the state before a result matches the evaluator'
   for (const { key, size } of listBracketTemplates())
     for (let count = size / 2 + 1; count <= size; count++) {
       const drawSeeds = createBracketDraw(key, entrants.slice(0, count), { mode: 'manual' })
-      const matches: { slotNumber: number; winnerSide: Seat; liveMatchId: null }[] = []
+
+      const matches: {
+        slotNumber: number
+        winnerSide: Seat
+        liveMatchId: null
+        startedAt: typeof startedAt
+      }[] = []
+
       let tournament = evaluateTournament({ ...facts([]), bracketFormat: key, drawSeeds, matches })
 
       while (!tournament.bracket!.isComplete) {
         const slotNumber = tournament.slots.findIndex((slot) => slot.phase === 'ready') + 1
         const predicted = completesTournament(tournament, slotNumber)
-        matches.push({ slotNumber, winnerSide: 'B', liveMatchId: null })
+        matches.push({ slotNumber, winnerSide: 'B', liveMatchId: null, startedAt })
         const outcomes = matches.map(({ slotNumber, winnerSide }) => ({ slotNumber, winnerSide }))
         expect(predicted).toBe(evaluateBracket(key, drawSeeds, outcomes).isComplete)
         tournament = evaluateTournament({ ...facts([]), bracketFormat: key, drawSeeds, matches })

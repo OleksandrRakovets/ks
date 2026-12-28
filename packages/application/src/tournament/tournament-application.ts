@@ -33,6 +33,7 @@ import {
   GenerateTournamentDrawInput,
   RecordManualSlotResultInput,
   type RoundTargets,
+  StartSlotConsoleMatchInput,
   StartSlotLiveMatchInput,
   TableLabel,
   type TournamentListEntry,
@@ -431,6 +432,60 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       return fail('slot-changed')
     },
 
+    /** Starts play that is scored only in the console: no MatchRoom, so no Live Match link. */
+    async startSlotConsoleMatch(
+      tournamentId: TournamentId,
+      slotNumber: number,
+      input: StartSlotConsoleMatchInput,
+    ) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+
+      const decision = decideTournamentCommand(evaluateTournament(tournament), { type: 'start', slotNumber })
+
+      if (!decision.ok) return decision
+      const parsed = v.safeParse(StartSlotConsoleMatchInput, input)
+
+      if (!parsed.success) return invalid
+      const { tableLabel, matchTargetFrames } = parsed.output
+
+      if (tournament.gameKey === 'free-pyramid-long' && (matchTargetFrames ?? 1) !== 1) return invalid
+      const now = clock.nowMs()
+
+      const saved = await store.saveSlot(tournament, {
+        ...slotRecord(tournament, slotNumber, now),
+        tableLabel,
+        startedAt: now,
+        targetFramesOverride: matchTargetFrames ?? targets(tournament, slotNumber).matchTargetFrames,
+      })
+
+      return saved ? ok : fail('slot-changed')
+    },
+
+    /** Undoes a console start. Takes the start time the caller saw, so a stale request cannot undo a later one. */
+    async cancelSlotConsoleMatch(
+      tournamentId: TournamentId,
+      slotNumber: number,
+      startedAt: UnixEpochMilliseconds,
+    ) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+
+      const decision = decideTournamentCommand(evaluateTournament(tournament), {
+        type: 'discard',
+        slotNumber,
+        consoleStartedAt: startedAt,
+      })
+
+      if (!decision.ok) return decision
+      const row = slotRecord(tournament, slotNumber, clock.nowMs())
+      const saved = await store.saveSlot(tournament, { ...row, ...emptySlotFields })
+
+      return saved ? ok : fail('slot-changed')
+    },
+
     async updateSlotTableLabel(tournamentId: TournamentId, slotNumber: number, label: string | null) {
       const tournament = await store.find(tournamentId)
 
@@ -488,7 +543,8 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!parsed.success) return invalid
 
-      const { liveMatchId, winnerSide, framesWonA, framesWonB, manualFrames, tableLabel } = parsed.output
+      const { liveMatchId, consoleStartedAt, winnerSide, framesWonA, framesWonB, manualFrames, tableLabel } =
+        parsed.output
 
       const decided = (current: SlotRecord): SlotRecord => ({
         ...current,
@@ -507,6 +563,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         slotNumber,
         winnerSide,
         liveMatchId,
+        consoleStartedAt,
       })
 
       if (!decision.ok) return decision

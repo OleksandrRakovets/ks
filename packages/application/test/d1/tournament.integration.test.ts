@@ -121,6 +121,20 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     reason: 'no-live-match',
   })
 
+  // Console play round-trips through D1 as a started slot with no Live Match.
+  expect((await restored.startSlotConsoleMatch(tournamentId, 2, { tableLabel: '3' })).ok).toBe(true)
+  const consoleStartedAt = clock.nowMs()
+  const playing = await restored.readPublicTournament(tournamentId, 'en')
+
+  if (!playing.ok) throw new Error(playing.reason)
+  expect(playing.tournament.slots[1]).toMatchObject({
+    startedAt: consoleStartedAt,
+    liveMatchId: null,
+    liveScore: null,
+    tableLabel: '3',
+  })
+  expect((await restored.cancelSlotConsoleMatch(tournamentId, 2, consoleStartedAt)).ok).toBe(true)
+
   for (let slotNumber = 2; slotNumber <= 6; slotNumber++) {
     const startedAt = clock.nowMs()
     const room = await restored.startSlotLiveMatch(tournamentId, slotNumber, start)
