@@ -100,7 +100,6 @@ export default defineConfig({
     'object-shorthand': 'off',
     'preserve-caught-error': 'off',
     'react/button-has-type': 'off',
-    'react/rules-of-hooks': 'off',
     'typescript/array-type': 'off',
     'typescript/consistent-type-imports': 'off',
     'typescript/no-import-type-side-effects': 'off',
@@ -120,6 +119,11 @@ export default defineConfig({
       // applied by Wrangler. The bundle stays syntax-linted but is outside checked TypeScript projects.
       files: ['do/match-room/drizzle/migrations.js'],
       rules: unsafeAnyRulesOff,
+    },
+    {
+      // Playwright fixtures call a `use` callback, which the React hook rules mistake for React's `use`.
+      files: ['packages/play-e2e/**/*.ts'],
+      rules: { 'react/rules-of-hooks': 'off' },
     },
     {
       // React Router uses thrown Response values and redirects as framework control flow.
