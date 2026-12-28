@@ -58,7 +58,9 @@ export async function startServer(): Promise<E2EServer> {
     const port = await freePort()
     const output: string[] = []
     // Detached: the group id lets teardown stop workerd children that Vite's Miniflare spawns.
-    server = spawn('node', [vite, 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+    // Each server has its own store, so Vite's one-preview-per-project lock does not apply.
+    const args = ['preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock']
+    server = spawn('node', [vite, ...args], {
       cwd: play,
       detached: true,
       env,

@@ -115,10 +115,11 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
     if (!tournament) return missing
 
-    if (tournament.status === 'finished' || (!editedEntrantId && tournament.status !== 'draft')) return locked
+    if (tournament.status === 'finished' || (editedEntrantId === undefined && tournament.status !== 'draft'))
+      return locked
     const existing = tournament.entrants.find((entrant) => entrant.entrantId === editedEntrantId)
 
-    if (editedEntrantId && !existing) return fail('unknown-entrant')
+    if (editedEntrantId !== undefined && !existing) return fail('unknown-entrant')
     const parsed = v.safeParse(AddTournamentEntrantInput, input)
 
     if (!parsed.success) return invalid
@@ -570,7 +571,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!decision.ok) return decision
 
-      if (liveMatchId) {
+      if (liveMatchId != null) {
         // The guarded result write replaces the usual discard hook, which clears the start time.
         const withoutReset = { ...deps }
         delete withoutReset.onMatchDiscarded
@@ -657,7 +658,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
     const scores = new Map<MatchId, MatchScoreProjection>()
     await Promise.all(
       snapshot.matches.map(async (row) => {
-        if (!row.liveMatchId || row.resultSource) return
+        if (row.liveMatchId == null || row.resultSource) return
         const room = await deps.matchRoomClient(row.liveMatchId).getScore()
 
         if (room._tag !== 'discarded') scores.set(row.liveMatchId, room.score)

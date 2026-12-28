@@ -264,9 +264,9 @@ test('a failed slot write discards the newly activated room and preserves the D1
     throw new Error('D1 unavailable')
   }
 
-  expect(app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: '1' })).rejects.toThrow(
-    'D1 unavailable',
-  )
+  await expect(
+    app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: '1' }),
+  ).rejects.toThrow('D1 unavailable')
   expect(events).toContain('discard')
 })
 

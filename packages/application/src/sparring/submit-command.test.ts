@@ -434,7 +434,7 @@ describe('sparring soft deletion', () => {
         },
       )
 
-      expect(app.discardMatch(matchId, 'free-pyramid')).rejects.toThrow('D1 unavailable')
+      await expect(app.discardMatch(matchId, 'free-pyramid')).rejects.toThrow('D1 unavailable')
       expect(await app.readMatch(matchId, 'en', 'free-pyramid')).toEqual({
         ok: false,
         reason: 'unknown-match',

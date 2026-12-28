@@ -21,7 +21,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   const slot = result.ok ? result.tournament.slots[slotNumber.output - 1] : undefined
 
   // A finished live match keeps its ID, but its URL now shows the Result, not scoring.
-  if (!result.ok || !slot?.liveMatchId || slot.resultSource !== null)
+  if (!result.ok || slot?.liveMatchId == null || slot.resultSource !== null)
     throw new Response('No live match for this slot', { status: 404 })
   const names = entrantNames(result.tournament)
   const url = new URL(matchUrl(result.tournament.gameKey, slot.liveMatchId, 'uk'), request.url).href

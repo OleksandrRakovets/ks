@@ -9,23 +9,22 @@
     ],
     "catalog": {
       "@base-ui/react": "^1.9.0",
-      "@cloudflare/workers-types": "^5.20261102.1",
-      "@types/node": "^26.6.6",
-      "@types/react": "^19.3.0",
+      "@cloudflare/workers-types": "^5.20261223.1",
+      "@types/node": "^26.6.12",
+      "@types/react": "^19.3.4",
       "@types/react-dom": "^19.3.0",
-      "bun-types": "1.4.4",
+      "bun-types": "1.5.0",
       "drizzle-kit": "1.0.0-rc.4",
       "drizzle-orm": "1.0.0-rc.4",
       "react": "^19.3.1",
       "react-dom": "^19.3.1",
-      "tailwindcss": "^4.3.3",
-      "typescript": "7.0.2",
-      "vite": "^8.3.5",
+      "tailwindcss": "^4.3.5",
+      "vite": "^8.4.6",
       "xstate": "^5.33.3",
       "valibot": "^1.5.0",
-      "vitest": "^5.0.5",
-      "@cloudflare/vitest-plugin": "^1.13.1",
-      "cf": "^1.2.0"
+      "vitest": "^5.1.2",
+      "@cloudflare/vitest-plugin": "^1.13.2",
+      "cf": "^1.4.0"
     }
   },
   "type": "module",
@@ -36,7 +35,7 @@
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix .",
     "test": "turbo run test --continue --log-order=grouped --output-logs=errors-only",
-    "typecheck": "bun run typegen && tsc --build",
+    "typecheck": "bun run typegen && tsrs --build",
     "typegen": "turbo run typegen --output-logs=errors-only",
     "play:check:full": "bun run check:fast && turbo run test:integration build --filter=@ks/play... --log-order=grouped",
     "play:build": "turbo run build --filter=@ks/play... --log-order=grouped",
@@ -49,29 +48,24 @@
     "play:test:e2e:webkit": "turbo run test:e2e:webkit --filter=@ks/play-e2e --log-order=grouped"
   },
   "devDependencies": {
-    "@oxlint/plugins": "1.90.0",
+    "@oxlint/plugins": "1.99.0",
     "@types/node": "catalog:",
     "bun-types": "catalog:",
-    "knip": "^6.44.1",
-    "oxfmt": "^0.75.0",
-    "oxlint": "1.90.0",
-    "oxlint-tsgolint": "7.0.2005",
-    "turbo": "^2.11.10",
-    "typescript": "catalog:"
+    "knip": "^6.59.0",
+    "oxfmt": "^0.84.0",
+    "oxlint": "1.99.0",
+    "tsrs": "7.1.0",
+    "turbo": "^2.11.17"
   },
   "devEngines": {
     "packageManager": {
       "name": "bun",
-      "version": "1.4.4"
+      "version": "1.5.0"
     }
   },
   "knip": {
     "workspaces": {
       "worker/play": {
-        "entry": [
-          "cloudflare.config.ts",
-          "src/index.ts!"
-        ],
         "project": [
           "**/*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}!",
           "**/*.css!",
@@ -109,8 +103,7 @@
       "tools/**"
     ],
     "ignoreDependencies": [
-      "@react-router/node",
-      "cloudflare"
+      "@react-router/node"
     ]
   }
 }
