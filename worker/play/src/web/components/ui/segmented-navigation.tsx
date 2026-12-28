@@ -1,6 +1,6 @@
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
-import * as React from 'react'
+import type { ComponentProps } from 'react'
 
 import { cn } from '@/components/ui/utils'
 
@@ -9,7 +9,7 @@ import { cn } from '@/components/ui/utils'
  * and should evolve alongside it, but its links deliberately retain native navigation semantics and
  * identify the current route with `aria-current` rather than a toggle's pressed-button state.
  */
-function SegmentedNavigation({ className, ...props }: React.ComponentProps<'nav'>) {
+function SegmentedNavigation({ className, ...props }: ComponentProps<'nav'>) {
   return (
     <nav
       data-slot="segmented-navigation"

@@ -45,6 +45,12 @@ export default defineConfig({
   // The preset ships most anti-slop rules as `quality/*`; the vendored plugin supplies the rest.
   jsPlugins: [{ name: 'anti-slop', specifier: './tools/oxlint/anti-slop/index.ts' }],
   rules: {
+    // Valibot documents `import * as v` as its standard import. Cloudflare's config and React Router take the
+    // Worker entry and the server build as whole modules.
+    'import/no-namespace': [
+      'error',
+      { ignore: ['valibot', './src/index.ts', 'virtual:react-router/server-build'] },
+    ],
     'quality/no-known-value-widening': 'error',
     'quality/no-object-parameters': 'error',
     'anti-slop/no-module-mocking': 'error',
@@ -105,7 +111,6 @@ export default defineConfig({
     // Preset rules with findings, each evaluated in its own commit.
     '@nkzw/no-instanceof': 'off',
     curly: 'off',
-    'import/no-namespace': 'off',
     'object-shorthand': 'off',
     'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
