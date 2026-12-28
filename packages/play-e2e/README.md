@@ -89,7 +89,10 @@ Rule matrices stay with gameplay, competition, and Play unit tests.
 Ordinary Playwright launches apply focus emulation and disable BFCache. The native helper
 launches Playwright's versioned Chromium directly and attaches with
 `chromium.connectOverCDP(endpoint, { noDefaults: true })`, using the **existing default
-context**; creating a new context reinstalls Playwright's defaults. CDP minimizes/restores the
+context**; creating a new context reinstalls Playwright's defaults. Playwright 1.66 and later enable focus
+emulation on every attached page even with `noDefaults`, which keeps a minimized page visible, and
+only Playwright's own session can turn it off. Keep `@playwright/test` pinned to 1.65.2 until this
+helper stops attaching Playwright to the page it hides. CDP minimizes/restores the
 window and freezes/activates the page. Accepted CDP commands alone do not prove suspension, so
 tests also require trusted events and observed timer quiescence. Cleanup tolerates a lost CDP
 client, terminates the owned process, then removes its profile. These cases are skipped on

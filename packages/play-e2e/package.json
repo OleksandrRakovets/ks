@@ -10,7 +10,7 @@
   "devDependencies": {
     "@ks/core": "workspace:*",
     "@ks/play": "workspace:*",
-    "@playwright/test": "^1.66.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "catalog:",
     "cf": "catalog:"
   }
