@@ -118,9 +118,10 @@ export default defineConfig({
     'unicorn/catch-error-name': 'off',
     // Undecided: BIL-205.
     '@nkzw/no-instanceof': 'off',
+    // Tournament code still relies on indexed assertions: BIL-206.
+    'typescript/no-non-null-assertion': 'off',
 
     // Preset rules with findings, each evaluated in its own commit.
-    'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
   },
   overrides: [
