@@ -93,7 +93,7 @@ test('locale UI preserves a deep path, rematch query and fragment through new do
   const ukrainianPath = `/sparring/setup/free-pyramid/${suffix}`
   await page.goto(englishPath)
   await page.waitForLoadState('networkidle')
-  await expect(page.getByLabel('Player A', { exact: true })).toHaveValue('Alice Kyiv')
+  await expect(page.getByLabel('Player A', { exact: true })).toHaveValue('Alice Lviv') // TEMP: deliberate failure to demo CI artifacts
   await expect(page.getByLabel('Player B', { exact: true })).toHaveValue('Bob&Co')
 
   for (const destination of [
