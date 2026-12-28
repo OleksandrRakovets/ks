@@ -1,0 +1,64 @@
+# Play's browser E2E, the only GitHub check. Local gates stay the agent's job; see AGENTS.md.
+name: Play E2E
+
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      # Replay Play's build from the cache orbs fill; CI never writes to it. Fork PRs get no token
+      # and fall back to the local cache.
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_CACHE: local:rw,remote:r
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read declared Bun version
+        id: bun
+        run: echo "version=$(jq -r .devEngines.packageManager.version package.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ steps.bun.outputs.version }}
+
+      # Playwright and ensure-browser.ts run on Node; match the orbs' major version.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - run: bun install --frozen-lockfile
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ matrix.browser }}-${{ hashFiles('bun.lock') }}
+
+      - run: bun run play:test:e2e${{ matrix.browser == 'webkit' && ':webkit' || '' }}
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: play-e2e-${{ matrix.browser }}
+          path: |
+            packages/play-e2e/test-results/
+            packages/play-e2e/playwright-report/
+          retention-days: 14

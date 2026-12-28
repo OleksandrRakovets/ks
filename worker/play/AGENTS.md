@@ -23,8 +23,7 @@ Run from the repository root:
 
 - Dev server on strict port `7529`: `bun run play:dev` (`play:dev:human` for the Turbo TUI).
 - Full gate: `bun run play:check:full` (the root fast gate plus Workerd integration and the Play build). Turbo replays unchanged tasks from the shared [remote cache](../../docs/maintenance.md#turbo-remote-cache), so always run the full command.
-- Delivery review: `bun run play:test:e2e` (Chromium), then the root Knip review. The first E2E run on a machine installs its browser; agents should not install it earlier. Fix E2E failures or report them with the failing trace.
-  - The project's default a1.medium orb runs E2E alongside the dev and preview services and an idle `agent-browser` session. On a 2-vCPU orb (a1.small or smaller, `nproc` 2), first stop them (`amp orb service stop play-dev`, any preview service, `agent-browser close`) and restart what you need afterwards; otherwise native Chromium lifecycle journeys time out at browser launch.
+- Delivery review: the root Knip review, then the `Play E2E` GitHub workflow, which runs browser E2E in Chromium and WebKit on the pushed commit. Fix failures from its uploaded traces; run E2E in an orb only to debug one, following the [E2E README](../../packages/play-e2e/README.md#run).
 - Reset local D1 and MatchRoom state: `bun run play:db:reset:local`.
 
 ## Deployment Safety
@@ -81,7 +80,7 @@ The `worker/play` workspace is Play's single Cloudflare Worker deployable. It ow
 - Do not unit-test JSX output, rendered markup, component trees, snapshots, class names, or component/prop composition. Rendering, accessibility, styling, and user interactions belong in browser checks. Test presentation decisions through semantic values, not their JSX encoding.
 - Skip assertions that merely restate construction or wiring: a factory returns its supplied/newly defined function, a wrapper forwards unchanged arguments or props, or a helper reproduces a literal object. Assert identity, invocation order, or call counts only when they are themselves required observable behavior, not incidental implementation choices. Route tests should assert the HTTP contract rather than just mocked calls.
 - Do not extract helpers, widen exports, or add `@internal` tags solely to make trivial wiring unit-testable. Prefer an existing behavioral entrypoint; a small pure decision function is appropriate when it also clarifies production code.
-- `packages/play-e2e` checks browser wiring against the built Worker with disposable persistence; see its README for setup, focused runs, and simulation limits. It runs in the delivery review, not the root gates; also run `bun run play:test:e2e:webkit` for freshness or lifecycle changes. Add browser journeys there for rendering, interaction, and cross-component wiring instead of JSX unit tests. For UI changes, also exercise affected states in the browser, inspect them against the design rules, and report any gaps; browser tests do not replace visual inspection or real-device Safari checks.
+- `packages/play-e2e` checks browser wiring against the built Worker with disposable persistence; see its README for setup, focused runs, and simulation limits. It runs in GitHub Actions as part of the delivery review, not in the root gates. Add browser journeys there for rendering, interaction, and cross-component wiring instead of JSX unit tests. For UI changes, also exercise affected states in the browser, inspect them against the design rules, and report any gaps; browser tests do not replace visual inspection or real-device Safari checks.
 
 ## Deployment And Checks
 

@@ -52,9 +52,9 @@ Install with `bun install`. Two gates check code changes; both apply formatting:
 
 Run the applicable gate on the final code before reporting completion and before every push, including after review fixes. Do not rerun checks on unchanged code. Focused tests are optional development feedback, not an additional requirement.
 
-Before opening a PR or shipping to dev, also run the delivery review, which is not part of the gates: the app's browser E2E (named in its guidance), then `bunx knip` and `bunx knip --production` from the repository root. Review both Knip reports: fix genuine unused code/dependencies within scope, narrowly allowlist confirmed false positives with a reason, and report deferred findings rather than silently suppressing them. Rerun the delivery review after relevant code, dependency, or Knip configuration changes.
+Before opening a PR or shipping to dev, also run the delivery review, which is not part of the gates: `bunx knip` and `bunx knip --production` from the repository root, then the app's browser E2E, which GitHub Actions runs on every PR to `dev` and push to `dev` (see the app's guidance). Review both Knip reports: fix genuine unused code/dependencies within scope, narrowly allowlist confirmed false positives with a reason, and report deferred findings rather than silently suppressing them. Rerun Knip after relevant code, dependency, or Knip configuration changes.
 
-The repository has no GitHub CI, so these local checks are the only ones: do not subscribe to CI results after pushing. Subscribe to PR comments and reviews as usual.
+Browser E2E is the only GitHub check; the gates and Knip run only locally. After pushing, subscribe to CI results for the pushed commit and fix E2E failures caused by the change, then subscribe to PR comments and reviews as usual.
 
 ## Deployment
 
