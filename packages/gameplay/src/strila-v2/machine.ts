@@ -53,7 +53,7 @@ function nextCueBallSerialPots(
 ): StrilaContext['cueBallSerialPots'] {
   if (!pottedBalls.includes(StrilaMeta.cueBall)) return null
 
-  if (prev?.seat !== seat) return { seat: seat, count: 1 }
+  if (prev?.seat !== seat) return { seat, count: 1 }
 
   return { seat, count: 2 }
 }

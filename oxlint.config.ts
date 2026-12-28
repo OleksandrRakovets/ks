@@ -116,7 +116,6 @@ export default defineConfig({
     // Preset rules with findings, each evaluated in its own commit.
     '@nkzw/no-instanceof': 'off',
     curly: 'off',
-    'object-shorthand': 'off',
     'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
     'unicorn/catch-error-name': 'off',
