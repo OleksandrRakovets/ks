@@ -9,7 +9,7 @@ local persistence to that store.
 
 ## Run
 
-The `Play E2E` GitHub workflow (`.github/workflows/play-e2e.yml`) runs both browsers on every PR
+The `Play CI` GitHub workflow (`.github/workflows/play-ci.yml`) runs both browsers on every PR
 to `dev` and push to `dev`, and uploads `test-results/` and `playwright-report/` when a run
 fails. It replays Play's build from the Turbo remote cache when orbs already built that commit.
 

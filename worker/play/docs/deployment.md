@@ -6,7 +6,7 @@ Follow the [owner authorization rules](../../../AGENTS.md#deployment) and [Play 
 
 Fetch `origin/dev` and deployment tags. Use a clean checkout of the requested commit, defaulting to the fetched `origin/dev`. Review the whole release since production, including storage changes. Keep the same commit through verification, publication and tagging.
 
-From the repository root, use the pinned Bun version and confirm the [delivery review](../../../AGENTS.md#verification) covers the release. Stop if checks change tracked files.
+From the repository root, use the pinned Bun version and confirm `Play CI` passed on the release commit, per [verification](../../../AGENTS.md#verification). Stop if checks change tracked files.
 
 ```sh
 release=$(git rev-parse HEAD)
