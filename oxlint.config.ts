@@ -99,7 +99,6 @@ export default defineConfig({
     'import/no-namespace': 'off',
     'object-shorthand': 'off',
     'preserve-caught-error': 'off',
-    'react/button-has-type': 'off',
     'typescript/array-type': 'off',
     'typescript/consistent-type-imports': 'off',
     'typescript/no-import-type-side-effects': 'off',
