@@ -12,9 +12,9 @@ const entrants = Array.from({ length: 32 }, () => newTournamentEntrantId())
 
 const liveMatchId = newMatchId()
 
-const startedAt = v.parse(UnixEpochMilliseconds, 1_000)
+const startedAt = v.parse(UnixEpochMilliseconds, 1000)
 
-const restartedAt = v.parse(UnixEpochMilliseconds, 2_000)
+const restartedAt = v.parse(UnixEpochMilliseconds, 2000)
 
 // Nine entrants leave BYEs in the lower bracket, so results advance through automatic slots.
 function facts(

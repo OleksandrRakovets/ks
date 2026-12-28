@@ -144,7 +144,7 @@ async function stop(server: ChildProcess) {
 
   process.kill(-server.pid, 'SIGTERM')
 
-  if (!(await Promise.race([exited.then(() => true), delay(5_000, false)]))) {
+  if (!(await Promise.race([exited.then(() => true), delay(5000, false)]))) {
     process.kill(-server.pid, 'SIGKILL')
     await exited
   }

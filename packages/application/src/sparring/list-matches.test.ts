@@ -46,7 +46,7 @@ describe('sparring lists and score polling', () => {
     const app = sparring(room, [], {
       matches: {
         listLive: async (since) => {
-          expect(since).toBe(v.parse(UnixEpochMilliseconds, createdAt - 15 * 60 * 1_000))
+          expect(since).toBe(v.parse(UnixEpochMilliseconds, createdAt - 15 * 60 * 1000))
 
           return [
             {

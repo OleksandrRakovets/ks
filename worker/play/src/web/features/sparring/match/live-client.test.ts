@@ -99,7 +99,7 @@ test('handshake timeout closes the socket, reports disconnected, and retries onc
   const first = browser.sockets[0]
 
   first.dispatchEvent(new Event('open'))
-  await browser.advance(9_999)
+  await browser.advance(9999)
   expect(states).toEqual(['connecting'])
   await browser.advance(1)
   expect(first.closeCalls).toBe(1)

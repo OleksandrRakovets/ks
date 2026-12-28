@@ -15,7 +15,7 @@ import { matchCreatedAtLabel, presentListEntry } from './projections'
 import type { SparringDependencies } from './sparring-application'
 import type { MatchListRecord, MatchRecord } from './storage/records'
 
-const RECENT_FINISHED_MATCH_WINDOW_MS = 15 * 60 * 1_000
+const RECENT_FINISHED_MATCH_WINDOW_MS = 15 * 60 * 1000
 
 export async function listLiveMatches(
   deps: SparringDependencies,

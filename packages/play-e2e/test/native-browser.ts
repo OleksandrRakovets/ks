@@ -68,13 +68,13 @@ export async function nativeBrowser() {
       try {
         if (browser?.isConnected() === true) {
           const graceful = browser.newBrowserCDPSession().then((session) => session.send('Browser.close'))
-          await Promise.race([graceful.catch(() => undefined), delay(1_000)])
-          await Promise.race([exited, delay(1_000)])
+          await Promise.race([graceful.catch(() => undefined), delay(1000)])
+          await Promise.race([exited, delay(1000)])
         }
 
         if (process.pid !== undefined && process.exitCode === null && process.signalCode === null) {
           process.kill('SIGTERM')
-          const terminated = await Promise.race([exited.then(() => true), delay(1_000, false)])
+          const terminated = await Promise.race([exited.then(() => true), delay(1000, false)])
 
           if (!terminated) process.kill('SIGKILL')
         }

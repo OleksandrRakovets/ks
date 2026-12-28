@@ -285,9 +285,9 @@ test.describe('native Chromium', () => {
       // Establish that this hidden, unfrozen page still executes its timer. Compare freezing
       // over a longer interval than that observed baseline, not just a throttled 250ms gap.
       await expect
-        .poll(() => page.evaluate(() => window.e2eLifecycle.ticks), { timeout: 4_000 })
+        .poll(() => page.evaluate(() => window.e2eLifecycle.ticks), { timeout: 4000 })
         .toBeGreaterThan(hiddenTicks + 1)
-      const frozenObservation = Math.max(1_500, 2 * (Date.now() - hiddenStarted))
+      const frozenObservation = Math.max(1500, 2 * (Date.now() - hiddenStarted))
       await session.send('Page.setWebLifecycleState', { state: 'frozen' })
       await expect
         .poll(() =>

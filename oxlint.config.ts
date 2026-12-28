@@ -51,6 +51,11 @@ export default defineConfig({
       'error',
       { ignore: ['valibot', './src/index.ts', 'virtual:react-router/server-build'] },
     ],
+    // Hex and binary constants keep the grouping they were written with.
+    'unicorn/numeric-separators-style': [
+      'error',
+      { binary: { onlyIfContainsSeparator: true }, hexadecimal: { onlyIfContainsSeparator: true } },
+    ],
     'quality/no-known-value-widening': 'error',
     'quality/no-object-parameters': 'error',
     'anti-slop/no-module-mocking': 'error',
@@ -115,7 +120,6 @@ export default defineConfig({
     'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
     'unicorn/catch-error-name': 'off',
-    'unicorn/numeric-separators-style': 'off',
     'unicorn/prefer-string-raw': 'off',
   },
   overrides: [
