@@ -114,12 +114,13 @@ export default defineConfig({
     'import/consistent-type-specifier-style': 'off',
     // It would turn every wrapped one-line early exit into a three-line block.
     curly: 'off',
+    // Names such as cause, reason, and cleanupError say more than error.
+    'unicorn/catch-error-name': 'off',
 
     // Preset rules with findings, each evaluated in its own commit.
     '@nkzw/no-instanceof': 'off',
     'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
-    'unicorn/catch-error-name': 'off',
   },
   overrides: [
     {
