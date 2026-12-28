@@ -112,10 +112,11 @@ export default defineConfig({
     'unicorn/consistent-function-scoping': 'off',
     // One import line per module: inline `type` when values share the import, `import type` when only types do.
     'import/consistent-type-specifier-style': 'off',
+    // It would turn every wrapped one-line early exit into a three-line block.
+    curly: 'off',
 
     // Preset rules with findings, each evaluated in its own commit.
     '@nkzw/no-instanceof': 'off',
-    curly: 'off',
     'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
     'unicorn/catch-error-name': 'off',
