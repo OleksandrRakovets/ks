@@ -92,6 +92,10 @@ export default defineConfig({
     'typescript/strict-void-return': 'error',
     'typescript/switch-exhaustiveness-check': 'error',
 
+    // Preset rules the project keeps off.
+    // It flags no-op placeholders that are reassigned later and helpers kept beside their only use.
+    'unicorn/consistent-function-scoping': 'off',
+
     // Preset rules with findings, each evaluated in its own commit.
     '@nkzw/no-instanceof': 'off',
     curly: 'off',
@@ -104,7 +108,6 @@ export default defineConfig({
     'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
     'unicorn/catch-error-name': 'off',
-    'unicorn/consistent-function-scoping': 'off',
     'unicorn/numeric-separators-style': 'off',
     'unicorn/prefer-string-raw': 'off',
   },
