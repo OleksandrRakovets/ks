@@ -1,7 +1,7 @@
 declare global {
   namespace Cloudflare {
     interface GlobalProps {
-      mainModule: typeof import('./worker')
+      mainModule: typeof import('./test-worker')
       durableNamespaces: 'MatchRoom' | 'TournamentLive'
     }
   }

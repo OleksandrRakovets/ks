@@ -1,4 +1,5 @@
 /** Browser-safe messages one tournament's live feed sends; the browser never sends anything but a ping. */
+
 import { MatchScoreProjection } from '@ks/competition/definitions'
 import { MatchId, NonNegativeInteger } from '@ks/core'
 import * as v from 'valibot'

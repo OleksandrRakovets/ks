@@ -4,7 +4,7 @@ import type { D1Migration } from 'cloudflare:test'
 declare global {
   namespace Cloudflare {
     interface GlobalProps {
-      mainModule: typeof import('../worker')
+      mainModule: typeof import('../test-worker')
       durableNamespaces: 'MatchRoom' | 'TournamentLive'
     }
 
