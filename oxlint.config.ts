@@ -97,7 +97,6 @@ export default defineConfig({
     curly: 'off',
     'import/consistent-type-specifier-style': 'off',
     'import/no-namespace': 'off',
-    'no-case-declarations': 'off',
     'no-promise-executor-return': 'off',
     'object-shorthand': 'off',
     'preserve-caught-error': 'off',

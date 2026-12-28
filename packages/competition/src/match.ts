@@ -470,13 +470,15 @@ function createGameplay(key: GameKey, config: MatchConfig): AnyCorrelatedGamepla
       return wrapGameplay(key, createGameplaySession(key, { targetPointsBySeat }))
     case 'free-pyramid':
       return wrapGameplay(key, createGameplaySession(key, { targetPointsBySeat }))
-    case 'free-pyramid-long':
+    case 'free-pyramid-long': {
       const rackRollover = config.gameConfiguration?.rackRollover
 
       if (rackRollover !== 14 && rackRollover !== 15)
         throw new Error('Long free pyramid requires rack rollover')
 
       return wrapGameplay(key, createGameplaySession(key, { targetPointsBySeat, rackRollover }))
+    }
+
     case 'combined-pyramid':
       return wrapGameplay(key, createGameplaySession(key, { targetPointsBySeat }))
     case 'combined-pyramid-old':
