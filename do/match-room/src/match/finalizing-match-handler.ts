@@ -121,7 +121,7 @@ type FinalizingReadResult = {
 }
 
 type FinalizingProtocolResult = FinalizingReadResult & {
-  readonly protocolEntries: readonly ProtocolEntry[]
+  readonly protocolEntries: ReadonlyArray<ProtocolEntry>
 }
 
 type FinalizingScoreResult = {
@@ -137,7 +137,7 @@ export type FinishedMatchTransfer = {
   readonly createdAt: UnixEpochMilliseconds
   readonly sourceLatestSeq: NonNegativeInteger
   readonly endedAt: UnixEpochMilliseconds
-  readonly protocolEntries: readonly ProtocolEntry[]
+  readonly protocolEntries: ReadonlyArray<ProtocolEntry>
   readonly finalState: Extract<MatchState, { status: 'finished' }>
   readonly gameResult: GameResult | null
 }

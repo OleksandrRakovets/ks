@@ -7,7 +7,7 @@ import type { TFunction } from 'i18next'
 import type { ActiveMatchData, ActiveProtocolData, FinishedSurfaceData } from '@/features/sparring/match/types'
 
 type BoardDetails =
-  | { kind: 'balls'; ballsBySeat: { A: readonly StrilaBall[]; B: readonly StrilaBall[] } }
+  | { kind: 'balls'; ballsBySeat: { A: ReadonlyArray<StrilaBall>; B: ReadonlyArray<StrilaBall> } }
   | { kind: 'rack'; scoreBySeat: BySeatNumber; tableLabel: string }
 
 export type BoardPresentation = {

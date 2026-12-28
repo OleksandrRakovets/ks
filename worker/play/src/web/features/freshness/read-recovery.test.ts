@@ -7,7 +7,7 @@ let browser: LiveTestBrowser
 
 let recovery: ReadRecovery
 
-let reads: ReturnType<typeof Promise.withResolvers<void>>[]
+let reads: Array<ReturnType<typeof Promise.withResolvers<void>>>
 
 beforeEach(() => {
   browser = new LiveTestBrowser()

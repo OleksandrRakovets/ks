@@ -56,7 +56,7 @@ type MatchCommandResult =
   | {
       readonly _tag: 'accepted'
       readonly command: MatchCommand
-      readonly protocolEntryContents: readonly ProtocolEntryContent[]
+      readonly protocolEntryContents: ReadonlyArray<ProtocolEntryContent>
     }
 
 export type { Match }
@@ -73,20 +73,20 @@ type MatchControlProjection =
       readonly controlPhase: 'finished'
       readonly state: Extract<MatchState, { status: 'finished' }>
       readonly game: undefined
-      readonly controls: readonly Control[]
+      readonly controls: ReadonlyArray<Control>
     }
   | {
       readonly controlPhase: 'between-frames'
       readonly state: Extract<MatchState, { status: 'active' }>
       readonly game: undefined
-      readonly controls: readonly Control[]
+      readonly controls: ReadonlyArray<Control>
     }
   | {
       [K in GameKey]: {
         readonly controlPhase: 'frame-active'
         readonly state: MatchStateFor<K> & { readonly status: 'active' }
         readonly game: GamePresentationFor<K>
-        readonly controls: readonly Control[]
+        readonly controls: ReadonlyArray<Control>
       }
     }[GameKey]
 
@@ -149,7 +149,7 @@ class Match {
   state(): MatchState {
     const lifecycle = deriveLifecycleState(this.#snapshot)
 
-    const frames: FrameState[] = lifecycle.completedFrames.map((frame) => ({
+    const frames: Array<FrameState> = lifecycle.completedFrames.map((frame) => ({
       frameIndex: frame.frameIndex,
       pointsBySeat: frame.outcome.score,
       breakerSeat: frame.breakerSeat,
@@ -196,7 +196,7 @@ class Match {
 
     if (state.status === 'finished') return { controlPhase: 'finished', state, game: undefined, controls: [] }
 
-    const matchControls: Control[] = []
+    const matchControls: Array<Control> = []
 
     if (lifecycle.phase !== 'frame-in-progress') {
       return { controlPhase: 'between-frames', state, game: undefined, controls: matchControls }
@@ -369,7 +369,7 @@ class Match {
   #completeFrame(
     outcome: FrameOutcome,
     acceptedCommand: MatchCommand,
-    protocolEntryContents: ProtocolEntryContent[],
+    protocolEntryContents: Array<ProtocolEntryContent>,
   ): MatchCommandResult {
     const lifecycle = deriveLifecycleState(this.#snapshot)
 

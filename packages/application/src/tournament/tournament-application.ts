@@ -74,7 +74,7 @@ const emptySlotFields = {
 export function createTournamentApplication(store: Storage, deps: SparringDependencies) {
   const { clock } = deps
 
-  async function list(locale: SupportedLocale, admin: boolean): Promise<readonly TournamentListEntry[]> {
+  async function list(locale: SupportedLocale, admin: boolean): Promise<ReadonlyArray<TournamentListEntry>> {
     const records = await store.list(admin)
 
     return records.map(

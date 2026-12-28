@@ -107,7 +107,6 @@ export default defineConfig({
     curly: 'off',
     'import/no-namespace': 'off',
     'object-shorthand': 'off',
-    'typescript/array-type': 'off',
     'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
     'unicorn/catch-error-name': 'off',

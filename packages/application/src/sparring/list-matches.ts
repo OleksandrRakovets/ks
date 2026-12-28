@@ -79,7 +79,7 @@ export async function listFinishedMatches(
 
 export async function readMatchScores(
   deps: SparringDependencies,
-  matchIds: readonly MatchId[],
+  matchIds: ReadonlyArray<MatchId>,
 ): Promise<ReadMatchScoresResult> {
   if (matchIds.length < 1 || new Set(matchIds).size !== matchIds.length)
     throw new Error('Match score batch must contain unique Matches')
@@ -88,7 +88,7 @@ export async function readMatchScores(
     (await deps.matches.listMatches(matchIds)).map((record) => [record.matchId, record]),
   )
 
-  const records: MatchRecord[] = []
+  const records: Array<MatchRecord> = []
 
   for (const matchId of matchIds) {
     const record = recordsById.get(matchId)
@@ -101,7 +101,7 @@ export async function readMatchScores(
   }
 
   const scores = await Promise.all(records.map((record) => readMatchScoreForList(deps, record)))
-  const matches: MatchScorePollEntry[] = []
+  const matches: Array<MatchScorePollEntry> = []
 
   for (const [index, record] of records.entries()) {
     const score = scores[index]
@@ -116,11 +116,11 @@ export async function readMatchScores(
 
 async function projectListEntries(
   deps: SparringDependencies,
-  records: readonly MatchListRecord[],
+  records: ReadonlyArray<MatchListRecord>,
   locale: SupportedLocale,
   formattedNow: InstantPresentation,
   label: (formattedCreatedAt: InstantPresentation) => string,
-): Promise<MatchListEntry[]> {
+): Promise<Array<MatchListEntry>> {
   const links = await deps.tournamentLinks?.(records.map((r) => r.matchId))
 
   const matches = await Promise.all(

@@ -14,9 +14,9 @@ import type { TournamentSlot } from '@/features/tournament/presentation'
  * Overrides belong to one loader projection; a newer projection replaces them.
  */
 export function useLiveSlots<Slot extends TournamentSlot>(
-  slots: readonly Slot[],
+  slots: ReadonlyArray<Slot>,
   enabled: boolean,
-): readonly Slot[] {
+): ReadonlyArray<Slot> {
   const [overrides, setOverrides] = useState(() => ({
     source: slots,
     scores: new Map<MatchId, MatchScorePollEntry>(),
@@ -111,7 +111,7 @@ export function useLiveSlots<Slot extends TournamentSlot>(
   }, [overrides, slots])
 }
 
-function liveMatchIds(slots: readonly TournamentSlot[]): readonly MatchId[] {
+function liveMatchIds(slots: ReadonlyArray<TournamentSlot>): ReadonlyArray<MatchId> {
   return slots.flatMap((slot) =>
     slot.liveMatchId !== null && slot.resultSource === null ? [slot.liveMatchId] : [],
   )

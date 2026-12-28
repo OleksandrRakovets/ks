@@ -56,7 +56,7 @@ describe('sparring commands and finalization', () => {
   })
 
   test('returns command-id-conflict without archiving', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
     const room = selectedClient({ submitCommand: async () => ({ _tag: 'command-id-conflict' }) })
 
     expect(
@@ -70,7 +70,7 @@ describe('sparring commands and finalization', () => {
   })
 
   test('archives and finishes after a match-ending Accepted Command', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
 
     const room = selectedClient({
       submitCommand: async () => ({ _tag: 'accepted', acceptedSeq: 1, endsMatch: true }),
@@ -92,7 +92,7 @@ describe('sparring commands and finalization', () => {
   })
 
   test('resumes archival when Command submission discovers finalizing', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
 
     const room = selectedClient({
       submitCommand: async () => ({ _tag: 'finalizing' }),
@@ -156,7 +156,7 @@ describe('sparring commands and finalization', () => {
   test('retries a reset MatchRoom with a fresh client and returns the stored acceptance', async () => {
     // A storage reset can surface with only `durableObjectReset`, after the room committed.
     const reset = Object.assign(new Error('Durable Object storage reset'), { durableObjectReset: true })
-    const clients: MatchRoomClient[] = []
+    const clients: Array<MatchRoomClient> = []
 
     const app = sparring(selectedClient(), [], {
       overrides: {
@@ -215,7 +215,7 @@ describe('sparring commands and finalization', () => {
   })
 
   test('finishes a match-ending Command after a transient archive transfer failure', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
     let transfers = 0
 
     const room = selectedClient({
@@ -240,7 +240,7 @@ describe('sparring commands and finalization', () => {
   })
 
   test('does not finish when archival fails before persistence', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
 
     const room = selectedClient({
       submitCommand: async () => ({ _tag: 'accepted', acceptedSeq: 1, endsMatch: true }),
@@ -274,7 +274,7 @@ describe('sparring commands and finalization', () => {
   })
 
   test('retries idempotent archival after a persisted response is lost', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
     let archiveAttempts = 0
 
     const room = selectedClient({
@@ -315,7 +315,7 @@ describe('sparring commands and finalization', () => {
   })
 
   test('retries archive and D1 finish after the first finish attempt fails', async () => {
-    const events: string[] = []
+    const events: Array<string> = []
     let finishAttempts = 0
 
     const room = selectedClient({

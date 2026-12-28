@@ -19,7 +19,7 @@ export type SparringDependencies = {
     endedAt: UnixEpochMilliseconds,
   ): Promise<void>
   onMatchDiscarded?(matchId: MatchId): Promise<void>
-  tournamentLinks?(ids: readonly MatchId[]): Promise<ReadonlyMap<MatchId, TournamentLink>>
+  tournamentLinks?(ids: ReadonlyArray<MatchId>): Promise<ReadonlyMap<MatchId, TournamentLink>>
   clock: Clock
   newMatchId(): MatchId
   newControlSecret(): string

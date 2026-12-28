@@ -23,7 +23,7 @@ export function deriveLongFreePyramidControlProjection(
     messages: snapshot.context.messages.map((message) => ({ ...message })),
   }
 
-  const seats: readonly Seat[] = ['A', 'B']
+  const seats: ReadonlyArray<Seat> = ['A', 'B']
 
   const controls =
     phase === 'not-started'
@@ -31,7 +31,7 @@ export function deriveLongFreePyramidControlProjection(
       : phase === 'open-play'
         ? [
             ...seats.flatMap((seat) =>
-              ([1, 2, 3, 4] as const).reduce<GameControl[]>((controls, pottedBallCount) => {
+              ([1, 2, 3, 4] as const).reduce<Array<GameControl>>((controls, pottedBallCount) => {
                 if (pottedBallCount > ballsOnTable) return controls
 
                 controls.push({

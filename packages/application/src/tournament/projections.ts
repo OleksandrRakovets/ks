@@ -66,7 +66,7 @@ export function projectTournament(
       return next.status === 'waiting' && next.sides[opponentOf(to.side)].kind !== 'pending'
     })
 
-    const waitStarts: number[] = []
+    const waitStarts: Array<number> = []
 
     for (const side of Object.values(slot.sides)) {
       if (side.kind !== 'entrant') continue

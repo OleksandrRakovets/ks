@@ -108,7 +108,7 @@ describe('Match', () => {
         source: 'game',
         command: { type: 'pot.record', seat: 'B', pottedBalls: [5, 6, 7] },
       },
-    ] satisfies MatchCommand[]) {
+    ] satisfies Array<MatchCommand>) {
       const accepted = accept(match, submitted)
 
       for (const entry of accepted.protocolEntryContents)

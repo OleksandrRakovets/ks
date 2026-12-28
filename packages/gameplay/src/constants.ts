@@ -51,7 +51,7 @@ export type GameControl = v.InferOutput<typeof GameControl>
 
 export type GameControlProjection<Presentation> = {
   readonly game: Presentation
-  readonly controls: readonly GameControl[]
+  readonly controls: ReadonlyArray<GameControl>
 }
 
 export const GamePresentation = v.pipe(

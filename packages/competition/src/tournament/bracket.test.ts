@@ -108,9 +108,9 @@ for (const template of listBracketTemplates()) {
   const { key, size, slots } = template
   test(`${key}: every seed, feeder and placement has exactly one destination`, () => {
     expect(v.is(BracketTemplate, template)).toBe(true)
-    const feeds: string[] = []
-    const required: string[] = []
-    const places: { readonly from: number; readonly to: number }[] = []
+    const feeds: Array<string> = []
+    const required: Array<string> = []
+    const places: Array<{ readonly from: number; readonly to: number }> = []
 
     for (const [i, s] of slots.entries()) {
       expect(s.slotNumber).toBe(i + 1)
@@ -139,7 +139,7 @@ for (const template of listBracketTemplates()) {
     const ids = entrants.slice(0, count)
     test(`${key}: ${count} entrants finish without self matches or phantom placements`, () => {
       const seeds = createBracketDraw(key, ids, manualDraw)
-      const outcomes: RecordedSlotOutcome[] = []
+      const outcomes: Array<RecordedSlotOutcome> = []
       let bracket = evaluateBracket(key, seeds, outcomes)
 
       while (!bracket.isComplete) {
@@ -223,7 +223,7 @@ test('LB1 double BYE waits for WB1 loser in LB2; downstream follows both paths t
     status: 'waiting',
     sides: { A: { kind: 'bye' }, B: { kind: 'pending', fromSlot: 9, outcome: 'loser' } },
   })
-  const results: RecordedSlotOutcome[] = [2, 9, 10].map((slotNumber) => ({ slotNumber, winnerSide: 'A' }))
+  const results: Array<RecordedSlotOutcome> = [2, 9, 10].map((slotNumber) => ({ slotNumber, winnerSide: 'A' }))
   const bracket = evaluateBracket('16-4', seeds, results)
   expect(bracket.slots[19]).toMatchObject({ status: 'bye', winnerEntrantId: seeds[8] })
   expect(bracket.slots[23]?.status).toBe('ready')
@@ -240,8 +240,8 @@ test('manual BYEs at seeds 4 and 5 meet in R1 and feed both branches', () => {
 })
 
 test('16-4 dispatch prioritizes R1 over WB1 and LB2 over WB2, breaking ties lower first', () => {
-  function dispatch(numbers: number[]) {
-    const results: RecordedSlotOutcome[] = numbers.map((slotNumber) => ({ slotNumber, winnerSide: 'A' }))
+  function dispatch(numbers: Array<number>) {
+    const results: Array<RecordedSlotOutcome> = numbers.map((slotNumber) => ({ slotNumber, winnerSide: 'A' }))
     const bracket = evaluateBracket('16-4', entrants.slice(0, 16), results)
 
     return sortReadySlotsForDispatch('16-4', bracket).map((s) => s.slotNumber)

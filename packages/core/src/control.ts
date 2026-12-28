@@ -55,10 +55,10 @@ export const ControlSections = v.pipe(
 export type ControlSections = v.InferOutput<typeof ControlSections>
 
 type MutableControlSections = {
-  neutral: Control[]
-  primary: { A: Control[]; B: Control[] }
-  secondary: { A: Control[]; B: Control[] }
-  tertiary: { A: Control[]; B: Control[] }
+  neutral: Array<Control>
+  primary: { A: Array<Control>; B: Array<Control> }
+  secondary: { A: Array<Control>; B: Array<Control> }
+  tertiary: { A: Array<Control>; B: Array<Control> }
 }
 
 function emptyControlSections(): MutableControlSections {
@@ -71,7 +71,7 @@ function emptyControlSections(): MutableControlSections {
 }
 
 /** Groups controls for layout while preserving their input order within each bucket. Seatless controls are neutral. */
-export function groupControlsIntoSections(controls: readonly Control[]): ControlSections {
+export function groupControlsIntoSections(controls: ReadonlyArray<Control>): ControlSections {
   const sections = emptyControlSections()
 
   for (const control of controls) {

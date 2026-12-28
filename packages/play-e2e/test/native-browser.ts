@@ -11,7 +11,12 @@ declare global {
     e2eLifecycle: {
       token: string
       ticks: number
-      events: { type: string; trusted: boolean; persisted: boolean; visibility: DocumentVisibilityState }[]
+      events: Array<{
+        type: string
+        trusted: boolean
+        persisted: boolean
+        visibility: DocumentVisibilityState
+      }>
     }
   }
 }

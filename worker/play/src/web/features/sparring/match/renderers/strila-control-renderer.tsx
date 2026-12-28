@@ -27,7 +27,7 @@ import { useTranslator } from '@/root'
 
 export function StrilaControlRenderer(props: MatchControlRendererProps<StrilaGamePresentation>) {
   const t = useTranslator()
-  const [selectedBalls, setSelectedBalls] = useState<StrilaBall[]>([])
+  const [selectedBalls, setSelectedBalls] = useState<Array<StrilaBall>>([])
   const { sections } = props
   const details = props.game.details
   const notes = presentRuleNotes(details.ruleNotes, props.participants, t)

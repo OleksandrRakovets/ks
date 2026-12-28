@@ -5,7 +5,7 @@ import type { PresentedControl } from '@/features/sparring/match/renderers/contr
 export function Takeover(props: {
   title?: ReactNode
   note?: ReactNode
-  controls: readonly PresentedControl[]
+  controls: ReadonlyArray<PresentedControl>
 }) {
   return (
     <section className="grid gap-2 bg-raised px-3 py-2 [@media(min-height:740px)]:gap-3 [@media(min-height:740px)]:py-4 [@media(min-height:820px)]:py-5">

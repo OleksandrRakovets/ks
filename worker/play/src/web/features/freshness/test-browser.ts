@@ -31,7 +31,7 @@ export class TestSocket extends EventTarget {
 export class LiveTestBrowser {
   now = 1_000_000
   /** Every socket the code under test opened, oldest first. */
-  readonly sockets: TestSocket[] = []
+  readonly sockets: Array<TestSocket> = []
   readonly document = Object.assign(new EventTarget(), { visibilityState: 'visible' })
   readonly window = Object.assign(new EventTarget(), {
     location: { protocol: 'https:', host: 'play.example' },
@@ -40,7 +40,7 @@ export class LiveTestBrowser {
   })
   #nextId = 1
   readonly #timers = new Map<number, { at: number; callback: () => void }>()
-  readonly #restores: (() => void)[] = []
+  readonly #restores: Array<() => void> = []
 
   constructor() {
     const clock = spyOn(Date, 'now').mockImplementation(() => this.now)

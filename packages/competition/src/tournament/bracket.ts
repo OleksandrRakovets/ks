@@ -22,7 +22,7 @@ export type BracketDrawOptions =
 /** Manual draws preserve input order. Seeded draws shuffle only the unranked suffix. */
 export function createBracketDraw(
   format: BracketFormatKey,
-  entrantIds: readonly TournamentEntrantId[],
+  entrantIds: ReadonlyArray<TournamentEntrantId>,
   options: BracketDrawOptions,
 ): BracketSeedAssignments {
   const template = getBracketTemplate(format)
@@ -65,7 +65,7 @@ export function createBracketDraw(
 export function evaluateBracket(
   format: BracketFormatKey,
   seeds: BracketSeedAssignments,
-  outcomes: readonly RecordedSlotOutcome[],
+  outcomes: ReadonlyArray<RecordedSlotOutcome>,
 ): EvaluatedBracket {
   const template = getBracketTemplate(format)
 
@@ -85,7 +85,7 @@ export function evaluateBracket(
     recorded.set(slotNumber, winnerSide)
   }
 
-  const standings: TournamentStanding[] = []
+  const standings: Array<TournamentStanding> = []
   const feeds = { A: new Map<number, ResolvedSlotSide>(), B: new Map<number, ResolvedSlotSide>() }
 
   function route(destination: SlotDestination, side: ResolvedSlotSide) {
@@ -152,7 +152,7 @@ export function evaluateBracket(
   }
 }
 
-export function findDownstreamSlots(format: BracketFormatKey, slotNumber: number): readonly number[] {
+export function findDownstreamSlots(format: BracketFormatKey, slotNumber: number): ReadonlyArray<number> {
   const reachable = new Set<number>()
 
   for (const slot of getBracketTemplate(format).slots) {
@@ -180,7 +180,7 @@ export function slotCriticalDepth(format: BracketFormatKey, slotNumber: number):
 export function sortReadySlotsForDispatch(
   format: BracketFormatKey,
   evaluated: EvaluatedBracket,
-): readonly EvaluatedBracketSlot[] {
+): ReadonlyArray<EvaluatedBracketSlot> {
   if (format !== evaluated.format) throw new InvalidBracketError('Mismatched dispatch format')
 
   return evaluated.slots
@@ -193,7 +193,7 @@ export function sortReadySlotsForDispatch(
     )
 }
 
-function validateEntrants(template: BracketTemplate, ids: readonly TournamentEntrantId[]) {
+function validateEntrants(template: BracketTemplate, ids: ReadonlyArray<TournamentEntrantId>) {
   if (
     ids.length < template.minEntrants ||
     ids.length > template.maxEntrants ||

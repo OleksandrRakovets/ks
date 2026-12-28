@@ -29,12 +29,14 @@ export type TournamentFacts = Readonly<{
   roundTargets: Readonly<Partial<Record<BracketRoundKey, number>>>
   /** Only slots that have been written; a result outlives its Live Match link. A started slot without a
    * result or a Live Match is scored in the console. */
-  matches: readonly Readonly<{
-    slotNumber: number
-    winnerSide: Seat | null
-    liveMatchId: MatchId | null
-    startedAt: UnixEpochMilliseconds | null
-  }>[]
+  matches: ReadonlyArray<
+    Readonly<{
+      slotNumber: number
+      winnerSide: Seat | null
+      liveMatchId: MatchId | null
+      startedAt: UnixEpochMilliseconds | null
+    }>
+  >
 }>
 
 export type EvaluatedTournament = Pick<TournamentFacts, 'status' | 'bracketFormat' | 'roundTargets'> &
@@ -42,7 +44,7 @@ export type EvaluatedTournament = Pick<TournamentFacts, 'status' | 'bracketForma
     /** Null until a draw exists. */
     bracket: EvaluatedBracket | null
     /** Index i holds slot i + 1; empty until a draw exists. */
-    slots: readonly SlotLifecycle[]
+    slots: ReadonlyArray<SlotLifecycle>
   }>
 
 /** Evaluates the bracket once. Throws InvalidBracketError for unplayable results, and for play on a waiting

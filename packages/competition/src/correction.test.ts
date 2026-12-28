@@ -59,13 +59,15 @@ test('compensates every outcome of one game command in reverse order', () => {
   const targetResult = execute(match, targetCommand)
   const targetSeq = 4
 
-  const protocolEntries: ProtocolEntry[] = targetResult.protocolEntryContents.map((entry, entryIndex) => ({
-    ...entry,
-    acceptedSeq: targetSeq,
-    entryIndex,
-    causedByCommandId: targetCommand.commandId,
-    acceptedAt,
-  }))
+  const protocolEntries: Array<ProtocolEntry> = targetResult.protocolEntryContents.map(
+    (entry, entryIndex) => ({
+      ...entry,
+      acceptedSeq: targetSeq,
+      entryIndex,
+      causedByCommandId: targetCommand.commandId,
+      acceptedAt,
+    }),
+  )
 
   const command = correction(targetSeq, targetCommand.commandId)
 
@@ -128,15 +130,16 @@ test('rejects a stale target and lifecycle commands, and reports malformed corre
     command: { type: 'frame.award', seat: 'A' },
   }
 
-  const commencedEntries: ProtocolEntry[] = execute(createMatch(config), commence).protocolEntryContents.map(
-    (entry, entryIndex) => ({
-      ...entry,
-      acceptedSeq: 1,
-      entryIndex,
-      causedByCommandId: commence.commandId,
-      acceptedAt,
-    }),
-  )
+  const commencedEntries: Array<ProtocolEntry> = execute(
+    createMatch(config),
+    commence,
+  ).protocolEntryContents.map((entry, entryIndex) => ({
+    ...entry,
+    acceptedSeq: 1,
+    entryIndex,
+    causedByCommandId: commence.commandId,
+    acceptedAt,
+  }))
 
   for (const lifecycleCommand of [commence, award])
     expect(

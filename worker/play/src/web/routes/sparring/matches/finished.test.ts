@@ -19,7 +19,7 @@ function context(sparring: Partial<Application['sparring']>): RouterContextProvi
 
 describe('finished match day route', () => {
   test('accepts a real local date from the route', async () => {
-    const calls: unknown[] = []
+    const calls: Array<unknown> = []
 
     const routeContext = context({
       listFinishedMatches: async (...args) => {

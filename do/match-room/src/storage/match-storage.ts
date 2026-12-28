@@ -346,7 +346,7 @@ export class MatchStorage {
     }
   }
 
-  readProtocol(): ProtocolEntry[] {
+  readProtocol(): Array<ProtocolEntry> {
     const matchRecord = this.anyMatchRecord
 
     const rows = this.#db
@@ -378,7 +378,7 @@ export class MatchStorage {
     return entries
   }
 
-  #readProtocolEntriesAt(seq: number): ProtocolEntry[] {
+  #readProtocolEntriesAt(seq: number): Array<ProtocolEntry> {
     return this.#db
       .select()
       .from(schema.protocolEntries)
@@ -442,7 +442,7 @@ type AcceptedCommandCommit = {
   readonly command: MatchCommand
   readonly checkpoint: MatchCheckpoint
   readonly state: MatchState
-  readonly protocolEntryContents: readonly ProtocolEntryContent[]
+  readonly protocolEntryContents: ReadonlyArray<ProtocolEntryContent>
 }
 
 export type StoredCorrectionTarget = MatchCorrectionTarget & {

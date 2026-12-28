@@ -20,7 +20,7 @@ export function qrSvg(text: string): string {
 }
 
 /** Returns `modules[y][x]`, true for a dark module. */
-function encodeQr(text: string): readonly (readonly boolean[])[] {
+function encodeQr(text: string): ReadonlyArray<ReadonlyArray<boolean>> {
   const bytes = new TextEncoder().encode(text)
 
   const version =
@@ -47,10 +47,10 @@ function encodeQr(text: string): readonly (readonly boolean[])[] {
   return best!.matrix.modules
 }
 
-type Version = Readonly<{ ecPerBlock: number; blocks: readonly (readonly [count: number, data: number])[] }>
+type Version = Readonly<{ ecPerBlock: number; blocks: ReadonlyArray<readonly [count: number, data: number]> }>
 
 // Level M block structure (ISO/IEC 18004 Table 9).
-const VERSIONS: readonly Version[] = [
+const VERSIONS: ReadonlyArray<Version> = [
   { ecPerBlock: 10, blocks: [[1, 16]] },
   { ecPerBlock: 16, blocks: [[1, 28]] },
   { ecPerBlock: 26, blocks: [[1, 44]] },
@@ -81,7 +81,7 @@ const VERSIONS: readonly Version[] = [
   },
 ]
 
-const ALIGNMENT: readonly (readonly number[])[] = [
+const ALIGNMENT: ReadonlyArray<ReadonlyArray<number>> = [
   [],
   [6, 18],
   [6, 22],
@@ -102,8 +102,8 @@ function countBits(version: number) {
   return version < 10 ? 8 : 16
 }
 
-function encodeData(version: number, bytes: Uint8Array): number[] {
-  const bits: number[] = []
+function encodeData(version: number, bytes: Uint8Array): Array<number> {
+  const bits: Array<number> = []
 
   const push = (value: number, length: number) => {
     for (let i = length - 1; i >= 0; i--) bits.push((value >>> i) & 1)
@@ -116,7 +116,7 @@ function encodeData(version: number, bytes: Uint8Array): number[] {
   const capacity = dataCodewords(VERSIONS[version - 1]) * 8
   push(0, Math.min(4, capacity - bits.length))
   push(0, (8 - (bits.length % 8)) % 8)
-  const result: number[] = []
+  const result: Array<number> = []
 
   for (let i = 0; i < bits.length; i += 8) result.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0))
 
@@ -125,11 +125,11 @@ function encodeData(version: number, bytes: Uint8Array): number[] {
   return result
 }
 
-function addErrorCorrection(version: number, data: readonly number[]): number[] {
+function addErrorCorrection(version: number, data: ReadonlyArray<number>): Array<number> {
   const { ecPerBlock, blocks } = VERSIONS[version - 1]
   const divisor = rsDivisor(ecPerBlock)
-  const dataBlocks: number[][] = []
-  const ecBlocks: number[][] = []
+  const dataBlocks: Array<Array<number>> = []
+  const ecBlocks: Array<Array<number>> = []
   let offset = 0
 
   for (const [count, length] of blocks)
@@ -140,7 +140,7 @@ function addErrorCorrection(version: number, data: readonly number[]): number[] 
       ecBlocks.push(rsRemainder(block, divisor))
     }
 
-  const result: number[] = []
+  const result: Array<number> = []
   const longest = Math.max(...dataBlocks.map((b) => b.length))
 
   for (let i = 0; i < longest; i++) for (const block of dataBlocks) if (i < block.length) result.push(block[i])
@@ -161,8 +161,8 @@ function gfMultiply(x: number, y: number): number {
   return z
 }
 
-function rsDivisor(degree: number): number[] {
-  const result: number[] = Array.from({ length: degree }, (_, i) => (i === degree - 1 ? 1 : 0))
+function rsDivisor(degree: number): Array<number> {
+  const result: Array<number> = Array.from({ length: degree }, (_, i) => (i === degree - 1 ? 1 : 0))
   let root = 1
 
   for (let i = 0; i < degree; i++) {
@@ -178,7 +178,7 @@ function rsDivisor(degree: number): number[] {
   return result
 }
 
-function rsRemainder(data: readonly number[], divisor: readonly number[]): number[] {
+function rsRemainder(data: ReadonlyArray<number>, divisor: ReadonlyArray<number>): Array<number> {
   const result = divisor.map(() => 0)
 
   for (const b of data) {
@@ -193,10 +193,10 @@ function rsRemainder(data: readonly number[], divisor: readonly number[]): numbe
 
 class Matrix {
   readonly size: number
-  modules: boolean[][]
-  reserved: boolean[][]
+  modules: Array<Array<boolean>>
+  reserved: Array<Array<boolean>>
 
-  constructor(size: number, modules?: boolean[][], reserved?: boolean[][]) {
+  constructor(size: number, modules?: Array<Array<boolean>>, reserved?: Array<Array<boolean>>) {
     this.size = size
     this.modules = modules ?? Array.from({ length: size }, () => Array<boolean>(size).fill(false))
     this.reserved = reserved ?? Array.from({ length: size }, () => Array<boolean>(size).fill(false))
@@ -291,7 +291,7 @@ class Matrix {
     this.#set(8, size - 8, true)
   }
 
-  drawCodewords(codewords: readonly number[]) {
+  drawCodewords(codewords: ReadonlyArray<number>) {
     const { size } = this
     let i = 0
 
@@ -322,7 +322,7 @@ class Matrix {
   penalty(): number {
     const { size, modules } = this
     let score = 0
-    const lines: boolean[][] = [...modules, ...modules.map((_, x) => modules.map((row) => row[x]))]
+    const lines: Array<Array<boolean>> = [...modules, ...modules.map((_, x) => modules.map((row) => row[x]))]
 
     for (const line of lines) {
       let run = 1
@@ -360,7 +360,7 @@ class Matrix {
   }
 }
 
-const MASKS: readonly ((x: number, y: number) => boolean)[] = [
+const MASKS: ReadonlyArray<(x: number, y: number) => boolean> = [
   (x, y) => (x + y) % 2 === 0,
   (_, y) => y % 2 === 0,
   (x) => x % 3 === 0,

@@ -26,10 +26,10 @@ const validCommandsByKey = {
   'combined-pyramid': pyramidValidCommands,
   'combined-pyramid-old': pyramidValidCommands,
   'free-pyramid-long': pyramidValidCommands,
-} as const satisfies Record<GameKey, readonly { type: string }[]>
+} as const satisfies Record<GameKey, ReadonlyArray<{ type: string }>>
 
 // SAFETY: validCommandsByKey is exhaustively keyed by GameKey above.
-const gameKeys = Object.keys(validCommandsByKey) as GameKey[]
+const gameKeys = Object.keys(validCommandsByKey) as Array<GameKey>
 
 function representativePotCommand(gameKey: GameKey) {
   if (gameKey === 'strila-v2') return { type: 'pot.record', seat: 'A', pottedBalls: [1] }

@@ -15,20 +15,20 @@ import {
   StrilaSnapshotValue,
 } from './definitions'
 
-const RESPOTTED_BLACK: readonly StrilaColoredBall[] = [7]
+const RESPOTTED_BLACK: ReadonlyArray<StrilaColoredBall> = [7]
 
 type StrilaFrameMachineInput = {
   targetPointsBySeat: BySeatNumber
 }
 
-function pointsForPottedBalls(pottedBalls: readonly StrilaBall[]): number {
+function pointsForPottedBalls(pottedBalls: ReadonlyArray<StrilaBall>): number {
   return pottedBalls.reduce<number>((sum, ball) => sum + (ball === StrilaMeta.cueBall ? 1 : 2), 0)
 }
 
 function removePottedColoredBalls(
-  onTable: readonly StrilaColoredBall[],
-  pottedBalls: readonly StrilaBall[],
-): StrilaColoredBall[] {
+  onTable: ReadonlyArray<StrilaColoredBall>,
+  pottedBalls: ReadonlyArray<StrilaBall>,
+): Array<StrilaColoredBall> {
   const potted = new Set(pottedBalls.filter((b) => b !== StrilaMeta.cueBall))
 
   return onTable.filter((b) => !potted.has(b))
@@ -41,7 +41,7 @@ function addPoints(score: BySeatNumber, seat: Seat, points: number): BySeatNumbe
 function appendPottedBalls(
   pottedBallsBySeat: StrilaContext['pottedBallsBySeat'],
   seat: Seat,
-  balls: readonly StrilaBall[],
+  balls: ReadonlyArray<StrilaBall>,
 ): StrilaContext['pottedBallsBySeat'] {
   return { ...pottedBallsBySeat, [seat]: [...pottedBallsBySeat[seat], ...balls] }
 }
@@ -49,7 +49,7 @@ function appendPottedBalls(
 function nextCueBallSerialPots(
   prev: StrilaContext['cueBallSerialPots'],
   seat: Seat,
-  pottedBalls: readonly StrilaBall[],
+  pottedBalls: ReadonlyArray<StrilaBall>,
 ): StrilaContext['cueBallSerialPots'] {
   if (!pottedBalls.includes(StrilaMeta.cueBall)) return null
 
@@ -114,7 +114,7 @@ function outputWinner(context: StrilaContext): Seat {
   return context.winner
 }
 
-function availableStrilaBalls(context: StrilaContext): readonly StrilaBall[] {
+function availableStrilaBalls(context: StrilaContext): ReadonlyArray<StrilaBall> {
   return [StrilaMeta.cueBall, ...context.coloredBallsOnTable]
 }
 

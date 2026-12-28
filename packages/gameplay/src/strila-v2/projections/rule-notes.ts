@@ -7,7 +7,7 @@ import { getPhase, sendEvent, type StrilaFrameSnapshot } from '../machine'
 export function deriveStrilaRuleNotes(
   snapshot: StrilaFrameSnapshot,
 ): StrilaGamePresentationDetails['ruleNotes'] {
-  const ruleNotes: StrilaGamePresentationDetails['ruleNotes'][number][] = []
+  const ruleNotes: Array<StrilaGamePresentationDetails['ruleNotes'][number]> = []
 
   switch (getPhase(snapshot)) {
     case 'foul-committed.penalty-selection':

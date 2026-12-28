@@ -51,7 +51,7 @@ test.each([
 ] as const)(
   'setup does not enforce page target caps on the server for %s',
   async (gameKey, targetA, matchTargetFrames) => {
-    const inputs: CreateSparringMatchInput[] = []
+    const inputs: Array<CreateSparringMatchInput> = []
     const context = new RouterContextProvider()
 
     const sparring: Partial<Application['sparring']> = {

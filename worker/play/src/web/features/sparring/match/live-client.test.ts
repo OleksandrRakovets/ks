@@ -20,7 +20,12 @@ afterEach(() => {
   browser.restore()
 })
 
-function subscribe(matchId: MatchId, states: string[], caughtUp: number[] = [], updates: number[] = []) {
+function subscribe(
+  matchId: MatchId,
+  states: Array<string>,
+  caughtUp: Array<number> = [],
+  updates: Array<number> = [],
+) {
   return subscribeSparringMatchLive({
     matchId,
     pageKind: 'control',
@@ -66,9 +71,9 @@ function liveEnded(socket: TestSocket): void {
 
 test('connected waits for a valid caught-up handshake and sequences updates without replay', async () => {
   const matchId = newMatchId()
-  const states: string[] = []
-  const caughtUpSeqs: number[] = []
-  const updates: number[] = []
+  const states: Array<string> = []
+  const caughtUpSeqs: Array<number> = []
+  const updates: Array<number> = []
   const subscription = subscribe(matchId, states, caughtUpSeqs, updates)
   const socket = browser.sockets[0]
 
@@ -89,7 +94,7 @@ test('connected waits for a valid caught-up handshake and sequences updates with
 
 test('handshake timeout closes the socket, reports disconnected, and retries once', async () => {
   const matchId = newMatchId()
-  const states: string[] = []
+  const states: Array<string> = []
   const subscription = subscribe(matchId, states)
   const first = browser.sockets[0]
 
@@ -112,8 +117,8 @@ test('handshake timeout closes the socket, reports disconnected, and retries onc
 })
 
 test('terminal closure stops the subscription without requiring a score update', async () => {
-  const states: string[] = []
-  const updates: number[] = []
+  const states: Array<string> = []
+  const updates: Array<number> = []
   subscribe(newMatchId(), states, [], updates)
   const socket = browser.sockets[0]
 
@@ -128,7 +133,7 @@ test('terminal closure stops the subscription without requiring a score update',
 
 test('stop emits no disconnection and ignores late socket callbacks and timers', async () => {
   const matchId = newMatchId()
-  const states: string[] = []
+  const states: Array<string> = []
   const subscription = subscribe(matchId, states)
   const socket = browser.sockets[0]
 
@@ -145,8 +150,8 @@ test('stop emits no disconnection and ignores late socket callbacks and timers',
 test('live-ended finishes exactly once before the close, with or without a final update', async () => {
   for (const finalUpdate of [true, false]) {
     const matchId = newMatchId()
-    const states: string[] = []
-    const updates: number[] = []
+    const states: Array<string> = []
+    const updates: Array<number> = []
     subscribe(matchId, states, [], updates)
     const socket = browser.sockets.at(-1)!
     const opened = browser.sockets.length
@@ -166,8 +171,8 @@ test('live-ended finishes exactly once before the close, with or without a final
 
 test('gapped update requests catch-up and replaces the socket', async () => {
   const matchId = newMatchId()
-  const states: string[] = []
-  const caughtUpSeqs: number[] = []
+  const states: Array<string> = []
+  const caughtUpSeqs: Array<number> = []
   const subscription = subscribe(matchId, states, caughtUpSeqs)
   const socket = browser.sockets[0]
   caughtUp(socket, matchId)

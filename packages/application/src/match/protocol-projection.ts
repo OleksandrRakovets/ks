@@ -8,7 +8,7 @@ export type ProtocolMessage = Readonly<{
   key: string
   actor?: string | undefined
   params?: Readonly<Record<string, string | number>>
-  pottedBalls?: readonly StrilaBall[]
+  pottedBalls?: ReadonlyArray<StrilaBall>
 }>
 
 type RowTime = Readonly<{ acceptedAtIso: string; acceptedAtLabel: string }>
@@ -39,7 +39,7 @@ export type ProtocolRow =
         /** Points after this Command; absent when it changed no score or was corrected. */
         score?: BySeatNumber
         /** Seats whose points this Command changed relative to the preceding effective score. */
-        changedSeats: readonly Seat[]
+        changedSeats: ReadonlyArray<Seat>
         /** Time of the Correction that compensated this Command. */
         corrected?: RowTime
       }>)
@@ -111,7 +111,7 @@ export function protocolEntryMessage(entry: ProtocolEntry, seatNames: SeatNames)
 }
 
 /** Projects stored Protocol entries, oldest first, into rows; stored entries stay append-only. */
-export function renderProtocolRows(entries: readonly ProtocolEntry[], clock: Clock): ProtocolRow[] {
+export function renderProtocolRows(entries: ReadonlyArray<ProtocolEntry>, clock: Clock): Array<ProtocolRow> {
   const time = (entry: ProtocolEntry): RowTime => {
     const { isoString, time: label } = clock.instantPresentation(entry.acceptedAt)
 
@@ -126,7 +126,7 @@ export function renderProtocolRows(entries: readonly ProtocolEntry[], clock: Clo
     if (reference) corrections.set(entryId(reference.targetSeq, reference.targetEntryIndex), time(entry))
   }
 
-  const rows: ProtocolRow[] = []
+  const rows: Array<ProtocolRow> = []
   const framesWon = { A: 0, B: 0 }
   let frameIndex = 0
   let previousScore: BySeatNumber = { A: 0, B: 0 }
@@ -286,6 +286,6 @@ function entryId(acceptedSeq: number, entryIndex: number): string {
   return `${acceptedSeq}-${entryIndex}`
 }
 
-function seatsChanged(previous: BySeatNumber, next: BySeatNumber): Seat[] {
+function seatsChanged(previous: BySeatNumber, next: BySeatNumber): Array<Seat> {
   return (['A', 'B'] as const).filter((seat) => previous[seat] !== next[seat])
 }

@@ -66,7 +66,7 @@ function finishedMatchTransfer(id = matchId, timestamp = createdAt): MatchRoomAr
   const config = buildMatchConfig(id, createRequest)
   const session = createMatch(config)
   const acceptedAt = v.parse(UnixEpochMilliseconds, timestamp + 1_000)
-  const protocolEntries: ProtocolEntry[] = []
+  const protocolEntries: Array<ProtocolEntry> = []
   let acceptedSeq = 0
 
   for (const command of [
@@ -77,7 +77,7 @@ function finishedMatchTransfer(id = matchId, timestamp = createdAt): MatchRoomAr
       command: { type: 'pot.record', seat: 'A', pottedBallCount: 2 },
     },
     { commandId: newCommandId(), source: 'game', command: { type: 'frame.award', seat: 'A' } },
-  ] satisfies MatchCommand[]) {
+  ] satisfies Array<MatchCommand>) {
     const decision = session.execute(command)
 
     if (decision._tag !== 'accepted') throw new Error(`Fixture command rejected: ${command.command.type}`)

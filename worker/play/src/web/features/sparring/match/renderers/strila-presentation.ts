@@ -7,13 +7,13 @@ import { controlLabel } from '@/features/sparring/match/renderers/control-copy'
 
 type StrilaRuleNote = StrilaGamePresentation['details']['ruleNotes'][number]
 
-export type RuleNotePresentation = { key: string; lines: { player?: string; text: string }[] }
+export type RuleNotePresentation = { key: string; lines: Array<{ player?: string; text: string }> }
 
 export type BallSetPresentation = ReturnType<typeof presentBallSet>
 
 export function presentBallSet(
   details: StrilaGamePresentation['details'],
-  selectedBalls: readonly StrilaBall[],
+  selectedBalls: ReadonlyArray<StrilaBall>,
   t: TFunction,
 ) {
   return {
@@ -40,10 +40,10 @@ export function presentBallSet(
 }
 
 export function presentRuleNotes(
-  notes: readonly StrilaRuleNote[],
+  notes: ReadonlyArray<StrilaRuleNote>,
   participants: HydratedMatchParticipants,
   t: TFunction,
-): RuleNotePresentation[] {
+): Array<RuleNotePresentation> {
   return notes.map((note, index) => ({
     key: `${note.severity}-${note.code}-${index}`,
     lines: ruleMessageLines(t, note, participants),

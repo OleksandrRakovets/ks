@@ -83,12 +83,12 @@ export type MatchListDay = v.InferOutput<typeof MatchListDay>
 
 export type LiveMatchListPage = Readonly<{
   scope: 'live'
-  matches: readonly MatchListEntry[]
+  matches: ReadonlyArray<MatchListEntry>
 }>
 
 export type FinishedMatchListPage = Readonly<{
   scope: 'finished'
-  matches: readonly MatchListEntry[]
+  matches: ReadonlyArray<MatchListEntry>
   day: MatchListDay
   previousDay: MatchListDay | null
   nextDay: MatchListDay | null
@@ -126,7 +126,7 @@ export type MatchScorePollResponse = v.InferOutput<typeof MatchScorePollResponse
 export type ReadMatchFailure = { readonly ok: false; readonly reason: 'unknown-match' }
 
 export type ReadMatchScoresResult =
-  | { readonly ok: true; readonly matches: readonly MatchScorePollEntry[] }
+  | { readonly ok: true; readonly matches: ReadonlyArray<MatchScorePollEntry> }
   | ReadMatchFailure
 
 export type MatchReadFacts<K extends GameKey = GameKey> = Readonly<{
@@ -156,12 +156,12 @@ type ActiveRead<K extends GameKey> = Extract<MatchReadFacts<K>, { lifecycle: 'ac
 
 export type ResultScores = Readonly<{
   kind: 'frames' | 'racks'
-  rows: readonly Readonly<{ index: number; score: BySeatNumber }>[]
+  rows: ReadonlyArray<Readonly<{ index: number; score: BySeatNumber }>>
 }>
 
 export type ReadMatchResult<K extends GameKey> =
   | (ActiveRead<K> & {
-      readonly controls: readonly Control[]
+      readonly controls: ReadonlyArray<Control>
       /** Most recent uncorrected Accepted Command represented for the control surface. */
       readonly lastCommand?: LastCommandPresentation
     })
@@ -194,7 +194,7 @@ type SparringMatchLiveAdmission =
 
 export type ReadMatchProtocolResult<K extends GameKey> =
   | ((ActiveRead<K> | Extract<MatchReadFacts<K>, { lifecycle: 'finished' }>) & {
-      readonly protocolRows: readonly ProtocolRow[]
+      readonly protocolRows: ReadonlyArray<ProtocolRow>
     })
   | ReadMatchFailure
 
@@ -204,7 +204,7 @@ export type SparringApplication = {
   listLiveMatches(locale: SupportedLocale): Promise<LiveMatchListPage>
   latestFinishedMatchDay(): Promise<MatchListDay>
   listFinishedMatches(locale: SupportedLocale, day: MatchListDay): Promise<FinishedMatchListPage>
-  readMatchScores(matchIds: readonly MatchId[]): Promise<ReadMatchScoresResult>
+  readMatchScores(matchIds: ReadonlyArray<MatchId>): Promise<ReadMatchScoresResult>
   readMatch<K extends GameKey>(
     matchId: MatchId,
     locale: SupportedLocale,

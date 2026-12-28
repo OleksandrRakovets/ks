@@ -19,7 +19,9 @@ import type { createTournamentApplication } from './tournament-application'
 export type TournamentApplication = ReturnType<typeof createTournamentApplication>
 
 type Projected<Projection> = {
-  readonly [K in keyof Projection]: Projection[K] extends Array<infer Item> ? readonly Item[] : Projection[K]
+  readonly [K in keyof Projection]: Projection[K] extends Array<infer Item>
+    ? ReadonlyArray<Item>
+    : Projection[K]
 }
 
 /** The organizer's read; it includes everything the public one does except `readySlotNumbers`. */
@@ -69,7 +71,7 @@ export const EntrantDisplayName = label(80)
 export type EntrantDisplayName = v.InferOutput<typeof EntrantDisplayName>
 
 /** The label an entrant gets without a display name: each member's surname (last word), as in `Раковець + Ткаченко`. */
-export function defaultEntrantDisplayName(memberNames: readonly string[]) {
+export function defaultEntrantDisplayName(memberNames: ReadonlyArray<string>) {
   return memberNames.map((name) => name.trim().split(/\s+/).at(-1)!).join(' + ')
 }
 

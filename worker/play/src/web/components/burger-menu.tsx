@@ -8,13 +8,13 @@ import { localizedPath, pathForLocale } from '@/i18n'
 import { useRootLocale, useRootTheme, useTranslator } from '@/root'
 import type { AppTheme } from '@/theme'
 
-const THEME_OPTIONS: { value: AppTheme; labelKey: string }[] = [
+const THEME_OPTIONS: Array<{ value: AppTheme; labelKey: string }> = [
   { value: 'club-dark', labelKey: keys.theme.dark },
   { value: 'club-light', labelKey: keys.theme.light },
   { value: 'auto', labelKey: keys.theme.auto },
 ]
 
-const LOCALE_OPTIONS: { value: SupportedLocale; labelKey: string }[] = [
+const LOCALE_OPTIONS: Array<{ value: SupportedLocale; labelKey: string }> = [
   { value: 'uk', labelKey: keys.language.ukrainian },
   { value: 'en', labelKey: keys.language.english },
 ]
@@ -35,7 +35,7 @@ export function BurgerMenu({ placement }: { placement?: 'header' | 'navigation' 
   const finishedMatchesPath = localizedPath('/sparring/matches/finished/', currentLocale)
   const tournamentsPath = localizedPath('/tournaments/', currentLocale)
 
-  function changeTheme(values: string[]) {
+  function changeTheme(values: Array<string>) {
     const theme = values[0]
 
     if (isAppTheme(theme) && theme !== currentTheme) {

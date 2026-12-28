@@ -35,7 +35,7 @@ export function derivePyramidControlProjection<K extends PyramidGameKey>(
   }
 
   if (phase === 'open-play') {
-    const seats: readonly ('A' | 'B')[] = ['A', 'B']
+    const seats: ReadonlyArray<'A' | 'B'> = ['A', 'B']
 
     const controls = [
       ...seats.flatMap((seat) =>
@@ -55,7 +55,7 @@ export function derivePyramidControlProjection<K extends PyramidGameKey>(
         prominence: 'secondary' as const,
         effect: rules.foulPenalty,
       })),
-    ] satisfies GameControl[]
+    ] satisfies Array<GameControl>
 
     const projection = {
       gameKey: rules.gameKey,
@@ -92,7 +92,7 @@ export function derivePyramidControlProjection<K extends PyramidGameKey>(
         fixedInput: { pottedBallCount: 1 },
         prominence: 'secondary',
       },
-    ] satisfies GameControl[]
+    ] satisfies Array<GameControl>
 
     const projection = {
       gameKey: rules.gameKey,

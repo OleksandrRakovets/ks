@@ -349,7 +349,7 @@ async function setup(clock: Clock = new FixedClock(new Date(createdAt), 'Europe/
     prepareArchive: async () => transfer,
   })
 
-  const events: string[] = []
+  const events: Array<string> = []
   const base = sparringDependencies(room, events, { overrides: { clock } })
   const deps = { ...base, ...tournamentHooks(store, base.clock) }
   const app = createTournamentApplication(store, deps)

@@ -34,7 +34,7 @@ export function BracketTree({
   context,
 }: {
   template: BracketTemplateView
-  slots: readonly TournamentSlot[]
+  slots: ReadonlyArray<TournamentSlot>
   context: SlotCardContext
 }) {
   const t = useTranslator()

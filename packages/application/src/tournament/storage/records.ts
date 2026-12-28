@@ -117,7 +117,7 @@ export const SlotRecord = v.pipe(
 export type SlotRecord = v.InferOutput<typeof SlotRecord>
 
 export type TournamentSnapshot = TournamentRecord &
-  Readonly<{ entrants: readonly EntrantRecord[]; matches: readonly SlotRecord[] }>
+  Readonly<{ entrants: ReadonlyArray<EntrantRecord>; matches: ReadonlyArray<SlotRecord> }>
 
 const json = v.parser(v.nullable(v.pipe(v.string(), v.parseJson())))
 

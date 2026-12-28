@@ -15,7 +15,7 @@ type RecentPlayer = {
 
 type RecentPlayersStore = {
   version: 1
-  players: RecentPlayer[]
+  players: Array<RecentPlayer>
 }
 
 const RecentPlayersStore = v.object({
@@ -27,7 +27,7 @@ function normalizeRecentKey(name: string): string {
   return name.trim().replaceAll(/\s+/g, ' ').toLocaleLowerCase()
 }
 
-function readRecentPlayers(): RecentPlayer[] {
+function readRecentPlayers(): Array<RecentPlayer> {
   try {
     const raw = localStorage.getItem(RECENT_PLAYERS_KEY)
 
@@ -40,11 +40,11 @@ function readRecentPlayers(): RecentPlayer[] {
   }
 }
 
-const EMPTY_RECENT_PLAYERS: RecentPlayer[] = []
+const EMPTY_RECENT_PLAYERS: Array<RecentPlayer> = []
 
-let clientRecentPlayers: RecentPlayer[] | undefined
+let clientRecentPlayers: Array<RecentPlayer> | undefined
 
-function writeRecentPlayers(players: RecentPlayer[]) {
+function writeRecentPlayers(players: Array<RecentPlayer>) {
   clientRecentPlayers = players
 
   try {
@@ -57,13 +57,13 @@ function writeRecentPlayers(players: RecentPlayer[]) {
   }
 }
 
-function getClientRecentPlayers(): RecentPlayer[] {
+function getClientRecentPlayers(): Array<RecentPlayer> {
   clientRecentPlayers ??= readRecentPlayers()
 
   return clientRecentPlayers
 }
 
-function getServerRecentPlayers(): RecentPlayer[] {
+function getServerRecentPlayers(): Array<RecentPlayer> {
   return EMPTY_RECENT_PLAYERS
 }
 
@@ -71,7 +71,7 @@ function subscribeRecentPlayers() {
   return () => {}
 }
 
-export function rememberRecentPlayers(names: string[]) {
+export function rememberRecentPlayers(names: Array<string>) {
   const now = new SystemClock().nowMs()
   const existing = getClientRecentPlayers()
   const byName = new Map(existing.map((player) => [normalizeRecentKey(player.name), player]))
@@ -92,7 +92,7 @@ export function useRecentPlayers() {
   return useSyncExternalStore(subscribeRecentPlayers, getClientRecentPlayers, getServerRecentPlayers)
 }
 
-export function recentPlayerSuggestions(players: RecentPlayer[], excludedName: string): string[] {
+export function recentPlayerSuggestions(players: Array<RecentPlayer>, excludedName: string): Array<string> {
   const excludedKey = normalizeRecentKey(excludedName)
 
   return players

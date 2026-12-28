@@ -17,7 +17,7 @@ const CorrectionCommand = v.pipe(
 export type MatchCorrectionTarget = {
   readonly acceptedSeq: PositiveInteger
   readonly command: MatchCommand
-  readonly protocolEntries: readonly ProtocolEntry[]
+  readonly protocolEntries: ReadonlyArray<ProtocolEntry>
 }
 
 /** Compensates the current effective game command against its persisted pre-command checkpoint. */
