@@ -1,5 +1,5 @@
 import { keys } from '@ks/i18n'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import * as v from 'valibot'
 
@@ -58,6 +58,13 @@ export function BracketSheet({
   const navigate = useNavigate()
   const drawn = useMemo(() => new Set(layout.edges.map((e) => `${e.from}>${e.to}`)), [layout])
   const columns = [...layout.columns].sort((a, b) => a.x - b.x)
+
+  // True only while hydrating server HTML: a sheet mounted on the client places itself in the camera.
+  const hydrating = useSyncExternalStore(
+    noSubscription,
+    () => false,
+    () => true,
+  )
 
   // Fixed at the first render, so revalidation never changes where the camera starts.
   const [placement] = useState<CameraPlacement>(() => {
@@ -178,8 +185,7 @@ export function BracketSheet({
                 d={edgePath(layout.boxes.get(from)!, layout.boxes.get(to)!)}
                 fill="none"
                 strokeWidth={1.5}
-                // Dark's input edge is as dim as a surface, so connectors get their own 3:1 step there.
-                className="stroke-[light-dark(var(--c-input-edge),oklch(48%_0.015_158))]"
+                className="stroke-connector"
               />
             ))}
           </svg>
@@ -217,7 +223,7 @@ export function BracketSheet({
         </div>
       </section>
       {/* Places the server-rendered sheet before the first paint; React never runs it again. */}
-      <script dangerouslySetInnerHTML={{ __html: placementScript(placement) }} />
+      {hydrating ? <script dangerouslySetInnerHTML={{ __html: placementScript(placement) }} /> : null}
       <nav
         aria-label={t(keys.tournament.roundsLabel)}
         className="absolute inset-x-0 top-0 bg-linear-to-b from-background from-75% to-transparent px-2 pt-1 pb-2"
@@ -255,6 +261,10 @@ export function BracketSheet({
       </nav>
     </div>
   )
+}
+
+function noSubscription() {
+  return () => {}
 }
 
 function isLive(round: Round, slots: ReadonlyArray<TournamentSlot>) {
