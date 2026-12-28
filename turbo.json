@@ -3,6 +3,10 @@
   "agentGuidance": false,
   "noUpdateNotifier": true,
   "globalDependencies": ["tsconfig.base.json"],
+  "remoteCache": {
+    "apiUrl": "https://ks-turbo-cache.play9.workers.dev",
+    "teamSlug": "ks"
+  },
   "tasks": {
     "build": {
       "description": "Keep ^build so source-only workspace transit nodes propagate their file hashes without running build scripts.",

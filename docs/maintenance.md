@@ -16,6 +16,14 @@ Read this before changing dependency versions, package-manager metadata, or the 
 - Bun metadata has consumers outside manifests. Before changing its version, `devEngines.packageManager`, or its representation, read [provisioning guidance](../.agents/AGENTS.md) and inspect `.agents/setup`, `.agents/resume`, and CI/tooling references. Update affected consumers in the same change.
 - Provisioning verification is separate from the full code gate; follow the setup/resume checks in that guidance.
 
+## Turbo Remote Cache
+
+- `remoteCache` in `turbo.json` points Turbo at the `ks-turbo-cache` Worker, a deployment of [turboflare](https://github.com/stevekinney/turboflare) in the Play Cloudflare account (R2 bucket `ks-turbo-cache`, 30-day expiry rule), under team slug `ks`. Its bearer token is `TURBO_TOKEN`: the Amp project secret for orbs and the Worker secret in Cloudflare, never a repository file. Rotate both together. Without the token, Turbo uses only the local cache. `TURBO_API` and `TURBO_TEAM` override the config.
+- Artifact signing (`"signature": true` with `TURBO_REMOTE_CACHE_SIGNATURE_KEY`) is off: every client that holds the token would also hold the key.
+- Test tasks keep `"outputs": []` on purpose: a hit replays the exit code and logs without running the suite or restoring files. Hashes cover workspace files, resolved dependency versions from `bun.lock`, and declared inputs and env, but not the installed Bun binary or undeclared inputs and env, which can produce false hits across machines. Declare new test inputs in the task's `inputs`.
+- Verify the cache: `curl -i "$TURBO_API/v8/artifacts/status"` returns `401` without the token and `{"status":"enabled"}` with `Authorization: Bearer $TURBO_TOKEN`. Then run `turbo run test --filter=@ks/core --cache=local:,remote:rw` twice with `rm -rf .turbo/cache` in between, under a fresh `TURBO_TEAM`; the second run must report `FULL TURBO`. Read-only clients use `--cache=local:rw,remote:r`.
+- The cache is transparent: run the full gate commands, never a hand-picked subset. Task configuration decides what replays. A task reruns when its workspace's files, its declared inputs, its resolved external dependencies, or a global input (`turbo.json`, `tsconfig.base.json`) change, and also when a dependency workspace changes: `test` through `transit`, `build` through `^build`, `test:integration` through `^test:integration`. `typegen` hashes only its own workspace. `oxfmt`, `oxlint`, and `tsc --build` run outside Turbo on every gate. `bunx turbo run <tasks> --dry=json` shows each task's `cache.status` before a run.
+
 ## Knip Delivery Review
 
 Generate framework types with `bun run typegen` if Knip reports missing route or Worker declarations. Review both modes as required by root guidance.
