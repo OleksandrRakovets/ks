@@ -8,7 +8,7 @@
       "do/*"
     ],
     "catalog": {
-      "@base-ui/react": "^1.9.0",
+      "@base-ui/react": "^1.10.0",
       "@cloudflare/workers-types": "^5.20261223.1",
       "@types/node": "^26.6.12",
       "@types/react": "^19.3.4",
@@ -20,8 +20,8 @@
       "react-dom": "^19.3.1",
       "tailwindcss": "^4.3.5",
       "vite": "^8.4.6",
-      "xstate": "^5.33.3",
-      "valibot": "^1.5.0",
+      "xstate": "^5.33.5",
+      "valibot": "^1.6.0",
       "vitest": "^5.1.2",
       "@cloudflare/vitest-plugin": "^1.13.2",
       "cf": "^1.4.0"
