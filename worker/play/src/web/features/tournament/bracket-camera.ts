@@ -21,14 +21,16 @@ const DOUBLE_TAP_MS = 320
 
 /** The inline script that runs `placeCamera` on the element just before it, before the first paint. */
 export function placementScript(placement: CameraPlacement): string {
-  return `(${placeCamera.toString()})(document.currentScript.previousElementSibling,${JSON.stringify(placement)})`
+  return `(${placeCamera.toString()})(document.currentScript.previousElementSibling,${JSON.stringify(placement)},${MAX_SCALE})`
 }
 
 /**
  * Owns the sheet's own pan and zoom, so a pinch never zooms the page. Only the person moves it: data
  * updates re-render the cards inside the world and never call it. Pointer events with
- * `touch-action: none` drive it; a tap that does not move stays a native click on the card's links.
- * While moving, the world is one GPU layer; once still, the browser rasterizes sharp text again.
+ * `touch-action: none` drive it; a tap that does not move stays a native click on the card's links,
+ * unless it stops the sheet moving. Pointers are captured only once a gesture starts, because capture
+ * retargets the click to the host. While moving, the world is one GPU layer; once still, the browser
+ * rasterizes sharp text again.
  */
 export class BracketCamera {
   readonly #host: HTMLElement
@@ -44,6 +46,10 @@ export class BracketCamera {
   #pinch: { distance: number; scale: number; wx: number; wy: number } | null = null
   #dragged = false
   #suppressClick = false
+  /** The current press stopped a fling, flight or bounce, so it is not a tap. */
+  #interrupted = false
+  /** A desktop Safari trackpad pinch, anchored at a world point. */
+  #trackpad: { scale: number; wx: number; wy: number } | null = null
   #lastTap: { t: number; x: number; y: number } | null = null
   #frame = 0
   #settleTimer = 0
@@ -60,26 +66,42 @@ export class BracketCamera {
     this.#placement = placement
     this.#onChange = onChange
     this.#onSettle = onSettle
-    this.#view = placeCamera(host, placement)
+    this.#view = placeCamera(host, placement, MAX_SCALE)
 
     const signal = this.#abort.signal
     host.addEventListener('pointerdown', (e) => this.#down(e), { signal })
     host.addEventListener('pointermove', (e) => this.#move(e), { signal })
     host.addEventListener('pointerup', (e) => this.#up(e), { signal })
-    host.addEventListener('pointercancel', (e) => this.#up(e), { signal })
+    host.addEventListener('pointercancel', (e) => this.#cancel(e), { signal })
+    // Only the host's own capture counts; moving a touch's implicit capture off a card also fires this.
+    host.addEventListener(
+      'lostpointercapture',
+      (e) => {
+        if (e.target === host) this.#cancel(e)
+      },
+      { signal },
+    )
+    host.addEventListener('dragstart', (e) => e.preventDefault(), { signal })
     host.addEventListener('wheel', (e) => this.#wheel(e), { passive: false, signal })
 
-    // Safari's own pinch events; touch-action alone has not always kept it from zooming the page.
+    // Safari's own pinch events: touch-action alone has not always kept iOS from zooming the page, and
+    // they are desktop Safari's only trackpad pinch.
     for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
-      host.addEventListener(type, (e) => e.preventDefault(), { signal })
-    // A drag that started on a link must not end as a click on it.
+      host.addEventListener(type, (e) => this.#safariGesture(e), { signal })
     host.addEventListener(
       'click',
       (e) => {
-        if (!this.#suppressClick) return
-        e.preventDefault()
-        e.stopPropagation()
-        this.#suppressClick = false
+        // A drag that started on a link must not end as a click on it. Keyboard clicks have detail 0.
+        if (this.#suppressClick && e.detail !== 0) {
+          e.preventDefault()
+          e.stopPropagation()
+          this.#suppressClick = false
+
+          return
+        }
+
+        // The click may navigate before the debounced save, so this history entry keeps the view now.
+        this.#flush()
       },
       { capture: true, signal },
     )
@@ -153,6 +175,13 @@ export class BracketCamera {
     const target = this.#clamp(this.#centred(x, y, this.#limit(scale)))
     const start = performance.now()
 
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.#set(target)
+      this.#settle()
+
+      return
+    }
+
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / ms)
       const k = 1 - (1 - t) ** 3
@@ -161,16 +190,17 @@ export class BracketCamera {
       const f = from.scale === target.scale ? k : (s - from.scale) / (target.scale - from.scale)
       this.#set({ scale: s, x: from.x + (target.x - from.x) * f, y: from.y + (target.y - from.y) * f })
 
-      if (t < 1) this.#frame = requestAnimationFrame(step)
-      else this.#settle()
+      if (t < 1) {
+        this.#frame = requestAnimationFrame(step)
+
+        return
+      }
+
+      this.#frame = 0
+      this.#settle()
     }
 
     this.#frame = requestAnimationFrame(step)
-  }
-
-  /** Restores a view saved on this history entry, such as before opening a match. */
-  restore(view: CameraView): void {
-    this.#set(this.#clamp({ ...view, scale: this.#limit(view.scale) }))
   }
 
   dispose(): void {
@@ -221,10 +251,16 @@ export class BracketCamera {
 
   #settle() {
     window.clearTimeout(this.#settleTimer)
-    this.#settleTimer = window.setTimeout(() => {
-      this.#world.style.willChange = ''
-      this.#onSettle(this.#view)
-    }, 120)
+    this.#settleTimer = window.setTimeout(() => this.#flush(), 120)
+  }
+
+  /** Runs a pending settle now. */
+  #flush() {
+    if (!this.#settleTimer) return
+    window.clearTimeout(this.#settleTimer)
+    this.#settleTimer = 0
+    this.#world.style.willChange = ''
+    this.#onSettle(this.#view)
   }
 
   #stop() {
@@ -240,7 +276,17 @@ export class BracketCamera {
   }
 
   #down(e: PointerEvent) {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
+    // A third finger neither pans nor changes the pinch.
+    if ((e.pointerType === 'mouse' && e.button !== 0) || this.#pointers.size >= 2) return
+
+    if (!this.#pointers.size) {
+      // A press that stops the sheet only stops it: no tap, no double tap, and no click on a link.
+      this.#interrupted = this.#frame !== 0
+      this.#suppressClick = this.#interrupted
+
+      if (this.#interrupted) this.#lastTap = null
+    }
+
     this.#stop()
     this.#pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY })
     this.#samples = [{ x: e.clientX, y: e.clientY, t: performance.now() }]
@@ -328,31 +374,40 @@ export class BracketCamera {
     this.#pointers.delete(e.pointerId)
 
     if (this.#pinch) {
-      const rest = this.#pointers.values().next()
-
-      if (rest.done === true) {
-        this.#pinch = null
-        this.#bounce()
-      } else {
-        // The finger that stays down continues as a pan.
-        rest.value.x0 = rest.value.x
-        rest.value.y0 = rest.value.y
-        this.#samples = [{ x: rest.value.x, y: rest.value.y, t: performance.now() }]
-      }
+      this.#dropPinch()
 
       return
     }
 
     if (this.#pointers.size) return
 
-    if (!this.#dragged) {
-      this.#suppressClick = false
-      this.#tap(e)
+    if (this.#dragged) this.#fling()
+    else if (this.#interrupted) this.#bounce()
+    else this.#tap(e)
+  }
+
+  /** A cancelled or lost pointer ends its gesture where it is; it is never a tap or a fling. */
+  #cancel(e: PointerEvent) {
+    if (!this.#pointers.delete(e.pointerId)) return
+
+    if (this.#pinch) this.#dropPinch()
+    else if (!this.#pointers.size) this.#bounce()
+  }
+
+  /** A pinch that loses a finger continues as a pan with the other, which can fling on release. */
+  #dropPinch() {
+    this.#pinch = null
+    const rest = this.#pointers.values().next()
+
+    if (rest.done === true) {
+      this.#bounce()
 
       return
     }
 
-    this.#fling()
+    rest.value.x0 = rest.value.x
+    rest.value.y0 = rest.value.y
+    this.#samples = [{ x: rest.value.x, y: rest.value.y, t: performance.now() }]
   }
 
   #fling() {
@@ -363,8 +418,9 @@ export class BracketCamera {
     let vx = stale ? 0 : (last.x - first.x) / dt
     let vy = stale ? 0 : (last.y - first.y) / dt
 
+    // A pinch may have left the scale past its limits, so every pan ends through the bounce.
     if (Math.hypot(vx, vy) <= 0.1) {
-      this.#settle()
+      this.#bounce()
 
       return
     }
@@ -379,14 +435,20 @@ export class BracketCamera {
       vx *= decay
       vy *= decay
 
-      if (Math.hypot(vx, vy) > 0.02) this.#frame = requestAnimationFrame(step)
-      else this.#settle()
+      if (Math.hypot(vx, vy) > 0.02) {
+        this.#frame = requestAnimationFrame(step)
+
+        return
+      }
+
+      this.#frame = 0
+      this.#bounce()
     }
 
     this.#frame = requestAnimationFrame(step)
   }
 
-  /** A double tap on empty sheet switches between the farthest zoom and reading size at that point. */
+  /** A double tap on empty sheet switches between the opening fit and reading zoom at that point. */
   #tap(e: PointerEvent) {
     if (e.target instanceof Element && e.target.closest('a, button')) return
     const now = performance.now()
@@ -398,8 +460,9 @@ export class BracketCamera {
     this.#lastTap = null
     const { wx, wy } = this.#toWorld(e.clientX, e.clientY)
 
-    if (this.#view.scale < this.#fit * 0.95) this.flyTo(wx, wy, this.#fit)
-    else this.flyTo(this.#placement.width / 2, this.#placement.height / 2, this.#min)
+    const reading = this.#limit(Math.max(1, this.#fit * 1.6))
+
+    this.flyTo(wx, wy, this.#view.scale < reading * 0.95 ? reading : this.#fit)
   }
 
   #wheel(e: WheelEvent) {
@@ -408,11 +471,18 @@ export class BracketCamera {
     this.#moving()
     const { scale, x, y } = this.#view
 
+    // Line and page wheels report in their own units.
+    const unit =
+      e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? this.#vh : 1
+
+    const dx = e.deltaX * unit
+    const dy = e.deltaY * unit
+
     if (e.ctrlKey || e.metaKey) {
-      // Trackpad pinch arrives as a ctrl-wheel.
+      // Trackpad pinch arrives as a ctrl-wheel, except in Safari.
       const { wx, wy } = this.#toWorld(e.clientX, e.clientY)
       const rect = this.#host.getBoundingClientRect()
-      const next = this.#limit(scale * Math.exp(-e.deltaY * 0.01))
+      const next = this.#limit(scale * Math.exp(-dy * 0.01))
       this.#set(
         this.#clamp({
           scale: next,
@@ -421,13 +491,50 @@ export class BracketCamera {
         }),
       )
     } else {
-      const sideways = e.shiftKey && e.deltaX === 0
-      this.#set(
-        this.#clamp({ scale, x: x - (sideways ? e.deltaY : e.deltaX), y: y - (sideways ? 0 : e.deltaY) }),
-      )
+      const sideways = e.shiftKey && dx === 0
+      this.#set(this.#clamp({ scale, x: x - (sideways ? dy : dx), y: y - (sideways ? 0 : dy) }))
     }
 
     this.#settle()
+  }
+
+  /**
+   * Desktop Safari's trackpad pinch zooms around the gesture point. On iOS the same fingers are also
+   * pointers, which already drive the pinch, so the gesture events only stop page zoom there.
+   */
+  #safariGesture(e: Event) {
+    e.preventDefault()
+
+    if (this.#pointers.size) return
+    // SAFETY: Safari dispatches gesture* events as GestureEvents, which carry these fields.
+    const g = e as Event & { scale: number; clientX: number; clientY: number }
+    const rect = this.#host.getBoundingClientRect()
+    const cx = Number.isFinite(g.clientX) ? g.clientX : rect.left + this.#vw / 2
+    const cy = Number.isFinite(g.clientY) ? g.clientY : rect.top + this.#vh / 2
+
+    if (e.type === 'gesturestart') {
+      this.#stop()
+      this.#moving()
+      this.#trackpad = { scale: this.#view.scale, ...this.#toWorld(cx, cy) }
+
+      return
+    }
+
+    const start = this.#trackpad
+
+    if (!start) return
+
+    if (e.type === 'gestureend') {
+      this.#trackpad = null
+      this.#bounce()
+
+      return
+    }
+
+    const scale = this.#limit(start.scale * g.scale)
+    this.#set(
+      this.#clamp({ scale, x: cx - rect.left - start.wx * scale, y: cy - rect.top - start.wy * scale }),
+    )
   }
 
   #bounce() {
@@ -450,16 +557,38 @@ export class BracketCamera {
 }
 
 /**
- * Places the world for the first paint: the whole first-round column fits the visible height, never
- * closer than full size or farther than the floor. A sheet shorter than the view sits at the top, like a
- * draw on paper. It must stay self-contained, because the server inlines its source so the sheet paints
- * at this position before hydration.
+ * Places the world for the first paint. A reload or Back paints the view the sheet saved on this
+ * history entry as `ksBracketCamera`; otherwise the whole first-round column fits the visible height,
+ * never closer than full size or farther than the floor. A sheet shorter than the view sits at the top,
+ * like a draw on paper. It must stay self-contained, because the server inlines its source so the sheet
+ * paints at this position before hydration.
  */
-function placeCamera(host: HTMLElement, p: CameraPlacement): CameraView {
+function placeCamera(host: HTMLElement, p: CameraPlacement, max: number): CameraView {
   const vw = host.clientWidth
   const vh = host.clientHeight - p.inset
+  const min = Math.min(1, Math.max(p.floor, Math.min(vw / p.width, vh / p.height)))
+  const state: unknown = window.history.state
+  const saved = state instanceof Object && 'ksBracketCamera' in state ? state.ksBracketCamera : null
+
+  const restored =
+    saved instanceof Object &&
+    'scale' in saved &&
+    'x' in saved &&
+    'y' in saved &&
+    [saved.scale, saved.x, saved.y].every((n) => Number.isFinite(n)) &&
+    Number(saved.scale) > 0
+      ? { scale: Math.min(max, Math.max(min, Number(saved.scale))), x: Number(saved.x), y: Number(saved.y) }
+      : null
+
   const scale = Math.min(1, Math.max(p.floor, Math.min(vh / p.height, 1)))
-  const view = clampView({ scale, x: vw / 2 - p.x * scale, y: p.inset + vh / 2 - p.y * scale }, vw, vh, p)
+
+  const view = clampView(
+    restored ?? { scale, x: vw / 2 - p.x * scale, y: p.inset + vh / 2 - p.y * scale },
+    vw,
+    vh,
+    p,
+  )
+
   const world = host.firstElementChild
 
   if (world instanceof HTMLElement)

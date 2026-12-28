@@ -29,13 +29,8 @@ const RAIL_HEIGHT = 44
 /** Pair names stay drawn down to this zoom. */
 const FLOOR = 0.5
 
+/** The camera's first placement reads the saved view from here, before hydration. */
 const HISTORY_FIELD = 'ksBracketCamera'
-
-const SavedView = v.strictObject({
-  scale: v.pipe(v.number(), v.finite(), v.minValue(0.1), v.maxValue(4)),
-  x: v.pipe(v.number(), v.finite()),
-  y: v.pipe(v.number(), v.finite()),
-})
 
 /**
  * The bracket as one zoomable sheet that fills the space it is given. It opens on the round being
@@ -113,13 +108,12 @@ export function BracketSheet({
     const element = host.current!
     const instance = new BracketCamera(element, world.current!, placement, onChange, saveView)
     camera.current = instance
-    const saved = savedView()
 
-    if (saved) instance.restore(saved)
-
-    // Keyboard focus on a card off screen brings it into view.
+    // Keyboard focus on a card off screen brings it into view. Pointer focus does not, or a press on a
+    // partly visible card would start a flight under the drag.
     const reveal = (event: FocusEvent) => {
-      const slot = event.target instanceof Element ? event.target.closest('[id^="slot-"]') : null
+      if (!(event.target instanceof Element) || !event.target.matches(':focus-visible')) return
+      const slot = event.target.closest('[id^="slot-"]')
       const box = slot ? boxes.current.get(Number(slot.id.slice(5))) : undefined
 
       if (box && !instance.shows(box.x, box.y, SHEET.cardWidth, SHEET.pitch))
@@ -140,6 +134,8 @@ export function BracketSheet({
 
     if (!box || !camera.current) return
     camera.current.flyTo(box.x + SHEET.cardWidth / 2, box.y + SHEET.label + SHEET.card / 2)
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     document
       .querySelector(`#slot-${slotNumber} [data-card]`)
       ?.animate([{ boxShadow: '0 0 0 3px var(--a-amber)' }, { boxShadow: '0 0 0 0 transparent' }], 1600)
@@ -185,7 +181,8 @@ export function BracketSheet({
                 d={edgePath(layout.boxes.get(from)!, layout.boxes.get(to)!)}
                 fill="none"
                 strokeWidth={1.5}
-                className="stroke-input"
+                // Dark's input edge is as dim as a surface, so connectors get their own 3:1 step there.
+                className="stroke-[light-dark(var(--c-input-edge),oklch(48%_0.015_158))]"
               />
             ))}
           </svg>
@@ -286,17 +283,6 @@ function edgePath(a: Readonly<{ x: number; y: number }>, b: Readonly<{ x: number
   const elbow = end + SHEET.gutter / 2
 
   return `M${a.x} ${ya}H${elbow}V${yb}H${end}`
-}
-
-/**
- * The view saved on the current history entry. History state survives Back and reload but not a
- * fresh link, which is when the sheet should open where play is. React Router keeps its own fields.
- */
-function savedView(): CameraView | null {
-  const state: unknown = window.history.state
-  const parsed = v.safeParse(v.object({ [HISTORY_FIELD]: SavedView }), state)
-
-  return parsed.success ? parsed.output[HISTORY_FIELD] : null
 }
 
 function saveView(view: CameraView) {
