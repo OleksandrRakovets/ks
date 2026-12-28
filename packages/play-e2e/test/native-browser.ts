@@ -138,6 +138,7 @@ export async function nativeBrowser() {
     try {
       await close()
     } catch (cleanupError) {
+      // oxlint-disable-next-line preserve-caught-error -- AggregateError keeps both errors.
       throw new AggregateError([failure, cleanupError], 'Native Chromium launch and cleanup failed')
     }
 

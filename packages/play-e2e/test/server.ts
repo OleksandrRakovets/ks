@@ -81,6 +81,7 @@ export async function startServer(): Promise<E2EServer> {
     try {
       await close()
     } catch (cleanupError) {
+      // oxlint-disable-next-line preserve-caught-error -- AggregateError keeps both errors.
       throw new AggregateError([error, cleanupError], 'E2E server startup and cleanup failed')
     }
 

@@ -24,6 +24,7 @@ try {
   try {
     execFileSync('sudo', ['-n', cli, 'install-deps', name], { stdio: 'inherit' })
   } catch (installError) {
+    // oxlint-disable-next-line preserve-caught-error -- AggregateError keeps both errors.
     throw new AggregateError(
       [error, installError],
       `Run \`sudo ${cli} install-deps ${name}\` once on this machine, then retry.`,
