@@ -120,8 +120,7 @@ export default defineConfig({
     '@nkzw/no-instanceof': 'off',
     // Tournament code still relies on indexed assertions: BIL-206.
     'typescript/no-non-null-assertion': 'off',
-
-    // Preset rules with findings, each evaluated in its own commit.
+    // XState typing still needs narrowing casts, each with a SAFETY comment.
     'typescript/no-unsafe-type-assertion': 'off',
   },
   overrides: [
