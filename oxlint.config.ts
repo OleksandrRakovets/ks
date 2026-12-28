@@ -95,7 +95,6 @@ export default defineConfig({
     // Preset rules with findings, each evaluated in its own commit.
     '@nkzw/no-instanceof': 'off',
     curly: 'off',
-    eqeqeq: 'off',
     'import/consistent-type-specifier-style': 'off',
     'import/no-duplicates': 'off',
     'import/no-namespace': 'off',

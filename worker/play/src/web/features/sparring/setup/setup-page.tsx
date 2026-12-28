@@ -45,7 +45,7 @@ export function SparringSetupPage(props: {
   const normalizedSeatBName = safeNormalizeDisplayName(seatBName)
 
   const canShowSettings =
-    normalizedSeatAName != null && normalizedSeatBName != null && normalizedSeatAName !== normalizedSeatBName
+    normalizedSeatAName !== null && normalizedSeatBName !== null && normalizedSeatAName !== normalizedSeatBName
 
   const suggestionsA = useMemo(
     () => recentPlayerSuggestions(recentPlayers, seatBName),
@@ -91,8 +91,8 @@ export function SparringSetupPage(props: {
           suggestionsB={suggestionsB}
           onSeatANameChange={handleSeatANameChange}
           onSeatBNameChange={handleSeatBNameChange}
-          isSeatANameInvalid={seatAName.trim() !== '' && normalizedSeatAName == null}
-          isSeatBNameInvalid={seatBName.trim() !== '' && normalizedSeatBName == null}
+          isSeatANameInvalid={seatAName.trim() !== '' && normalizedSeatAName === null}
+          isSeatBNameInvalid={seatBName.trim() !== '' && normalizedSeatBName === null}
         />
 
         {canShowSettings ? (

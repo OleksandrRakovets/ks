@@ -95,9 +95,9 @@ export function evaluateBracket(
   }
 
   function seeded(seed: number): ResolvedSlotSide {
-    const entrantId = seeds[seed - 1]
+    const entrantId = seeds[seed - 1] ?? null
 
-    return entrantId != null ? { kind: 'entrant', entrantId, seed } : { kind: 'bye' }
+    return entrantId !== null ? { kind: 'entrant', entrantId, seed } : { kind: 'bye' }
   }
 
   const slots = template.slots.map(({ initialSeeds, winnerTo, loserTo, ...slot }): EvaluatedBracketSlot => {

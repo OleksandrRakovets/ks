@@ -23,7 +23,8 @@ export function projectPublicTournament(
   const slots = (evaluated.bracket?.slots ?? []).map(({ slotNumber, roundKey, status, sides, winnerSide }) => {
     const { winnerTo, loserTo } = template.slots[slotNumber - 1]!
     const row = tournament.matches.find((match) => match.slotNumber === slotNumber)
-    const liveScore = row?.liveMatchId != null ? (scores.get(row.liveMatchId) ?? null) : null
+    const liveMatchId = row?.liveMatchId ?? null
+    const liveScore = liveMatchId !== null ? (scores.get(liveMatchId) ?? null) : null
 
     return {
       slotNumber,

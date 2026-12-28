@@ -571,7 +571,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!decision.ok) return decision
 
-      if (liveMatchId != null) {
+      if (liveMatchId !== undefined) {
         // The guarded result write replaces the usual discard hook, which clears the start time.
         const withoutReset = { ...deps }
         delete withoutReset.onMatchDiscarded
@@ -658,7 +658,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
     const scores = new Map<MatchId, MatchScoreProjection>()
     await Promise.all(
       snapshot.matches.map(async (row) => {
-        if (row.liveMatchId == null || row.resultSource) return
+        if (row.liveMatchId === null || row.resultSource) return
         const room = await deps.matchRoomClient(row.liveMatchId).getScore()
 
         if (room._tag !== 'discarded') scores.set(row.liveMatchId, room.score)

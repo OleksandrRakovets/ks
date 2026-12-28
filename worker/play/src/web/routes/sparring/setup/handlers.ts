@@ -98,15 +98,15 @@ export async function createSetupMatch({
     throwInvalidSetup()
   }
 
-  if (matchTargetFrames == null) {
+  if (matchTargetFrames === null) {
     throwInvalidSetup()
   }
 
-  if (targetA == null || targetB == null) {
+  if (targetA === null || targetB === null) {
     throwInvalidSetup()
   }
 
-  if (profile.rackRollover && rackRollover == null) {
+  if (profile.rackRollover && rackRollover === null) {
     throwInvalidSetup()
   }
 
@@ -216,7 +216,7 @@ function stringFormValue(form: FormData, key: string): string {
 }
 
 function parsePositiveInt(raw: FormDataEntryValue | null): number | null {
-  if (raw == null || raw === '') return null
+  if (raw === null || raw === '') return null
   const parsed = Number(raw)
 
   if (!Number.isInteger(parsed) || parsed <= 0) return null

@@ -102,7 +102,7 @@ export function useLiveSlots<Slot extends TournamentSlot>(
     if (overrides.source !== slots || overrides.scores.size === 0) return slots
 
     return slots.map((slot) => {
-      const entry = slot.liveMatchId != null ? overrides.scores.get(slot.liveMatchId) : undefined
+      const entry = slot.liveMatchId !== null ? overrides.scores.get(slot.liveMatchId) : undefined
 
       return entry?.status === 'active'
         ? { ...slot, liveScore: entry.score, framesWonBySeat: entry.score.framesWonBySeat }
@@ -113,6 +113,6 @@ export function useLiveSlots<Slot extends TournamentSlot>(
 
 function liveMatchIds(slots: readonly TournamentSlot[]): readonly MatchId[] {
   return slots.flatMap((slot) =>
-    slot.liveMatchId != null && slot.resultSource === null ? [slot.liveMatchId] : [],
+    slot.liveMatchId !== null && slot.resultSource === null ? [slot.liveMatchId] : [],
   )
 }
