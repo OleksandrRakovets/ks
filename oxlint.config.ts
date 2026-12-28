@@ -119,7 +119,6 @@ export default defineConfig({
     'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
     'unicorn/catch-error-name': 'off',
-    'unicorn/prefer-string-raw': 'off',
   },
   overrides: [
     {

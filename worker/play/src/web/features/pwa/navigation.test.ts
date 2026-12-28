@@ -51,7 +51,7 @@ describe('navigation cookie', () => {
       '//evil.example/',
       '/prefix/..//evil.example/',
       '/%2e%2e//evil.example/',
-      '/\\evil.example/',
+      String.raw`/\evil.example/`,
       '/\n/evil.example/',
       '/\t/evil.example/',
       'javascript:alert(1)',
