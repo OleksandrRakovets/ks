@@ -2,12 +2,19 @@ import type { PublicTournamentView } from '@ks/application'
 import type { Seat, TournamentEntrantId } from '@ks/core'
 import type { GameKey } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
 import { presentMatchCard } from '@/features/sparring/matches/match-card-presentation'
 import { matchUrl } from '@/features/sparring/urls'
-import { placeLabel, type SlotPhase, slotPhase, type TournamentSlot } from '@/features/tournament/presentation'
+import {
+  placeLabel,
+  SHEET,
+  type SlotPhase,
+  slotPhase,
+  type TournamentSlot,
+} from '@/features/tournament/presentation'
 import { useRootLocale, useTranslator } from '@/root'
 
 export type Entrant = PublicTournamentView['entrants'][number]
@@ -19,45 +26,136 @@ export type SlotCardContext = Readonly<{
 }>
 
 /**
- * One bracket slot. State reads from the card itself: a table badge while live, bold
+ * One bracket slot in a list. State reads from the card itself: a table badge while live, bold
  * and muted scores when finished, source hints while waiting; the phase word is only for screen
- * readers. Names take one line and truncate, with the full label in `title`. The list variant shows
- * every route; the tree variant has the fixed `TREE_CARD_WIDTH` and `TREE_CARD_HEIGHT` and shows only routes that leave its
- * band, because connector lines already draw the rest.
+ * readers. Names take one line and truncate, with the full label in `title`.
  */
-export function SlotCard({
-  slot,
-  context,
-  variant,
-  crossBand,
-}: {
-  slot: TournamentSlot
-  context: SlotCardContext
-  variant: 'list' | 'tree'
-  crossBand?: (slotNumber: number) => boolean
-}) {
+export function SlotCard({ slot, context }: { slot: TournamentSlot; context: SlotCardContext }) {
   const t = useTranslator()
   const phase = slotPhase(slot)
-  const locale = useRootLocale()
-  const tree = variant === 'tree'
-
   const scores = scoreFor(slot, phase, context.gameKey)
-
-  const link =
-    slot.liveMatchId !== null && (phase === 'live' || slot.resultSource === 'live') ? slot.liveMatchId : null
 
   const chips = [
     { to: slot.winnerTo, loser: false },
     { to: slot.loserTo, loser: true },
-  ].filter(({ to, loser }) => {
-    if (phase === 'bye' && loser) return false
+  ].filter(({ loser }) => !(phase === 'bye' && loser))
 
-    if (!tree) return true
+  return (
+    <article
+      aria-label={`#${slot.slotNumber} ${t(keys.tournament.rounds[slot.roundKey])}`}
+      className={cn(
+        'flex flex-col gap-1.5 rounded-[0.75em] border border-border bg-card px-3.5 py-2.5 text-base leading-6',
+        phase === 'bye' && 'bg-transparent',
+      )}
+    >
+      <header className="flex h-6 shrink-0 items-center gap-[0.5em] text-muted-foreground">
+        <MatchLabel slot={slot} phase={phase} gameKey={context.gameKey} />
+        <span className="sr-only">{t(keys.tournament.slotStatus[phase])}</span>
+        <span className="ml-auto flex shrink-0 items-center gap-1">
+          {chips.map(({ to, loser }) => (
+            <DestinationChip key={loser ? 'loser' : 'winner'} to={to} loser={loser} onJump={context.onJump} />
+          ))}
+        </span>
+      </header>
 
-    return to.kind === 'slot' ? (crossBand?.(to.slot) ?? false) : loser
-  })
+      <div className="grid grid-cols-[1.25em_minmax(0,1fr)_auto] grid-rows-[auto_auto] items-baseline gap-x-[0.375em] gap-y-1">
+        {(['A', 'B'] as const).map((seat) => (
+          <SideRow
+            key={seat}
+            slot={slot}
+            seat={seat}
+            phase={phase}
+            score={scores?.score[seat]}
+            frame={scores?.frame?.[seat]}
+            context={context}
+          />
+        ))}
+      </div>
 
-  const matchLabel = (
+      {slot.resultSource === 'manual' ? <ManualResult slot={slot} /> : null}
+    </article>
+  )
+}
+
+/**
+ * One slot on the bracket sheet, at the sheet's fixed size so connectors meet card centres: a number
+ * line, the card, and a line with the routes no connector draws. The sheet zooms, so its text may be
+ * smaller than 16px.
+ */
+export function SheetCard({
+  slot,
+  context,
+  waitingForTable,
+  drawn,
+  style,
+}: {
+  slot: TournamentSlot
+  context: SlotCardContext
+  waitingForTable: boolean
+  /** Whether a connector already shows the route to this slot. */
+  drawn: (slotNumber: number) => boolean
+  style: CSSProperties
+}) {
+  const t = useTranslator()
+  const phase = slotPhase(slot)
+  const scores = scoreFor(slot, phase, context.gameKey)
+
+  const routes = [
+    { to: slot.winnerTo, loser: false },
+    { to: slot.loserTo, loser: true },
+  ].filter(({ to }) => phase !== 'bye' && (to.kind === 'place' || !drawn(to.slot)))
+
+  return (
+    <article
+      id={`slot-${slot.slotNumber}`}
+      aria-label={`#${slot.slotNumber} ${t(keys.tournament.rounds[slot.roundKey])}`}
+      style={{ ...style, width: SHEET.cardWidth }}
+      className="absolute flex flex-col"
+    >
+      <header className="flex h-[18px] items-center gap-1.5 text-[12px] leading-4 whitespace-nowrap text-muted-foreground">
+        <MatchLabel slot={slot} phase={phase} gameKey={context.gameKey} />
+        <span className="sr-only">{t(keys.tournament.slotStatus[phase])}</span>
+        {waitingForTable ? <span className="ml-auto">{t(keys.tournament.sheet.waitingForTable)}</span> : null}
+      </header>
+      <div
+        data-card
+        className={cn(
+          'grid h-[52px] grid-cols-[22px_minmax(0,1fr)_auto] grid-rows-[24px_24px] items-baseline gap-x-1 rounded-lg border border-border bg-card py-px pr-2 text-[14px] leading-5 [&>span]:mt-0.5',
+          phase === 'live' && 'border-primary ring-1 ring-primary',
+          phase === 'bye' && 'border-dashed bg-transparent',
+          phase === 'waiting' && 'bg-card/45',
+        )}
+      >
+        {(['A', 'B'] as const).map((seat) => (
+          <SideRow
+            key={seat}
+            slot={slot}
+            seat={seat}
+            phase={phase}
+            score={scores?.score[seat]}
+            frame={scores?.frame?.[seat]}
+            context={context}
+          />
+        ))}
+      </div>
+      <p className="flex h-[14px] items-center gap-2 pl-[26px] text-[11px] leading-[14px] whitespace-nowrap text-muted-foreground">
+        {routes.map(({ to, loser }) => (
+          <Route key={loser ? 'loser' : 'winner'} to={to} loser={loser} onJump={context.onJump} />
+        ))}
+      </p>
+    </article>
+  )
+}
+
+/** The slot number, linked to its Live Match when there is one, and the table while it is played. */
+function MatchLabel({ slot, phase, gameKey }: { slot: TournamentSlot; phase: SlotPhase; gameKey: GameKey }) {
+  const t = useTranslator()
+  const locale = useRootLocale()
+
+  const link =
+    slot.liveMatchId !== null && (phase === 'live' || slot.resultSource === 'live') ? slot.liveMatchId : null
+
+  const label = (
     <>
       <span
         className={cn(
@@ -79,66 +177,55 @@ export function SlotCard({
     </>
   )
 
+  if (link === null) return label
+
   return (
-    <article
-      id={`slot-${variant}-${slot.slotNumber}`}
-      aria-label={`#${slot.slotNumber} ${t(keys.tournament.rounds[slot.roundKey])}`}
-      style={tree ? { width: TREE_CARD_WIDTH, height: TREE_CARD_HEIGHT } : undefined}
-      className={cn(
-        'flex scroll-mt-32 flex-col rounded-[0.75em] border border-border bg-card',
-        tree ? 'justify-center px-2 text-xs leading-[18px]' : 'gap-1.5 px-3.5 py-2.5 text-base leading-6',
-        phase === 'bye' && 'bg-transparent',
-      )}
+    <Link
+      className="flex min-w-0 items-center gap-[0.5em] rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      to={matchUrl(gameKey, link, locale)}
     >
-      <header className="flex h-6 shrink-0 items-center gap-[0.5em] text-muted-foreground">
-        {link !== null ? (
-          <Link
-            className="flex h-6 min-w-0 items-center gap-[0.5em] rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            to={matchUrl(context.gameKey, link, locale)}
-          >
-            {matchLabel}
-          </Link>
-        ) : (
-          matchLabel
-        )}
-        <span className="sr-only">{t(keys.tournament.slotStatus[phase])}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-1">
-          {chips.map(({ to, loser }) => (
-            <DestinationChip key={loser ? 'loser' : 'winner'} to={to} loser={loser} onJump={context.onJump} />
-          ))}
-        </span>
-      </header>
-
-      {/* Three 24px rows keep tree controls clickable without overlapping adjacent targets. */}
-      <div
-        className={cn(
-          'grid grid-cols-[1.25em_minmax(0,1fr)_auto] items-baseline gap-x-[0.375em]',
-          tree ? 'grid-rows-[24px_24px] [&>span]:mt-0.5' : 'grid-rows-[auto_auto] gap-y-1',
-        )}
-      >
-        {(['A', 'B'] as const).map((seat) => (
-          <SideRow
-            key={seat}
-            slot={slot}
-            seat={seat}
-            phase={phase}
-            score={scores?.score[seat]}
-            frame={scores?.frame?.[seat]}
-            context={context}
-          />
-        ))}
-      </div>
-
-      {!tree && slot.resultSource === 'manual' ? <ManualResult slot={slot} /> : null}
-    </article>
+      {label}
+    </Link>
   )
 }
 
-/** Header, two one-line sides, padding and border; every tree card has it, so connectors meet card centres. */
-export const TREE_CARD_HEIGHT = 75
+/** A sheet card's route line entry: where the winner or loser goes. */
+function Route({
+  to,
+  loser,
+  onJump,
+}: {
+  to: TournamentSlot['winnerTo']
+  loser: boolean
+  onJump: (slotNumber: number) => void
+}) {
+  const t = useTranslator()
 
-/** Five columns share 1376px of content after four 25.5px connector gutters. */
-export const TREE_CARD_WIDTH = 254.8
+  if (to.kind === 'place')
+    return (
+      <span>
+        {t(loser ? keys.tournament.sheet.loserPlace : keys.tournament.sheet.winnerPlace, {
+          place: placeLabel(to.place),
+        })}
+      </span>
+    )
+
+  return (
+    <button
+      type="button"
+      onClick={() => onJump(to.slot)}
+      title={t(loser ? keys.tournament.destination.loser : keys.tournament.destination.winner, {
+        slot: to.slot,
+      })}
+      className={cn(
+        'rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+        loser && 'text-info',
+      )}
+    >
+      {t(loser ? keys.tournament.sheet.loserTo : keys.tournament.sheet.winnerTo, { slot: to.slot })}
+    </button>
+  )
+}
 
 function ManualResult({ slot }: { slot: TournamentSlot }) {
   const t = useTranslator()

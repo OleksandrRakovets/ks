@@ -44,56 +44,90 @@ export function currentRound(
   return playing ?? waiting ?? ordered.at(-1)!
 }
 
-export type TreeLayout = Readonly<{
-  columns: number
-  rows: Readonly<{ top: number; bottom: number }>
-  positions: ReadonlyMap<number, Readonly<{ column: number; row: number; group: 'top' | 'bottom' }>>
+/** World-space geometry of the bracket sheet, in CSS pixels at zoom 1. */
+export const SHEET = {
+  cardWidth: 252,
+  /** Room between columns for connector elbows. */
+  gutter: 44,
+  /** One first-round row: number line, card and route line. */
+  pitch: 84,
+  label: 18,
+  card: 52,
+  padding: 16,
+  heading: 34,
+} as const
+
+export type SheetLayout = Readonly<{
+  width: number
+  height: number
+  /** Top-left corner of each slot's block, which starts with its number line. */
+  boxes: ReadonlyMap<number, Readonly<{ x: number; y: number }>>
+  columns: ReadonlyArray<Readonly<{ roundKey: BracketRoundKey; section: BracketSection; x: number }>>
   edges: ReadonlyArray<Readonly<{ from: number; to: number }>>
 }>
 
+type BracketRoundKey = BracketTemplateView['rounds'][number]['roundKey']
+
+type BracketSection = BracketTemplateView['rounds'][number]['section']
+
 /**
- * Lays the bracket out left to right: the upper bracket and playoff share the top band and the lower
- * bracket flows below it, one column per round. Rows are fractional card positions, so a slot sits
- * level with the mean of the slots that feed it. Only winner routes inside one band get connector
- * lines; drops between bands are shown on the cards instead.
+ * Lays the bracket out as TournamentService's classic sheet: the first round in the middle, the upper
+ * bracket and playoff flowing right and the lower bracket flowing left, one column per round. A slot
+ * sits level with the mean of the slots on its own side that feed it; a lower slot fed only by the
+ * first round sits level with the pair whose losers it takes. The sheet is as tall as the first round.
+ * Only those feeds get connectors; routes between sides are written under the cards.
  */
-export function treeLayout(template: Pick<BracketTemplateView, 'rounds' | 'slots'>): TreeLayout {
-  const groupOf = (section: string) => (section === 'lower' ? 'bottom' : 'top')
-  const sectionOf = new Map(template.slots.map((s) => [s.slotNumber, s.section]))
+export function sheetLayout(template: Pick<BracketTemplateView, 'rounds' | 'slots'>): SheetLayout {
+  const side = (slotNumber: number) => (template.slots[slotNumber - 1].section === 'lower' ? 'L' : 'U')
   const feeders = new Map<number, Array<number>>()
+
+  for (const slot of template.slots)
+    for (const to of [slot.winnerTo, slot.loserTo])
+      if (to.kind === 'slot') feeders.set(to.slot, [...(feeders.get(to.slot) ?? []), slot.slotNumber])
+
+  const grid = new Map<number, { column: number; row: number }>()
   const edges: Array<{ from: number; to: number }> = []
+  const rounds = [...template.rounds].sort((a, b) => a.roundOrder - b.roundOrder)
 
-  for (const slot of template.slots) {
-    const to = slot.winnerTo
+  for (const round of rounds)
+    for (const [index, n] of round.slotNumbers.entries()) {
+      const all = feeders.get(n) ?? []
+      const same = all.filter((f) => side(f) === side(n))
+      const drawn = same.length ? same : all
 
-    if (to.kind === 'slot' && groupOf(sectionOf.get(to.slot)!) === groupOf(slot.section)) {
-      feeders.set(to.slot, [...(feeders.get(to.slot) ?? []), slot.slotNumber])
-      edges.push({ from: slot.slotNumber, to: to.slot })
-    }
-  }
+      if (!drawn.length) {
+        grid.set(n, { column: 0, row: index })
+        continue
+      }
 
-  const positions = new Map<number, { column: number; row: number; group: 'top' | 'bottom' }>()
-  const next = { top: 0, bottom: 0 }
-  let columns = 0
+      const placed = drawn.map((f) => grid.get(f)!)
+      const columns = placed.map((p) => p.column)
 
-  for (const round of [...template.rounds].sort((a, b) => a.roundOrder - b.roundOrder)) {
-    const group = groupOf(round.section)
-    // The lower bracket starts one column in, under the round whose losers it receives.
-    const base = group === 'bottom' ? 1 : 0
+      grid.set(n, {
+        column: side(n) === 'L' ? Math.min(...columns) - 1 : Math.max(...columns) + 1,
+        row: placed.reduce((sum, p) => sum + p.row, 0) / placed.length,
+      })
 
-    const column = Math.max(
-      base,
-      ...round.slotNumbers.flatMap((n) => (feeders.get(n) ?? []).map((f) => positions.get(f)!.column + 1)),
-    )
-
-    for (const n of round.slotNumbers) {
-      const rows = (feeders.get(n) ?? []).map((f) => positions.get(f)!.row)
-      const row = rows.length ? rows.reduce((a, b) => a + b, 0) / rows.length : next[group]++
-      positions.set(n, { column, row, group })
+      for (const from of drawn) edges.push({ from, to: n })
     }
 
-    columns = Math.max(columns, column + 1)
-  }
+  const first = Math.min(...[...grid.values()].map((p) => p.column))
+  const last = Math.max(...[...grid.values()].map((p) => p.column))
+  const x = (column: number) => SHEET.padding + (column - first) * (SHEET.cardWidth + SHEET.gutter)
 
-  return { columns, rows: next, positions, edges }
+  const boxes = new Map(
+    [...grid].map(([n, p]) => [n, { x: x(p.column), y: SHEET.heading + p.row * SHEET.pitch }]),
+  )
+
+  return {
+    width: x(last) + SHEET.cardWidth + SHEET.padding,
+    height: SHEET.heading + rounds[0].slotNumbers.length * SHEET.pitch,
+    boxes,
+    columns: rounds.map((r) => ({
+      roundKey: r.roundKey,
+      section: r.section,
+      x: x(grid.get(r.slotNumbers[0])!.column),
+    })),
+    edges,
+  }
 }
