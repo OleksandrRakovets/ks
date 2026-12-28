@@ -30,6 +30,7 @@
     "src/*.ts",
     "src/web/server/context.server.ts",
     "src/web/features/access-gate/superadmin-access.ts",
-    "../../do/match-room/src/**/*"
+    "../../do/match-room/src/**/*",
+    "../../do/tournament-live/src/**/*"
   ]
 }

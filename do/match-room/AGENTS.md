@@ -29,6 +29,7 @@ MatchRoom owns serialized active/finalizing execution and per-match SQLite. For 
 ## Durable Authority
 
 - MatchRoom SQLite owns Accepted Commands and outcomes, their monotonic sequence, complete Protocol entries, executable aggregate checkpoints, the compact score projection, and active/finalizing/discarded status.
+- A tournament Match stores its tournament ID at creation; it never changes, and sparring stores none. After a new acceptance the room publishes the compact score to that tournament's [TournamentLive](../tournament-live/AGENTS.md) under `waitUntil`.
 - Creation stores checkpoint `0`. Every Accepted Command atomically stores its receipt, checkpoint, complete Protocol entries, and updated Match header at the next positive sequence. A rejected command stores only its receipt.
 - `previousCheckpointSeq` identifies the prior aggregate checkpoint. A Correction follows any Correction-only links behind its target, restores the effective predecessor, and stores that predecessor on its new checkpoint.
 - Correction lookup follows checkpoint links and reads only the target Command and its Protocol batch. Do not recover Correction state by replaying Accepted Commands.

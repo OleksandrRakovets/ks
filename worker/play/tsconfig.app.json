@@ -27,5 +27,10 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src", ".react-router/types/**/*", "../../do/match-room/src/**/*"]
+  "include": [
+    "src",
+    ".react-router/types/**/*",
+    "../../do/match-room/src/**/*",
+    "../../do/tournament-live/src/**/*"
+  ]
 }

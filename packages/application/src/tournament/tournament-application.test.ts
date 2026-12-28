@@ -35,7 +35,7 @@ test('the public read carries no organizer-only fields', async () => {
   expect(tournament.slots[1]?.liveScore).not.toBeNull()
   expect(tournament.readySlotNumbers).toEqual([3, 4])
 
-  for (const field of ['dispatchQueue', 'revision', 'drawSeeds']) expect(tournament).not.toHaveProperty(field)
+  for (const field of ['dispatchQueue', 'drawSeeds']) expect(tournament).not.toHaveProperty(field)
 
   for (const slot of tournament.slots)
     for (const field of [
@@ -280,6 +280,7 @@ async function setup(clock: Clock = new FixedClock(new Date(createdAt), 'Europe/
   }
 
   const store: Pick<TournamentStorage, keyof TournamentStorage> = {
+    readHead: unused,
     create: async (record) => {
       snapshot = { ...record, entrants: [], matches: [] }
     },

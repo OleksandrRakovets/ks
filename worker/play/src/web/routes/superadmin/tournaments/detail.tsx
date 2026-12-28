@@ -30,7 +30,8 @@ export async function action({ params, request, context }: Route.ActionArgs) {
 
 export default function SuperadminTournament() {
   const { tournament, now, origin } = useLoaderData<typeof loader>()
-  const slots = useLiveSlots(tournament.slots, tournament.status === 'active')
+  // The console's elapsed and wait times come from the loader's clock, so it keeps reloading each minute.
+  const slots = useLiveSlots(tournament, 'full')
 
   return (
     <main className="flex flex-col gap-6">

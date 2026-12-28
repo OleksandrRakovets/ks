@@ -20,6 +20,8 @@ export default defineConfig({
     exports: {
       // Created by Wrangler's `new_sqlite_classes` migration (tag v1); the storage must stay `sqlite`.
       MatchRoom: exports.durableObject({ storage: 'sqlite' }),
+      // Stores nothing; `sqlite` is the only backend for new classes.
+      TournamentLive: exports.durableObject({ storage: 'sqlite' }),
     },
     env: {
       SUPERADMIN_ACCESS_TEAM_DOMAIN: bindings.text('https://play-ua.cloudflareaccess.com'),

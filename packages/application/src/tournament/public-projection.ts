@@ -5,26 +5,29 @@ import {
   type MatchScoreProjection,
   sortReadySlotsForDispatch,
 } from '@ks/competition/definitions'
-import type { MatchId } from '@ks/core'
+import type { MatchId, NonNegativeInteger } from '@ks/core'
 import { registry } from '@ks/gameplay/definitions'
 import type { SupportedLocale } from '@ks/i18n'
 
 import type { TournamentSnapshot } from './storage/records'
 
+export type LiveScore = Readonly<{ score: MatchScoreProjection; latestSeq: NonNegativeInteger }>
+
 export function projectPublicTournament(
   tournament: TournamentSnapshot,
   evaluated: EvaluatedTournament,
   locale: SupportedLocale,
-  scores: ReadonlyMap<MatchId, MatchScoreProjection>,
+  scores: ReadonlyMap<MatchId, LiveScore>,
 ) {
-  const { tournamentId, title, gameKey, entrantMode, bracketFormat, status, drawSeeds } = tournament
+  const { tournamentId, revision, title, gameKey, entrantMode, bracketFormat, status, drawSeeds } = tournament
   const template = getBracketTemplate(bracketFormat)
 
   const slots = (evaluated.bracket?.slots ?? []).map(({ slotNumber, roundKey, status, sides, winnerSide }) => {
     const { winnerTo, loserTo } = template.slots[slotNumber - 1]!
     const row = tournament.matches.find((match) => match.slotNumber === slotNumber)
     const liveMatchId = row?.liveMatchId ?? null
-    const liveScore = liveMatchId !== null ? (scores.get(liveMatchId) ?? null) : null
+    const live = liveMatchId !== null ? scores.get(liveMatchId) : undefined
+    const liveScore = live?.score ?? null
 
     return {
       slotNumber,
@@ -35,6 +38,8 @@ export function projectPublicTournament(
       winnerTo,
       loserTo,
       liveScore,
+      // Orders this score against the ones the live feed pushes.
+      liveSeq: live?.latestSeq ?? null,
       liveMatchId: row?.liveMatchId ?? null,
       tableLabel: row?.tableLabel ?? null,
       resultSource: row?.resultSource ?? null,
@@ -57,6 +62,7 @@ export function projectPublicTournament(
 
   return {
     tournamentId,
+    revision,
     title,
     gameKey,
     gameTitle: registry[gameKey].meta.title[locale],

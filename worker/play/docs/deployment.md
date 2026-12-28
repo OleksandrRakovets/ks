@@ -52,7 +52,7 @@ Only a successful empty result clears the window. Discarded Matches need no arch
 
 Skip this step if nothing is pending. Review the SQL and explain the order, compatibility and rollback consequences before asking for approval. Apply compatible additions before publishing. For incompatible changes, agree on a staged rollout first. `cf d1 migrations apply` applies all pending migrations together; stop if the set differs from the approved plan.
 
-Follow [database operations](db.md#change-d1-schema) at the agreed point. Recheck applied names afterward. Stop on failure. Worker deployment applies the Durable Object class declarations in `exports`, not D1 SQL. MatchRoom runs its own SQLite migrations on initialization.
+Follow [database operations](db.md#change-d1-schema) at the agreed point. Recheck applied names afterward. Stop on failure. Worker deployment applies the Durable Object class declarations in `exports`, not D1 SQL. A release that adds a Durable Object class must be a full deploy: `versions upload` and gradual deployments cannot apply it, and Worker rollback cannot cross it, so fix forward. MatchRoom runs its own SQLite migrations on initialization.
 
 ## Publish and verify
 

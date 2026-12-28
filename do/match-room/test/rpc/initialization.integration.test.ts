@@ -1,4 +1,4 @@
-import { newMatchId } from '@ks/core'
+import { newMatchId, newTournamentId } from '@ks/core'
 import { evictDurableObject, runInDurableObject } from 'cloudflare:test'
 import { exports } from 'cloudflare:workers'
 import { expect, test } from 'vitest'
@@ -51,6 +51,10 @@ test('rejects routed identity mismatch and conflicting initialization', async ()
   expect(
     await stub.initialize({ ...initialization(matchId), controlSecret: 'different-control-secret' }),
   ).toEqual({
+    _tag: 'initialization-conflict',
+  })
+  // A sparring room never becomes a tournament Match.
+  expect(await stub.initialize({ ...initialization(matchId), tournamentId: newTournamentId() })).toEqual({
     _tag: 'initialization-conflict',
   })
 })
