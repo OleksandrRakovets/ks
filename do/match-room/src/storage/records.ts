@@ -7,7 +7,14 @@ import {
   MatchScoreProjection,
   ProtocolEntry,
 } from '@ks/competition'
-import { MatchCommand, MatchId, NonNegativeInteger, PositiveInteger, UnixEpochMilliseconds } from '@ks/core'
+import {
+  MatchCommand,
+  MatchId,
+  NonNegativeInteger,
+  PositiveInteger,
+  TournamentId,
+  UnixEpochMilliseconds,
+} from '@ks/core'
 import { GameKey } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
@@ -33,6 +40,7 @@ const MatchRecordFields = {
   latestSeq: NonNegativeInteger,
   scoreJson: v.pipe(v.string(), v.parseJson(), MatchScoreProjection),
   createdAt: UnixEpochMilliseconds,
+  tournamentId: v.nullable(TournamentId),
 }
 
 const MatchRecord = v.pipe(

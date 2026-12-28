@@ -1,5 +1,6 @@
 import type { CreateMatchRequest } from '@ks/competition'
 import type { MatchCreationDefinition } from '@ks/competition/definitions'
+import type { TournamentId } from '@ks/core'
 import * as v from 'valibot'
 
 import type { MatchRoomInitializationInput } from '../match/match-room'
@@ -30,6 +31,7 @@ export async function initializeMatch(
   requestInput: MatchCreationDefinition,
   a: PlayerName,
   b: PlayerName,
+  tournamentId?: TournamentId,
 ): Promise<CreateSparringMatchResult> {
   const matchId = deps.newMatchId()
   const controlSecret = deps.newControlSecret()
@@ -51,6 +53,7 @@ export async function initializeMatch(
     matchId,
     controlSecret,
     createdAt,
+    ...(tournamentId !== undefined && { tournamentId }),
   }
 
   await deps.matches.beginCreation({

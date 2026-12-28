@@ -49,6 +49,7 @@ test('stores validated values and compares durable Command retries semantically'
       createdAt,
       checkpoint: match.exportCheckpoint(),
       score: projectMatchScore(match.state()),
+      tournamentId: null,
     })
     storage.commitRejectedCommand({ command, reason: { code: 'no-active-frame' } })
 

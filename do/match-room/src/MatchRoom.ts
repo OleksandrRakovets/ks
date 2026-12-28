@@ -1,5 +1,6 @@
 /** Worker-only Durable Object exported by Play. */
-import type { MatchCommand, TournamentId } from '@ks/core'
+
+import type { MatchCommand } from '@ks/core'
 import type { TournamentLive } from '@ks/tournament-live'
 import { DurableObject, exports } from 'cloudflare:workers'
 
@@ -34,12 +35,11 @@ export class MatchRoom extends DurableObject {
     return this.#requireHandler().discard()
   }
 
-  /** `tournamentId` routes a newly accepted score to that tournament's viewers; it is not part of the Command. */
-  async submitCommand(command: MatchCommand, tournamentId?: TournamentId) {
+  async submitCommand(command: MatchCommand) {
     const handler = this.#requireHandler()
 
-    return handler instanceof ActiveMatchHandler && tournamentId
-      ? handler.submitCommand(command, () => this.#publishScore(tournamentId))
+    return handler instanceof ActiveMatchHandler
+      ? handler.submitCommand(command, () => this.#publishScore())
       : handler.submitCommand(command)
   }
 
@@ -93,13 +93,15 @@ export class MatchRoom extends DurableObject {
     return handler.prepareArchive()
   }
 
-  /** Never awaited: viewers must not delay or fail the referee's Command. */
-  #publishScore(tournamentId: TournamentId): void {
-    const { matchId, latestSeq, score } = this.#storage.anyMatchRecord
+  /** Never awaited: viewers must not delay or fail the referee's Command. Sparring publishes nothing. */
+  #publishScore(): void {
+    const { tournamentId, matchId, latestSeq, score } = this.#storage.anyMatchRecord
+
+    if (tournamentId === null) return
 
     const publish = async () => {
       try {
-        // SAFETY: Play, and MatchRoom's test entry, export both classes, so the loopback namespace exists.
+        // SAFETY: Play, and MatchRoom's test Worker, export both classes, so the loopback namespace exists.
         const { TournamentLive } = exports as TournamentLiveExports
         await TournamentLive.getByName(tournamentId).publishScore({ matchId, latestSeq, score })
       } catch (error) {

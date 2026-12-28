@@ -1,4 +1,4 @@
-import type { CommandId, MatchId, UnixEpochMilliseconds } from '@ks/core'
+import type { CommandId, MatchId, TournamentId, UnixEpochMilliseconds } from '@ks/core'
 import { sql } from 'drizzle-orm'
 import { check, integer, primaryKey, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core'
 
@@ -13,6 +13,8 @@ export const activeMatches = sqliteTable(
     status: text('status').$type<'active' | 'finalizing' | 'discarded'>().notNull(),
     createdAt: integer('created_at').$type<UnixEpochMilliseconds>().notNull(),
     endedAt: integer('ended_at').$type<UnixEpochMilliseconds>(),
+    /** Set for a tournament Match, which never changes tournament; null for sparring. */
+    tournamentId: text('tournament_id').$type<TournamentId>(),
   },
   (table) => [
     check(

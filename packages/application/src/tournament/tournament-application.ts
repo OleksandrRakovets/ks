@@ -403,6 +403,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         definition.output,
         name(decision.entrants.A),
         name(decision.entrants.B),
+        tournamentId,
       )
 
       if (!result.ok) return result

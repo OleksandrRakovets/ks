@@ -18,6 +18,7 @@ import {
   type MatchStreamUpdate,
   PositiveInteger,
   SystemClock,
+  type TournamentId,
   type UnixEpochMilliseconds,
 } from '@ks/core'
 import { and, asc, eq } from 'drizzle-orm'
@@ -66,6 +67,7 @@ export class MatchStorage {
           scoreJson: JSON.stringify(initialization.score),
           status: 'active',
           endedAt: null,
+          tournamentId: initialization.tournamentId,
         })
         .run()
       tx.insert(checkpoints)
@@ -430,6 +432,7 @@ export type MatchCreation = {
   readonly createdAt: UnixEpochMilliseconds
   readonly checkpoint: MatchCheckpoint
   readonly score: MatchScoreProjection
+  readonly tournamentId: TournamentId | null
 }
 
 type AcceptedCommandCommit = {
