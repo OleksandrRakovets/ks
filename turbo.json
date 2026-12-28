@@ -42,12 +42,14 @@
     "test:e2e": {
       "dependsOn": ["^build"],
       "cache": false,
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["GITHUB_ACTIONS", "GITHUB_WORKSPACE"]
     },
     "test:e2e:webkit": {
       "dependsOn": ["^build"],
       "cache": false,
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["GITHUB_ACTIONS", "GITHUB_WORKSPACE"]
     },
     "dev": {
       "cache": false,

@@ -9,17 +9,24 @@ local persistence to that store.
 
 ## Run
 
-From the repository root:
+The `Play E2E` GitHub workflow (`.github/workflows/play-e2e.yml`) runs both browsers on every PR
+to `dev` and push to `dev`, and uploads `test-results/` and `playwright-report/` when a run
+fails. It replays Play's build from the Turbo remote cache when orbs already built that commit.
+
+Run the suite locally only when writing or changing tests, or to reproduce a CI failure. From
+the repository root:
 
 ```sh
-bun run play:test:e2e          # Chromium: the delivery-review run
-bun run play:test:e2e:webkit   # WebKit: when changing freshness or lifecycle wiring
+bun run play:test:e2e          # Chromium
+bun run play:test:e2e:webkit   # WebKit
 ```
 
 Both commands build Play through Turbo first. On first use they install the lockfile's
 browser and, when the host lacks its system libraries, run `playwright install-deps` with
 `sudo -n`; later runs skip both. Orb and repository setup deliberately do not install
-browsers, so agents start without that cost.
+browsers, so agents start without that cost. On a 2-vCPU orb (`nproc` 2), first stop the dev
+and preview services (`amp orb service stop play-dev`) and `agent-browser close`; even then,
+the full suite can time out waiting for network quiet, so prefer CI for full runs.
 
 For a focused rerun against an **already current build**:
 
