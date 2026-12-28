@@ -48,6 +48,7 @@
     "play:test:e2e:webkit": "turbo run test:e2e:webkit --filter=@ks/play-e2e --log-order=grouped"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "0.4.0",
     "@oxlint/plugins": "1.99.0",
     "@types/node": "catalog:",
     "bun-types": "catalog:",
