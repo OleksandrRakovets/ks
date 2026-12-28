@@ -107,7 +107,6 @@ export default defineConfig({
     'unicorn/consistent-function-scoping': 'off',
     'unicorn/numeric-separators-style': 'off',
     'unicorn/prefer-string-raw': 'off',
-    'unicorn/prefer-structured-clone': 'off',
   },
   overrides: [
     {
@@ -120,6 +119,11 @@ export default defineConfig({
       // Playwright fixtures call a `use` callback, which the React hook rules mistake for React's `use`.
       files: ['packages/play-e2e/**/*.ts'],
       rules: { 'react/rules-of-hooks': 'off' },
+    },
+    {
+      // Tests round-trip values through JSON to prove they survive serialization.
+      files: ['**/*.test.ts'],
+      rules: { 'unicorn/prefer-structured-clone': 'off' },
     },
     {
       // React Router uses thrown Response values and redirects as framework control flow.
