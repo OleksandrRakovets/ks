@@ -22,7 +22,7 @@ For cross-component changes, read the [architecture map](docs/decisions/current-
 Run from the repository root:
 
 - Dev server on strict port `7529`: `bun run play:dev` (`play:dev:human` for the Turbo TUI).
-- Full gate: `bun run play:check:full` (the root fast gate plus Workerd integration and the Play build).
+- Full gate: `bun run play:check:full` (the root fast gate plus Workerd integration and the Play build). Turbo replays unchanged tasks from the shared [remote cache](../../docs/maintenance.md#turbo-remote-cache), so always run the full command.
 - Delivery review: `bun run play:test:e2e` (Chromium), then the root Knip review. The first E2E run on a machine installs its browser; agents should not install it earlier. Fix E2E failures or report them with the failing trace.
   - The project's default a1.medium orb runs E2E alongside the dev and preview services and an idle `agent-browser` session. On a 2-vCPU orb (a1.small or smaller, `nproc` 2), first stop them (`amp orb service stop play-dev`, any preview service, `agent-browser close`) and restart what you need afterwards; otherwise native Chromium lifecycle journeys time out at browser launch.
 - Reset local D1 and MatchRoom state: `bun run play:db:reset:local`.
