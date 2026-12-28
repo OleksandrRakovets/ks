@@ -1,5 +1,5 @@
-# Play's browser E2E, the only GitHub check. Local gates stay the agent's job; see AGENTS.md.
-name: Play E2E
+# Play's full gate, Knip, and browser E2E on every PR to dev and push to dev; see AGENTS.md.
+name: Play CI
 
 on:
   pull_request:
@@ -12,10 +12,47 @@ permissions:
   contents: read
 
 concurrency:
-  group: play-e2e-${{ github.ref }}
+  group: play-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Holds the TURBO_TOKEN secret.
+    environment: e2e
+    env:
+      # Replay unchanged Turbo tasks from the cache orbs fill; CI never writes to it.
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_CACHE: local:rw,remote:r
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read declared Bun version
+        id: bun
+        run: echo "version=$(jq -r .devEngines.packageManager.version package.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ steps.bun.outputs.version }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run play:check:full
+
+      # The gate formats in place, so any diff means the pushed code was not formatted.
+      - name: Fail on unformatted files
+        run: git diff --exit-code
+
+      - run: bunx knip
+
+      - run: bunx knip --production
+
   e2e:
     name: ${{ matrix.browser }}
     runs-on: ubuntu-latest

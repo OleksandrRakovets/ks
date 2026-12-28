@@ -1,5 +1,5 @@
 // Installs the lockfile's Playwright browser on first use, then its host libraries if missing.
-// Browser setup is deliberately deferred to the delivery review instead of orb provisioning.
+// Browser setup is deliberately deferred to CI and E2E authoring instead of orb provisioning.
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 

@@ -43,18 +43,15 @@ For dependency or toolchain changes, read [maintenance](docs/maintenance.md); Bu
 
 ## Verification
 
-For documentation-only changes (including `AGENTS.md`), skip both gates and the delivery review. Check the diff, links, and any documented commands relevant to the change instead.
+GitHub Actions runs each app's CI workflow (Play: `Play CI`) on every PR to `dev` and push to `dev`: the app's full gate, both Knip modes, and browser E2E. CI fails when the gate leaves files changed, so push formatted code. A change is ready only when CI passes on its head commit: wait for that result after every push, and fix failures your change caused before reporting completion or merging.
 
-Install with `bun install`. Two gates check code changes; both apply formatting:
+Install with `bun install`. Run whichever local checks give you confidence before pushing; both gates take seconds when Turbo replays unchanged work, and they apply formatting:
 
-- Fast gate: `bun run check` runs format, types, lint, and unit tests for every app. Unit tests are a cached per-workspace Turbo task, so workspaces a change does not affect are cache hits.
-- Full gate: the app's `<app>:check:full` (Play: `bun run play:check:full`) runs the fast gate plus Workerd integration and the app's build. Use it instead of the fast gate for changes affecting Workerd integration or the deployable build; do not run the fast gate separately first.
+- Fast gate: `bun run check` runs format, types, lint, and unit tests for every app.
+- Full gate: the app's `<app>:check:full` (Play: `bun run play:check:full`) runs the fast gate plus Workerd integration and the app's build, exactly as CI does.
+- Knip: `bunx knip` and `bunx knip --production` from the repository root. Fix genuine unused code or dependencies within scope and narrowly allowlist confirmed false positives with a reason. Ask the owner before allowlisting a real finding to defer it.
 
-Run the applicable gate on the final code before reporting completion and before every push, including after review fixes. Do not rerun checks on unchanged code. Focused tests are optional development feedback, not an additional requirement.
-
-Before opening a PR or shipping to dev, also run the delivery review, which is not part of the gates: `bunx knip` and `bunx knip --production` from the repository root, then the app's browser E2E, which GitHub Actions runs on every PR to `dev` and push to `dev` (see the app's guidance). Review both Knip reports: fix genuine unused code/dependencies within scope, narrowly allowlist confirmed false positives with a reason, and report deferred findings rather than silently suppressing them. Rerun Knip after relevant code, dependency, or Knip configuration changes.
-
-Browser E2E is the only GitHub check; the gates and Knip run only locally.
+Documentation-only changes (including `AGENTS.md`) need no local checks; check the diff, links, and any documented commands relevant to the change instead.
 
 ## Deployment
 
