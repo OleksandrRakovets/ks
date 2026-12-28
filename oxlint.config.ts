@@ -56,6 +56,10 @@ export default defineConfig({
     'sort-imports': ['error', { ignoreCase: true, ignoreDeclarationSort: true }],
     'typescript/consistent-return': 'error',
     'typescript/consistent-type-exports': 'error',
+    'typescript/consistent-type-imports': [
+      'error',
+      { disallowTypeAnnotations: false, fixStyle: 'inline-type-imports' },
+    ],
     'typescript/dot-notation': 'error',
     'typescript/no-base-to-string': 'error',
     'typescript/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
@@ -95,16 +99,15 @@ export default defineConfig({
     // Preset rules the project keeps off.
     // It flags no-op placeholders that are reassigned later and helpers kept beside their only use.
     'unicorn/consistent-function-scoping': 'off',
+    // One import line per module: inline `type` when values share the import, `import type` when only types do.
+    'import/consistent-type-specifier-style': 'off',
 
     // Preset rules with findings, each evaluated in its own commit.
     '@nkzw/no-instanceof': 'off',
     curly: 'off',
-    'import/consistent-type-specifier-style': 'off',
     'import/no-namespace': 'off',
     'object-shorthand': 'off',
     'typescript/array-type': 'off',
-    'typescript/consistent-type-imports': 'off',
-    'typescript/no-import-type-side-effects': 'off',
     'typescript/no-non-null-assertion': 'off',
     'typescript/no-unsafe-type-assertion': 'off',
     'unicorn/catch-error-name': 'off',

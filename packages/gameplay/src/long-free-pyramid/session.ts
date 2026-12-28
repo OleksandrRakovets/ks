@@ -10,7 +10,7 @@ import {
   type GameplaySessionCreateArgsFor,
 } from '../gameplay-session'
 import { totalScore } from './calculations'
-import { LongFreePyramidCheckpoint, type LongFreePyramidCommand } from './definitions'
+import type { LongFreePyramidCheckpoint, LongFreePyramidCommand } from './definitions'
 import {
   createInitialSnapshot,
   getPhase,

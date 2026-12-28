@@ -1,4 +1,4 @@
-import { type BySeatNumber, type Seat } from '@ks/core'
+import type { BySeatNumber, Seat } from '@ks/core'
 import invariant from 'tiny-invariant'
 
 import type { LongFreePyramidContext, LongFreePyramidPhase, LongFreePyramidRack } from './definitions'

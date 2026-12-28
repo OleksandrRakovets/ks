@@ -2,7 +2,7 @@ import { opponentOf, type Seat } from '@ks/core'
 import invariant from 'tiny-invariant'
 import * as v from 'valibot'
 
-import { type GameControl, type GameControlProjection } from '../../constants'
+import type { GameControl, GameControlProjection } from '../../constants'
 import {
   StrilaBallStatuses,
   type StrilaBallStatuses as StrilaBallStatusesValue,

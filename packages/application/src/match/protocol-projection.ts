@@ -1,5 +1,5 @@
 import { correctionReferenceOf, type ProtocolEntry } from '@ks/competition'
-import { type BySeatNumber, type Clock, type Seat } from '@ks/core'
+import type { BySeatNumber, Clock, Seat } from '@ks/core'
 import type { StrilaBall } from '@ks/gameplay/definitions'
 
 type SeatNames = Readonly<{ A: string; B: string }>

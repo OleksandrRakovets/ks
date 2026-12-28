@@ -9,7 +9,7 @@ import {
   type GameplaySession,
   type GameplaySessionCreateArgsFor,
 } from '../gameplay-session'
-import { StrilaCheckpoint, type StrilaCommand, StrilaSnapshotValue } from './definitions'
+import { type StrilaCheckpoint, type StrilaCommand, StrilaSnapshotValue } from './definitions'
 import { createInitialSnapshot, getPhase, StrilaFrameMachine, type StrilaFrameSnapshot } from './machine'
 import { deriveStrilaControlProjection } from './projections/control'
 import { createStrilaProtocolEntries } from './protocol'

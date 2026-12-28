@@ -1,6 +1,6 @@
 import invariant from 'tiny-invariant'
 
-import { type GameControl, type GameControlProjection } from '../../constants'
+import type { GameControl, GameControlProjection } from '../../constants'
 import type { AnyPyramidGamePresentation, PyramidGamePresentationFor } from '../definitions'
 import { getPhase, type PyramidFrameSnapshot } from '../machine'
 import type { PyramidGameKey, PyramidRulesFor } from '../rules'

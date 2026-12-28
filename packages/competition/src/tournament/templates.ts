@@ -1,11 +1,11 @@
-import {
-  type BracketFormatKey,
-  type BracketRoundKey,
-  type BracketRoundTemplate,
-  type BracketSection,
-  type BracketSlotTemplate,
-  type BracketTemplate,
-  type SlotDestination,
+import type {
+  BracketFormatKey,
+  BracketRoundKey,
+  BracketRoundTemplate,
+  BracketSection,
+  BracketSlotTemplate,
+  BracketTemplate,
+  SlotDestination,
 } from './contracts'
 
 export class InvalidBracketError extends Error {

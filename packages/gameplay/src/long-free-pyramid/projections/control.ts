@@ -1,4 +1,4 @@
-import { type Seat } from '@ks/core'
+import type { Seat } from '@ks/core'
 
 import type { GameControl, GameControlProjection } from '../../constants'
 import { ballsOnTableFromRacks, currentRack, removedByRack, totalScore } from '../calculations'

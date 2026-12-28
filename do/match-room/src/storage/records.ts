@@ -11,7 +11,7 @@ import { MatchCommand, MatchId, NonNegativeInteger, PositiveInteger, UnixEpochMi
 import { GameKey } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
-import * as schema from './schema'
+import type * as schema from './schema'
 
 const CommandReceipt = v.variant('_tag', [
   v.pipe(v.object({ _tag: v.literal('accepted'), acceptedSeq: PositiveInteger }), v.readonly()),

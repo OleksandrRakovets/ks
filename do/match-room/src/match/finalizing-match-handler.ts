@@ -7,7 +7,7 @@ import {
 import type { MatchCommand, MatchId, NonNegativeInteger, UnixEpochMilliseconds } from '@ks/core'
 import type { GameKey, GameResult } from '@ks/gameplay/definitions'
 
-import { MatchStorage } from '../storage/match-storage'
+import type { MatchStorage } from '../storage/match-storage'
 import type { CommandReceipt, FinalizingMatchRecord } from '../storage/records'
 
 export class FinalizingMatchHandler {

@@ -11,7 +11,7 @@ import {
   type GameplaySessionCreateArgsFor,
 } from '../gameplay-session'
 import type { GamePresentationFor } from '../registry'
-import { PyramidCheckpoint, type PyramidCommand } from './definitions'
+import type { PyramidCheckpoint, PyramidCommand } from './definitions'
 import { createInitialSnapshot, getPhase, PyramidFrameMachine, type PyramidFrameSnapshot } from './machine'
 import { derivePyramidControlProjection } from './projections/control'
 import { createPyramidProtocolEntries } from './protocol'

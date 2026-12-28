@@ -1,5 +1,5 @@
 /** Worker-only Durable Object exported by Play. */
-import { type MatchCommand } from '@ks/core'
+import type { MatchCommand } from '@ks/core'
 import { DurableObject } from 'cloudflare:workers'
 
 import { LiveConnectionHandler } from './live/live-connection-handler'

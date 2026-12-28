@@ -1,6 +1,6 @@
 import type { MatchReadFacts, ReadMatchProtocolResult, ReadMatchResult } from '@ks/application'
 import type { GameKey } from '@ks/gameplay/definitions'
-import { keys } from '@ks/i18n'
+import type { keys } from '@ks/i18n'
 
 type MatchData<K extends GameKey = GameKey> = Extract<ReadMatchResult<K>, { ok: true }> & {
   readonly gameTitle: string

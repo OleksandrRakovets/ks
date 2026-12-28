@@ -1,6 +1,6 @@
 import type { MatchReadFacts } from '@ks/application'
 import { type BySeatNumber, type HydratedMatchParticipants, opponentOf, type Seat } from '@ks/core'
-import { type GameKey, type StrilaBall } from '@ks/gameplay/definitions'
+import type { GameKey, StrilaBall } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import type { TFunction } from 'i18next'
 

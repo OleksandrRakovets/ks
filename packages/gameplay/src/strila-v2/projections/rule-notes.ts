@@ -1,7 +1,7 @@
-import { type Seat } from '@ks/core'
+import type { Seat } from '@ks/core'
 import invariant from 'tiny-invariant'
 
-import { type StrilaGamePresentationDetails } from '../definitions'
+import type { StrilaGamePresentationDetails } from '../definitions'
 import { getPhase, sendEvent, type StrilaFrameSnapshot } from '../machine'
 
 export function deriveStrilaRuleNotes(

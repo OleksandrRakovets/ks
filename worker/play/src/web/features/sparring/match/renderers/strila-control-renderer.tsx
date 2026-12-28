@@ -1,5 +1,5 @@
 import { type Control, opponentOf, type Seat } from '@ks/core'
-import { type StrilaBall, type StrilaGamePresentation } from '@ks/gameplay/definitions'
+import type { StrilaBall, StrilaGamePresentation } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import { useState } from 'react'
 
