@@ -1,15 +1,15 @@
 import type { GameKey } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 
 import { useProtocolLiveRevalidation } from '@/features/sparring/match/live'
 import { ProtocolPanel } from '@/features/sparring/match/protocol/protocol-panel'
 import { gameShowsFrames } from '@/features/sparring/match/shell/presentation'
 import { ActiveSurface, FinishedSurface } from '@/features/sparring/match/shell/surfaces'
 import type { ProtocolPageData } from '@/features/sparring/match/types'
+import { useTranslator } from '@/root'
 
 export function MatchProtocolPage<K extends GameKey>(props: { data: ProtocolPageData<K> }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   useProtocolLiveRevalidation(props.data.match)
 
   const { match } = props.data

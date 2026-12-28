@@ -1,13 +1,12 @@
 import type { TournamentLink } from '@ks/application'
 import type { BySeatNumber } from '@ks/core'
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
 import type { ResultPresentation } from '@/features/sparring/match/result-presentation'
 import { localizedPath } from '@/i18n'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 
 export function ResultPanel({
   presentation,
@@ -68,7 +67,7 @@ function ResultScoreList({
 }
 
 function TournamentBackLink({ tournament }: { tournament: TournamentLink }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const locale = useRootLocale()
 
   return (

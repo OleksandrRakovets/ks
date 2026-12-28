@@ -1,11 +1,11 @@
 import type { Control, ControlSections, MatchCommand } from '@ks/core'
 import { keys } from '@ks/i18n'
 import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import { ResponsiveMenu } from '@/components/ui'
 import { controlLabel } from '@/features/sparring/match/renderers/control-copy'
 import { matchCommandFromControl } from '@/features/sparring/match/renderers/types'
+import { useTranslator } from '@/root'
 
 export function OverflowSheet(props: {
   controls: ControlSections['tertiary']
@@ -14,7 +14,7 @@ export function OverflowSheet(props: {
   onSubmit: (command: MatchCommand) => void
   onDiscard: () => void
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <ResponsiveMenu
@@ -74,7 +74,7 @@ function OverflowControl(props: {
   onSubmit: (command: MatchCommand) => void
   close: () => void
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const label = controlLabel(t, props.control)
 
   return (
@@ -95,7 +95,7 @@ function OverflowControl(props: {
 
 /** Discard cannot be undone, so the first tap only reveals the confirmation in place of the row. */
 function DiscardControl(props: { submitting: boolean; onDiscard: () => void; close: () => void }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const [confirming, setConfirming] = useState(false)
 
   if (!confirming)

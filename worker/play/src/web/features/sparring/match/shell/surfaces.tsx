@@ -3,7 +3,6 @@ import type { GameKey } from '@ks/gameplay/definitions'
 import { keys, type SupportedLocale } from '@ks/i18n'
 import type { TFunction } from 'i18next'
 import type { ComponentProps, ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import { Board } from '@/features/sparring/match/shell/board'
 import { presentActiveSurface, presentFinishedBoard } from '@/features/sparring/match/shell/presentation'
@@ -11,7 +10,7 @@ import { Shell, type ShellNavigation } from '@/features/sparring/match/shell/she
 import type { ActiveMatchData, ActiveProtocolData, FinishedSurfaceData } from '@/features/sparring/match/types'
 import { matchProtocolUrl, matchUrl } from '@/features/sparring/urls'
 import { localizedPath } from '@/i18n'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 
 type SurfaceContent = Pick<ComponentProps<typeof Shell>, 'active' | 'children' | 'footer'>
 
@@ -22,7 +21,7 @@ export function ActiveSurface<K extends GameKey>(
     headerControl?: ReactNode
   },
 ) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const locale = useRootLocale()
   const presentation = presentActiveSurface(props.data, t)
 
@@ -47,7 +46,7 @@ export function ActiveSurface<K extends GameKey>(
 }
 
 export function FinishedSurface(props: SurfaceContent & { data: FinishedSurfaceData }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const locale = useRootLocale()
   const board = presentFinishedBoard(props.data, t)
 

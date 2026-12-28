@@ -2,11 +2,11 @@ import type { Control } from '@ks/core'
 import type { LongFreePyramidGamePresentation } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import type { TFunction } from 'i18next'
-import { useTranslation } from 'react-i18next'
 
 import { controlLabel, potRecordPottedBallCount } from '@/features/sparring/match/renderers/control-copy'
 import type { MatchControlRendererProps } from '@/features/sparring/match/renderers/types'
 import { type ControlPresentation, ControlStack } from '@/features/sparring/match/shell/control-stack'
+import { useTranslator } from '@/root'
 
 type LabelledLongFreePyramidCommand =
   | { kind: 'pottedBallCount'; command: Control; pottedBallCount: number }
@@ -15,7 +15,7 @@ type LabelledLongFreePyramidCommand =
 export function LongFreePyramidControlRenderer(
   props: MatchControlRendererProps<LongFreePyramidGamePresentation>,
 ) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <ControlStack

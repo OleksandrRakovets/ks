@@ -1,13 +1,12 @@
 import type { TournamentListEntry } from '@ks/application'
 import { keys } from '@ks/i18n'
-import { useTranslation } from 'react-i18next'
 import { Link, useLoaderData } from 'react-router'
 
 import { Page } from '@/components/page'
 import { Badge } from '@/components/ui'
 import { formatLabel } from '@/features/tournament/presentation'
 import { localeFromContext, localizedPath } from '@/i18n'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 import { requireApplication } from '@/server/context.server'
 import { requestDateLabel } from '@/server/date-label.server'
 
@@ -30,7 +29,7 @@ type Entry = TournamentListEntry & { readonly startedLabel: string | null }
 
 export default function TournamentsRoute() {
   const { tournaments } = useLoaderData<typeof loader>()
-  const { t } = useTranslation()
+  const t = useTranslator()
   const active = tournaments.filter((x) => x.status === 'active')
   const finished = tournaments.filter((x) => x.status === 'finished')
 
@@ -55,7 +54,7 @@ export default function TournamentsRoute() {
 }
 
 function TournamentRow({ tournament }: { tournament: Entry }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const locale = useRootLocale()
 
   return (

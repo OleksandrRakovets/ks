@@ -2,7 +2,6 @@ import type { ProtocolRow } from '@ks/application'
 import { type BySeatNumber, opponentOf, type Seat } from '@ks/core'
 import { keys } from '@ks/i18n'
 import { type ReactNode, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import { CorrectionIcon } from '@/components/correction-icon'
 import { StrilaBall } from '@/components/strila-ball'
@@ -13,6 +12,7 @@ import {
   formatProtocolPoints,
   presentProtocolItems,
 } from '@/features/sparring/match/protocol/protocol-presentation'
+import { useTranslator } from '@/root'
 
 type LaneRow = Extract<ProtocolRow, { kind: 'lane' }>
 
@@ -28,7 +28,7 @@ export function ProtocolPanel(props: {
   /** Active matches put the latest action at the top, where observers keep the page. */
   newestFirst: boolean
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const [openKey, setOpenKey] = useState<string | null>(null)
   const hasRows = props.rows.length > 0
   const toggle = (key: string) => () => setOpenKey((current) => (current === key ? null : key))
@@ -135,7 +135,7 @@ function LaneItem(props: {
   open: boolean
   onToggle: () => void
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const { row } = props
 
   const lane = (
@@ -206,7 +206,7 @@ function LaneItem(props: {
 }
 
 function LaneLabel({ row }: { row: LaneRow }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const struck = row.corrected !== undefined
 
   const tone = cn(

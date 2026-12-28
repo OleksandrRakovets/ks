@@ -6,11 +6,11 @@ import type {
 } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import type { TFunction } from 'i18next'
-import { useTranslation } from 'react-i18next'
 
 import { controlLabel, potRecordPottedBallCount } from '@/features/sparring/match/renderers/control-copy'
 import type { MatchControlRendererProps } from '@/features/sparring/match/renderers/types'
 import { type ControlPresentation, ControlStack } from '@/features/sparring/match/shell/control-stack'
+import { useTranslator } from '@/root'
 
 export function FreePyramidControlRenderer(props: MatchControlRendererProps<FreePyramidGamePresentation>) {
   return <PyramidControlRenderer {...props} />
@@ -34,7 +34,7 @@ function PyramidControlRenderer<
     | CombinedPyramidGamePresentation
     | CombinedPyramidOldGamePresentation,
 >(props: MatchControlRendererProps<TPresentation>) {
-  const { t } = useTranslation()
+  const t = useTranslator()
 
   return (
     <ControlStack

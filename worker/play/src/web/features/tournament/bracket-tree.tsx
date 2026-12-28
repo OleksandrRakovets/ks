@@ -1,6 +1,5 @@
 import { keys } from '@ks/i18n'
 import { useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
 
 import {
   type BracketTemplateView,
@@ -14,6 +13,7 @@ import {
   TREE_CARD_HEIGHT,
   TREE_CARD_WIDTH,
 } from '@/features/tournament/slot-card'
+import { useTranslator } from '@/root'
 
 const CARD_W = TREE_CARD_WIDTH
 
@@ -37,7 +37,7 @@ export function BracketTree({
   slots: readonly TournamentSlot[]
   context: SlotCardContext
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const layout = useMemo(() => treeLayout(template), [template])
   const cardHeight = TREE_CARD_HEIGHT
   const rowHeight = cardHeight + ROW_GAP

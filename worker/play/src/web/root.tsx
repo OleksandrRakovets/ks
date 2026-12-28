@@ -1,6 +1,5 @@
 import { resources, type SupportedLocale } from '@ks/i18n'
-import i18next, { type i18n as I18nInstance } from 'i18next'
-import { I18nextProvider, initReactI18next } from 'react-i18next'
+import i18next, { type TFunction } from 'i18next'
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from 'react-router'
 
 import '@/base.css'
@@ -48,6 +47,11 @@ export function useRootLocale(): SupportedLocale {
   return data?.locale ?? 'uk'
 }
 
+/** The shared translator for the request's locale; unlike a per-component hook, it allocates nothing. */
+export function useTranslator(): TFunction {
+  return translators[useRootLocale()]
+}
+
 export function useRootTheme(): AppTheme {
   const data = useRouteLoaderData<RootLoaderData>('root')
 
@@ -83,7 +87,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <I18nextProvider i18n={i18nInstances[locale]}>{children}</I18nextProvider>
+        {children}
         <ScrollRestoration />
         <Scripts />
       </body>
@@ -103,21 +107,22 @@ export function ErrorBoundary() {
   return <RouteError className="min-h-dvh" />
 }
 
-/** Instances are shared across requests; keep each locale's language and resources fixed. */
-const i18nInstances = {
-  uk: createI18nInstance('uk'),
-  en: createI18nInstance('en'),
-} satisfies Record<SupportedLocale, I18nInstance>
+/** Shared across concurrent requests: each translator has its own instance, whose language never changes. */
+export const translators: Readonly<Record<SupportedLocale, TFunction>> = {
+  uk: createTranslator('uk'),
+  en: createTranslator('en'),
+}
 
-function createI18nInstance(locale: SupportedLocale): I18nInstance {
+function createTranslator(locale: SupportedLocale): TFunction {
   const instance = i18next.createInstance()
 
-  void instance.use(initReactI18next).init({
+  // Bundled resources make init synchronous.
+  void instance.init({
     resources,
     lng: locale,
     fallbackLng: 'en',
     interpolation: { escapeValue: false },
   })
 
-  return instance
+  return instance.getFixedT(locale)
 }

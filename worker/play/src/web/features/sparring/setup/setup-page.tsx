@@ -1,7 +1,6 @@
 import type { Seat } from '@ks/core'
 import { keys } from '@ks/i18n'
 import { useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { Form, useNavigation } from 'react-router'
 
 import { Page } from '@/components/page'
@@ -21,14 +20,14 @@ import {
   useRecentPlayers,
 } from '@/features/sparring/setup/recent-players'
 import { localizedPath } from '@/i18n'
-import { useRootLocale } from '@/root'
+import { useRootLocale, useTranslator } from '@/root'
 
 export function SparringSetupPage(props: {
   title: string
   profile: MatchCreateProfile
   initialPlayerNames: { A: string; B: string }
 }) {
-  const { t } = useTranslation()
+  const t = useTranslator()
   const locale = useRootLocale()
   const { initialPlayerNames, profile, title } = props
   const navigation = useNavigation()

@@ -1,13 +1,13 @@
 import type { TournamentStatus } from '@ks/application'
 import { keys } from '@ks/i18n'
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import { useFetcher } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
+import { translators } from '@/root'
 
 export function RoundLabel({ roundKey }: { roundKey: keyof typeof keys.tournament.rounds }) {
-  const { t } = useTranslation(undefined, { lng: 'uk' })
+  const t = translators.uk
 
   return t(keys.tournament.rounds[roundKey])
 }
