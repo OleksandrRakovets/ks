@@ -12,6 +12,11 @@ Competition owns Match lifecycle, execution, restoration, Correction semantics, 
 - Executable checkpoint objects and nested state are closed (`strictObject`) and readonly, including shared values embedded in state. Reuse representation field schemas without making tolerant creation/projection schemas strict. Readonly is a type contract, not runtime freezing.
 - A Correction compensates for an Accepted Command without deleting its history. Competition owns domain correction behavior; MatchRoom owns checkpoint-link lookup, receipts, and atomic persistence. Read `do/match-room/AGENTS.md` when changing that seam.
 
+## Tournaments
+
+- `evaluateTournament` turns stored tournament state into the bracket and one lifecycle per slot; call it once per read or command and pass the result on.
+- Organizer decisions live in `tournament/commands.ts` and ship only from the main entrypoint. Public projections need only `./definitions`. A decision judges the state the caller read; Application's revision-guarded D1 write stays authoritative.
+
 ## Checks
 
 Match transitions, Protocol ordering, Correction, and checkpoint restoration belong in adjacent Bun tests. Leave game-specific scoring matrices to gameplay and storage/disposal/RPC behavior to Workerd integration tests.

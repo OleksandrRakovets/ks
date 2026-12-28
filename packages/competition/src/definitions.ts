@@ -18,6 +18,8 @@ export * from './tournament/templates'
 
 export * from './tournament/bracket'
 
+export * from './tournament/lifecycle'
+
 export const MatchCreationDefinition = v.pipe(
   v.object({
     gameKey: GameKey,
