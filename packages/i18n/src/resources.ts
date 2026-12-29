@@ -94,7 +94,6 @@ export const resources = {
         },
         frameDetails: 'Партії',
         pointDetails: 'Очки',
-        forfeit: 'тех. поразка',
         seed: 'Посів {{seed}}',
         schedule: {
           onTables: 'На столах',
@@ -539,7 +538,6 @@ export const resources = {
         },
         frameDetails: 'Frames',
         pointDetails: 'Points',
-        forfeit: 'forfeit',
         seed: 'Seed {{seed}}',
         schedule: {
           onTables: 'On tables',

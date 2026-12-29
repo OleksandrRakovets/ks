@@ -8,7 +8,6 @@ import { Link } from 'react-router'
 import { cn } from '@/components/ui/utils'
 import { matchUrl } from '@/features/sparring/urls'
 import {
-  forfeitSeat,
   fromTournament,
   placeLabel,
   scoreFor,
@@ -49,7 +48,6 @@ export function SheetCard({
   const t = useTranslator()
   const phase = slotPhase(slot)
   const scores = scoreFor(slot, phase, context.gameKey)
-  const forfeit = forfeitSeat(slot, context.gameKey)
 
   const routes = [
     { to: slot.winnerTo, loser: false },
@@ -83,7 +81,7 @@ export function SheetCard({
             slot={slot}
             seat={seat}
             phase={phase}
-            score={forfeit === seat ? t(keys.tournament.forfeit) : scores?.score[seat]}
+            score={scores?.score[seat]}
             frame={scores?.frame?.[seat]}
             context={context}
           />
@@ -230,7 +228,7 @@ function SideRow({
   slot: TournamentSlot
   seat: Seat
   phase: SlotPhase
-  score: number | string | undefined
+  score: number | undefined
   frame: number | undefined
   context: SlotCardContext
 }) {

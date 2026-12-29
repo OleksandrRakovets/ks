@@ -10,7 +10,7 @@ import { cn } from '@/components/ui/utils'
 import { useLiveRegistration, useLiveSlots } from '@/features/tournament/live-scores'
 import {
   bracketPath,
-  forfeitSeat,
+  isForfeit,
   participantPath,
   placeLabel,
   scoreFor,
@@ -199,7 +199,6 @@ function Current({ slot, seat, context }: { slot: TournamentSlot; seat: Seat; co
   const theirs = opponentOf(seat)
   const other = slot.sides[theirs]
   const scores = phase === 'live' ? scoreFor(slot, phase, context.gameKey) : null
-  const forfeit = forfeitSeat(slot, context.gameKey)
 
   return (
     <section
@@ -224,7 +223,11 @@ function Current({ slot, seat, context }: { slot: TournamentSlot; seat: Seat; co
       {scores ? (
         <p className="flex items-baseline gap-3 tabular-nums">
           <span className="text-muted-foreground">
-            {t(context.longPyramid ? keys.tournament.pointDetails : keys.tournament.frameDetails)}
+            {t(
+              context.longPyramid && !isForfeit(slot)
+                ? keys.tournament.pointDetails
+                : keys.tournament.frameDetails,
+            )}
           </span>
           <span className="text-2xl font-semibold text-[var(--bone)]">
             {scores.score[mine]}:{scores.score[theirs]}
@@ -236,7 +239,6 @@ function Current({ slot, seat, context }: { slot: TournamentSlot; seat: Seat; co
           ) : null}
         </p>
       ) : null}
-      {forfeit ? <p className="text-muted-foreground">{t(keys.tournament.forfeit)}</p> : null}
       {other.kind === 'pending' ? <SourceState side={other} context={context} /> : null}
     </section>
   )
@@ -319,13 +321,8 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
         <span className={cn('font-semibold tabular-nums', won ? 'text-primary' : 'text-muted-foreground')}>
           {bye ? (
             t(keys.tournament.participant.walkover)
-          ) : context.longPyramid ? (
-            forfeitSeat(slot, context.gameKey) ? (
-              <>
-                {t(keys.tournament.forfeit)}
-                <span className="sr-only"> {outcome}</span>
-              </>
-            ) : points ? (
+          ) : context.longPyramid && !isForfeit(slot) ? (
+            points ? (
               <>
                 <span className="font-normal text-muted-foreground">{t(keys.tournament.pointDetails)}</span>{' '}
                 {points[mine]}:{points[theirs]}
@@ -480,7 +477,7 @@ function SourceState({ side, context }: { side: Extract<SlotSide, { kind: 'pendi
 
   return (
     <p className="text-muted-foreground tabular-nums">
-      {context.longPyramid
+      {context.longPyramid && !isForfeit(source)
         ? table === null
           ? t(keys.tournament.participant.sourcePoints, score)
           : t(keys.tournament.participant.sourcePointsAt, { ...score, table })

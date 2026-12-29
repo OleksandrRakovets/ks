@@ -101,7 +101,6 @@ export const keys = {
     },
     frameDetails: 'tournament.frameDetails',
     pointDetails: 'tournament.pointDetails',
-    forfeit: 'tournament.forfeit',
     seed: 'tournament.seed',
     schedule: {
       onTables: 'tournament.schedule.onTables',

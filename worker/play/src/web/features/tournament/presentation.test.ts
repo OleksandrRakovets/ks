@@ -6,7 +6,6 @@ import * as v from 'valibot'
 
 import {
   bracketPath,
-  forfeitSeat,
   scoreFor,
   SHEET,
   sheetLayout,
@@ -173,16 +172,16 @@ test('a participant path is its one undecided slot and its finished matches and 
   expect(bracketPath(slots, e3)).toEqual({ open: null, seat: null, played: [slots[1]] })
 })
 
-test('a console long pyramid shows its points while played, and a forfeit never as a score', () => {
+test('a console long pyramid shows its points while played, and a forfeit as frames', () => {
   const slot = (framesWonBySeat: { A: number; B: number }) =>
     ({ liveScore: null, framesWonBySeat, manualFrames: [{ A: 42, B: 37 }] }) as const
 
   expect(scoreFor(slot({ A: 0, B: 0 }), 'live', 'free-pyramid-long')?.score).toEqual({ A: 42, B: 37 })
   expect(scoreFor(slot({ A: 1, B: 0 }), 'completed', 'free-pyramid-long')?.score).toEqual({ A: 1, B: 0 })
 
-  for (const phase of ['live', 'completed'] as const)
-    expect(scoreFor(slot({ A: 0, B: -1 }), phase, 'free-pyramid-long')).toBeNull()
-
-  expect(forfeitSeat(slot({ A: 0, B: -1 }), 'free-pyramid-long')).toBe('B')
-  expect(forfeitSeat(slot({ A: 0, B: -1 }), 'free-pyramid')).toBeNull()
+  for (const forfeit of [
+    { A: -1, B: 0 },
+    { A: 0, B: -1 },
+  ])
+    expect(scoreFor(slot(forfeit), 'live', 'free-pyramid-long')?.score).toEqual(forfeit)
 })

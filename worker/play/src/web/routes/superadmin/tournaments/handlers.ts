@@ -255,10 +255,6 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
     // `score` saves the score of play still going; `manual` edits a recorded result.
     case 'score':
     case 'manual': {
-      // Only a console page from before Finish ends play with `manual`; it must not edit a newer result.
-      if (intent === 'manual' && (form.has('liveMatchId') || form.has('consoleStartedAt')))
-        return outcome({ ok: false, reason: 'slot-changed' })
-
       const score = frameScore()
 
       if (!score)

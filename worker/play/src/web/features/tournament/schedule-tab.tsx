@@ -4,8 +4,8 @@ import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
 import {
-  forfeitSeat,
   fromTournament,
+  isForfeit,
   scoreFor,
   sideCandidates,
   type SlotPhase,
@@ -92,11 +92,11 @@ function ScheduleRow({
   const t = useTranslator()
   const phase = slotPhase(slot)
   const longPyramid = context.gameKey === 'free-pyramid-long'
-  // A finished long pyramid keeps only its 1:0 frame; only a manual result records the points.
-  const points = longPyramid && phase === 'completed' ? (slot.manualFrames?.[0] ?? null) : null
-  const scores = longPyramid && phase === 'completed' ? null : scoreFor(slot, phase, context.gameKey)
-
-  const forfeit = forfeitSeat(slot, context.gameKey)
+  // A finished long pyramid keeps only its 1:0 frame; only a manual result records the points. A
+  // forfeit shows its frames instead.
+  const pointsOnly = longPyramid && phase === 'completed' && !isForfeit(slot)
+  const points = pointsOnly ? (slot.manualFrames?.[0] ?? null) : null
+  const scores = pointsOnly ? null : scoreFor(slot, phase, context.gameKey)
 
   return (
     <li className="flex flex-col gap-1 border-b border-divider py-3 first:border-t">
@@ -108,9 +108,7 @@ function ScheduleRow({
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-3">
         <Side slot={slot} seat="A" phase={phase} slots={slots} context={context} />
         <span className="min-w-11 text-center text-muted-foreground tabular-nums">
-          {forfeit ? (
-            <span className="block leading-6">{t(keys.tournament.forfeit)}</span>
-          ) : scores ? (
+          {scores ? (
             <>
               <span className="block text-xl leading-6 font-semibold text-[var(--bone)]">
                 {scores.score.A}:{scores.score.B}

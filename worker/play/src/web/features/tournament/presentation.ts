@@ -39,11 +39,9 @@ export function scoreFor(
     return { score: card.score, frame: card.activeFrameScore }
   }
 
-  if (forfeitSeat(slot, gameKey)) return null
-
   // While live without a Live Match score, this is the score the console saved. Long pyramid shows its
-  // one frame's points then, never its frames.
-  if (phase === 'live' && gameKey === 'free-pyramid-long') {
+  // one frame's points then, unless a side forfeited.
+  if (phase === 'live' && gameKey === 'free-pyramid-long' && !isForfeit(slot)) {
     const points = slot.manualFrames?.[0]
 
     return points ? { score: points, frame: null } : null
@@ -54,14 +52,9 @@ export function scoreFor(
     : null
 }
 
-/** The long pyramid side the console marked as forfeiting: its -1 frame must not read as points. */
-export function forfeitSeat(
-  { framesWonBySeat }: Pick<TournamentSlot, 'framesWonBySeat'>,
-  gameKey: GameKey,
-): Seat | null {
-  if (gameKey !== 'free-pyramid-long') return null
-
-  return (['A', 'B'] as const).find((seat) => framesWonBySeat?.[seat] === -1) ?? null
+/** A side forfeited: its -1 is a frame score, even in long pyramid, and never reads as points. */
+export function isForfeit({ framesWonBySeat }: Pick<TournamentSlot, 'framesWonBySeat'>) {
+  return framesWonBySeat?.A === -1 || framesWonBySeat?.B === -1
 }
 
 /** A public tournament's status badge. Drafts never reach public pages. */

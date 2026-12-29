@@ -58,6 +58,7 @@ Documentation-only changes (including `AGENTS.md`) need no local checks; check t
 - Deploy or roll back only when the owner explicitly requests that operation. Shipping to `dev` ends at GitHub. Follow the app's deployment runbook; a deploy request includes verifying production and pushing the deployment tag, not rolling back or applying remote migrations.
 - Record each confirmed production deployment with the next annotated `<app>-deploy-NNN` tag on the exact deployed commit, normally on `dev`. Include the Cloudflare deployment timestamp (UTC) and Worker version ID. Never move or reuse a tag. Historical tags can point outside `dev`; the latest tag does not prove what's running. Backfill tags only on explicit request.
 - Prefer explicit schema/data migrations over legacy runtime branches. Report every added migration and its ordering against the running Worker to the owner and in PR descriptions. Before applying remote migrations, show the pending changes and rollout order and obtain separate owner approval for that plan.
+- During alpha, assume no open tabs or shared links survive a deploy, and add no compatibility code for old pages, forms or URLs.
 - Do not rewrite applied migration history. If migrations cannot safely resolve compatibility, explain the limitation, scope, and removal condition before adding legacy code.
 
 ## Maintaining Guidance
