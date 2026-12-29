@@ -235,7 +235,14 @@ export const SaveSlotScoreInput = v.pipe(v.strictObject({ ...scoreFields, ...see
 
 export type SaveSlotScoreInput = v.InferOutput<typeof SaveSlotScoreInput>
 
-export const FinishSlotInput = v.pipe(v.strictObject(seenPlayFields), v.readonly())
+export const FinishSlotInput = v.pipe(
+  v.strictObject({
+    ...seenPlayFields,
+    /** The saved score the organizer was shown; Finish records only that one. */
+    seenScore: v.exactOptional(v.pipe(v.strictObject(scoreFields), v.readonly())),
+  }),
+  v.readonly(),
+)
 
 export type FinishSlotInput = v.InferOutput<typeof FinishSlotInput>
 

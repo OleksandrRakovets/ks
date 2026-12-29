@@ -53,3 +53,19 @@ test('a frame counts an empty side as 0, and only a frame with both sides empty 
   ).toMatchObject({ ok: false })
   expect(saved).toHaveLength(1)
 })
+
+test('an old console form that ends play never edits a result', async () => {
+  // SAFETY: a refused form reaches no application operation.
+  const tournaments = {} as Application['tournaments']
+
+  for (const seen of ['liveMatchId', 'consoleStartedAt']) {
+    const form = new FormData()
+    form.set('intent', 'manual')
+    form.set('slot', '1')
+    form.set('framesWonA', '3')
+    form.set('framesWonB', '0')
+    form.set(seen, '1')
+
+    expect(await tournamentAction(tournaments, newTournamentId(), form)).toMatchObject({ ok: false })
+  }
+})

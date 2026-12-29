@@ -110,6 +110,23 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
       : { memberNames: memberNames(), displayName }
   }
 
+  /** The frames won and frame details of a form; null when a frame has no points on either side. */
+  const frameScore = () => {
+    const framesWonA = parse(Frames, text('framesWonA'))
+    const framesWonB = parse(Frames, text('framesWonB'))
+    const a = form.getAll('frameA').map(formText)
+    const b = form.getAll('frameB').map(formText)
+
+    if (a.length !== b.length) throw new InvalidFormError('Invalid frames')
+
+    if (a.some((points, i) => !points && !b[i])) return null
+
+    // An empty side scored nothing.
+    const manualFrames = a.map((A, i) => ({ A: parse(Count, A || '0'), B: parse(Count, b[i] || '0') }))
+
+    return manualFrames.length > 0 ? { framesWonA, framesWonB, manualFrames } : { framesWonA, framesWonB }
+  }
+
   const intent = text('intent')
 
   switch (intent) {
@@ -238,35 +255,36 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
     // `score` saves the score of play still going; `manual` edits a recorded result.
     case 'score':
     case 'manual': {
-      const framesWonA = parse(Frames, text('framesWonA'))
-      const framesWonB = parse(Frames, text('framesWonB'))
-      const a = form.getAll('frameA').map(formText)
-      const b = form.getAll('frameB').map(formText)
+      // Only a console page from before Finish ends play with `manual`; it must not edit a newer result.
+      if (intent === 'manual' && (form.has('liveMatchId') || form.has('consoleStartedAt')))
+        return outcome({ ok: false, reason: 'slot-changed' })
 
-      if (a.length !== b.length) throw new InvalidFormError('Invalid frames')
+      const score = frameScore()
 
-      if (a.some((points, i) => !points && !b[i]))
+      if (!score)
         return {
           ok: false,
           error: 'У партії без очок заповніть хоча б одну сторону або приберіть партію.',
         } satisfies ActionResult
 
-      // An empty side scored nothing.
-      const manualFrames = a.map((A, i) => ({ A: parse(Count, A || '0'), B: parse(Count, b[i] || '0') }))
-      const score: Mutable<RecordManualSlotResultInput> = { framesWonA, framesWonB }
-
-      if (manualFrames.length > 0) score.manualFrames = manualFrames
-
       if (intent === 'score')
         return outcome(await tournaments.saveSlotScore(id, slot(), { ...score, ...seenPlay() }))
 
-      if (form.has('tableLabel')) score.tableLabel = optional('tableLabel') ?? null
+      const input: Mutable<RecordManualSlotResultInput> = { ...score }
 
-      return outcome(await tournaments.recordManualSlotResult(id, slot(), score))
+      if (form.has('tableLabel')) input.tableLabel = optional('tableLabel') ?? null
+
+      return outcome(await tournaments.recordManualSlotResult(id, slot(), input))
     }
 
-    case 'finish':
-      return outcome(await tournaments.finishSlot(id, slot(), seenPlay()))
+    case 'finish': {
+      const input: Mutable<FinishSlotInput> = seenPlay()
+      const seenScore = form.has('framesWonA') ? frameScore() : null
+
+      if (seenScore) input.seenScore = seenScore
+
+      return outcome(await tournaments.finishSlot(id, slot(), input))
+    }
 
     case 'clear':
       return outcome(await tournaments.clearSlotResult(id, slot()))
@@ -315,7 +333,6 @@ const FAILURES: Readonly<Record<Reason, string>> = {
   'initialization-conflict': 'Не вдалося створити матч. Спробуйте ще раз.',
   'unknown-match': 'Матч уже не існує.',
   'match-locked': 'Матч уже завершується, його не скасувати.',
-  'score-out-of-range': 'Рахунок партій: від -1 (технічна поразка) до дистанції матчу.',
   ...FINISH_REFUSALS,
 }
 

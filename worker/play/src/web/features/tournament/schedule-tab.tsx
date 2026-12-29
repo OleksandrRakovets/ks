@@ -4,19 +4,15 @@ import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
 import {
+  forfeitSeat,
   fromTournament,
+  scoreFor,
   sideCandidates,
   type SlotPhase,
   slotPhase,
   type TournamentSlot,
 } from '@/features/tournament/presentation'
-import {
-  ManualFrames,
-  MatchLabel,
-  MatchLink,
-  scoreFor,
-  type SlotCardContext,
-} from '@/features/tournament/slot-card'
+import { ManualFrames, MatchLabel, MatchLink, type SlotCardContext } from '@/features/tournament/slot-card'
 import { useRootLocale, useTranslator } from '@/root'
 
 /** An open side names who can arrive only while this few can. */
@@ -100,6 +96,8 @@ function ScheduleRow({
   const points = longPyramid && phase === 'completed' ? (slot.manualFrames?.[0] ?? null) : null
   const scores = longPyramid && phase === 'completed' ? null : scoreFor(slot, phase, context.gameKey)
 
+  const forfeit = forfeitSeat(slot, context.gameKey)
+
   return (
     <li className="flex flex-col gap-1 border-b border-divider py-3 first:border-t">
       <div className="flex min-h-6 flex-wrap items-center gap-x-2 text-muted-foreground">
@@ -110,7 +108,9 @@ function ScheduleRow({
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-3">
         <Side slot={slot} seat="A" phase={phase} slots={slots} context={context} />
         <span className="min-w-11 text-center text-muted-foreground tabular-nums">
-          {scores ? (
+          {forfeit ? (
+            <span className="block leading-6">{t(keys.tournament.forfeit)}</span>
+          ) : scores ? (
             <>
               <span className="block text-xl leading-6 font-semibold text-[var(--bone)]">
                 {scores.score.A}:{scores.score.B}

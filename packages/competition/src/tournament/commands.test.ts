@@ -10,7 +10,12 @@ import {
 import * as v from 'valibot'
 
 import { createBracketDraw, evaluateBracket } from './bracket'
-import { canChangeSlotOutcome, completesTournament, decideTournamentCommand } from './commands'
+import {
+  canChangeSlotOutcome,
+  completesTournament,
+  decideTournamentCommand,
+  type TournamentCommand,
+} from './commands'
 import { evaluateTournament, type TournamentFacts } from './lifecycle'
 import { InvalidBracketError, listBracketTemplates } from './templates'
 
@@ -48,6 +53,12 @@ function facts(
 }
 
 const scoreFor = (winner: Seat) => (winner === 'A' ? { A: 3, B: 1 } : { A: 1, B: 3 })
+
+const savedAs = (framesWonBySeat: { A: number; B: number }) => {
+  const saved = { framesWonBySeat, manualFrames: null }
+
+  return { saved, seen: saved }
+}
 
 const evaluate = (...args: Parameters<typeof facts>) => evaluateTournament(facts(...args))
 
@@ -133,7 +144,7 @@ test('a manual result or discard applies only to the Live Match the organizer sa
     decideTournamentCommand(tournament, {
       type: 'finish',
       slotNumber,
-      score: scoreFor('B'),
+      ...savedAs(scoreFor('B')),
       matchTargetFrames: 3,
       liveMatchId: id,
     })
@@ -178,7 +189,7 @@ test('a console-scored slot plays, locks and ends like a live one, named by its 
     decideTournamentCommand(tournament, {
       type: 'finish',
       slotNumber: 9,
-      score: scoreFor('B'),
+      ...savedAs(scoreFor('B')),
       matchTargetFrames: 3,
       ...seen,
     })
@@ -218,7 +229,7 @@ test('a console-scored slot plays, locks and ends like a live one, named by its 
     expect(
       decideTournamentCommand(playing, {
         type: 'finish',
-        score: scoreFor('B'),
+        ...savedAs(scoreFor('B')),
         matchTargetFrames: 3,
         ...both,
       }),
@@ -240,7 +251,7 @@ test('a match finishes only when the score names exactly one winner', () => {
   const seen = { slotNumber: 9, consoleStartedAt: startedAt, matchTargetFrames: 3 }
 
   const finish = (A: number, B: number) =>
-    decideTournamentCommand(tournament, { type: 'finish', ...seen, score: { A, B } })
+    decideTournamentCommand(tournament, { type: 'finish', ...seen, ...savedAs({ A, B }) })
 
   for (const [A, B, winnerSide] of [
     [3, 2, 'A'],
@@ -260,10 +271,20 @@ test('a match finishes only when the score names exactly one winner', () => {
   ] as const)
     expect(finish(A, B)).toEqual({ ok: false, reason })
 
-  expect(decideTournamentCommand(tournament, { type: 'finish', ...seen, score: null })).toEqual({
-    ok: false,
-    reason: 'no-score',
-  })
+  type Saved = Extract<TournamentCommand<'finish'>, { type: 'finish' }>['saved']
+
+  const decide = (saved: Saved, shown: Saved) =>
+    decideTournamentCommand(tournament, { type: 'finish', ...seen, saved, seen: shown })
+
+  const { saved } = savedAs({ A: 3, B: 1 })
+  expect(decide(null, null)).toEqual({ ok: false, reason: 'no-score' })
+
+  // Finish records only the score the organizer was shown, frame details included.
+  for (const shown of [null, savedAs({ A: 1, B: 3 }).saved, { ...saved, manualFrames: [{ A: 8, B: 0 }] }])
+    expect(decide(saved, shown)).toEqual({ ok: false, reason: 'score-changed' })
+
+  // A stored score beyond the match's target never finishes it.
+  expect(finish(4, 1)).toEqual({ ok: false, reason: 'score-out-of-range' })
 
   // Any score in range can be saved while the match is played; only its range is checked.
   const enter = (A: number, B: number) =>

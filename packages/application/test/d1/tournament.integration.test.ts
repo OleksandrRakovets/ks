@@ -165,7 +165,12 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     const seen = { liveMatchId: room.matchId }
     const forfeit = { framesWonA: -1, framesWonB: 0, ...seen }
     expect(await restored.saveSlotScore(tournamentId, slotNumber, forfeit)).toEqual({ ok: true })
-    expect(await restored.finishSlot(tournamentId, slotNumber, seen)).toEqual({ ok: true })
+    expect(
+      await restored.finishSlot(tournamentId, slotNumber, {
+        ...seen,
+        seenScore: { framesWonA: -1, framesWonB: 0 },
+      }),
+    ).toEqual({ ok: true })
     const after = await restored.readAdminTournament(tournamentId, 'en')
 
     if (!after.ok) throw new Error(after.reason)
@@ -190,7 +195,8 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     expect(
       (await restored.saveSlotScore(tournamentId, 7, { framesWonA: -1, framesWonB: 0, ...seen })).ok,
     ).toBe(true)
-    expect((await restored.finishSlot(tournamentId, 7, seen)).ok).toBe(true)
+    const seenScore = { framesWonA: -1, framesWonB: 0 }
+    expect((await restored.finishSlot(tournamentId, 7, { ...seen, seenScore })).ok).toBe(true)
 
     return this.updateSettings(...args)
   })

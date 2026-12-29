@@ -10,15 +10,17 @@ import { cn } from '@/components/ui/utils'
 import { useLiveRegistration, useLiveSlots } from '@/features/tournament/live-scores'
 import {
   bracketPath,
+  forfeitSeat,
   participantPath,
   placeLabel,
+  scoreFor,
   seatOf,
   sideCandidates,
   slotPhase,
   type SlotSide,
   type TournamentSlot,
 } from '@/features/tournament/presentation'
-import { MatchLink, type Participant, scoreFor } from '@/features/tournament/slot-card'
+import { MatchLink, type Participant } from '@/features/tournament/slot-card'
 import { localizedPath } from '@/i18n'
 import { useRootLocale, useTranslator } from '@/root'
 
@@ -197,6 +199,7 @@ function Current({ slot, seat, context }: { slot: TournamentSlot; seat: Seat; co
   const theirs = opponentOf(seat)
   const other = slot.sides[theirs]
   const scores = phase === 'live' ? scoreFor(slot, phase, context.gameKey) : null
+  const forfeit = forfeitSeat(slot, context.gameKey)
 
   return (
     <section
@@ -233,6 +236,7 @@ function Current({ slot, seat, context }: { slot: TournamentSlot; seat: Seat; co
           ) : null}
         </p>
       ) : null}
+      {forfeit ? <p className="text-muted-foreground">{t(keys.tournament.forfeit)}</p> : null}
       {other.kind === 'pending' ? <SourceState side={other} context={context} /> : null}
     </section>
   )
@@ -316,7 +320,12 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
           {bye ? (
             t(keys.tournament.participant.walkover)
           ) : context.longPyramid ? (
-            points ? (
+            forfeitSeat(slot, context.gameKey) ? (
+              <>
+                {t(keys.tournament.forfeit)}
+                <span className="sr-only"> {outcome}</span>
+              </>
+            ) : points ? (
               <>
                 <span className="font-normal text-muted-foreground">{t(keys.tournament.pointDetails)}</span>{' '}
                 {points[mine]}:{points[theirs]}

@@ -15,6 +15,8 @@ export type FinishRefusal = Extract<
 /** Why the server refuses to finish a slot: shown beside the button and as the command's failure. */
 export const FINISH_REFUSALS: Readonly<Record<FinishRefusal, string>> = {
   'no-score': 'Спершу збережіть рахунок.',
+  'score-changed': 'Рахунок змінився, оновіть сторінку.',
+  'score-out-of-range': 'Рахунок партій: від -1 (технічна поразка) до дистанції матчу.',
   'target-not-reached': 'Жодна сторона ще не набрала потрібну кількість партій.',
   'both-at-target': 'Обидві сторони не можуть набрати дистанцію матчу. Виправте рахунок.',
   'both-forfeited': 'Технічна поразка (-1) не може бути в обох сторін.',

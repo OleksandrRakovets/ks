@@ -572,7 +572,12 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       if (!tournament) return missing
       const parsed = v.safeParse(SaveSlotScoreInput, input)
 
-      if (!parsed.success || !areFramePointsValid(tournament, parsed.output.manualFrames)) return invalid
+      if (
+        !parsed.success ||
+        !hasSlot(tournament, slotNumber) ||
+        !areFramePointsValid(tournament, parsed.output.manualFrames)
+      )
+        return invalid
       const { liveMatchId, consoleStartedAt, framesWonA, framesWonB, manualFrames } = parsed.output
       const row = slotRecord(tournament, slotNumber, clock.nowMs())
 
@@ -604,8 +609,16 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       if (!tournament) return missing
       const parsed = v.safeParse(FinishSlotInput, input)
 
-      if (!parsed.success) return invalid
-      const { liveMatchId, consoleStartedAt } = parsed.output
+      if (!parsed.success || !hasSlot(tournament, slotNumber)) return invalid
+      const { liveMatchId, consoleStartedAt, seenScore } = parsed.output
+
+      const seen = seenScore
+        ? {
+            framesWonBySeat: { A: seenScore.framesWonA, B: seenScore.framesWonB },
+            manualFrames: seenScore.manualFrames ?? null,
+          }
+        : null
+
       const now = clock.nowMs()
 
       const decide = (current: TournamentSnapshot, row: SlotRecord) =>
@@ -614,7 +627,8 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
           slotNumber,
           liveMatchId,
           consoleStartedAt,
-          score: savedScore(row),
+          saved: savedScore(row),
+          seen,
           matchTargetFrames: targets(current, slotNumber, row).matchTargetFrames,
         })
 
@@ -630,6 +644,8 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const decision = decide(tournament, row)
 
       if (!decision.ok) return decision
+      // What the organizer approved; a later save cannot replace it once the room is gone.
+      const { framesWonA, framesWonB, manualFrames } = row
 
       if (liveMatchId !== undefined) {
         // The guarded result write replaces the usual discard hook, which clears the start time.
@@ -645,10 +661,11 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
           const latest = await linked(store, liveMatchId)
 
           if (!latest) break
-          const current = decide(latest.tournament, latest.row)
+          const approved = { ...latest.row, framesWonA, framesWonB, manualFrames }
+          const current = decide(latest.tournament, approved)
 
           if (!current.ok) break
-          const settled = { ...decided(latest.row, current.winnerSide), liveMatchId: null }
+          const settled = { ...decided(approved, current.winnerSide), liveMatchId: null }
 
           if (await finish(store, latest.tournament, current.completesTournament, settled)) return ok
         }
@@ -679,7 +696,12 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       if (beforePlay(tournament.status)) return locked
       const parsed = v.safeParse(RecordManualSlotResultInput, input)
 
-      if (!parsed.success || !areFramePointsValid(tournament, parsed.output.manualFrames)) return invalid
+      if (
+        !parsed.success ||
+        !hasSlot(tournament, slotNumber) ||
+        !areFramePointsValid(tournament, parsed.output.manualFrames)
+      )
+        return invalid
       const { framesWonA, framesWonB, manualFrames, tableLabel } = parsed.output
       const now = clock.nowMs()
       const row = slotRecord(tournament, slotNumber, now)
@@ -859,6 +881,10 @@ function slotRecord(
     ...existing,
     updatedAt,
   }
+}
+
+function hasSlot({ bracketFormat }: TournamentSnapshot, slotNumber: number) {
+  return getBracketTemplate(bracketFormat).slots[slotNumber - 1] !== undefined
 }
 
 /** Balls have no limit beyond the largest target the match create form allows for the game. */

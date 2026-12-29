@@ -1,6 +1,6 @@
 import type { TournamentView } from '@ks/application'
 import { registry } from '@ks/gameplay/definitions'
-import { useCallback, useState } from 'react'
+import { Fragment, useCallback, useState } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
@@ -209,7 +209,7 @@ function LiveSlotRow({
           onSubmit={(event) => {
             if (
               !window.confirm(
-                path === null
+                path === null && slot.savedScore === null
                   ? `Скасувати матч #${slot.slotNumber}? Матч повернеться в чергу.`
                   : `Скасувати матч #${slot.slotNumber}? Рахунок буде втрачено, матч повернеться в чергу.`,
               )
@@ -247,6 +247,19 @@ function FinishForm({ slot }: { slot: OrganizerSlot }) {
       <input type="hidden" name="intent" value="finish" />
       <input type="hidden" name="slot" value={slot.slotNumber} />
       <PlayFields slot={slot} />
+      {/* The server finishes only with the score this page shows. */}
+      {saved ? (
+        <>
+          <input type="hidden" name="framesWonA" value={saved.A} />
+          <input type="hidden" name="framesWonB" value={saved.B} />
+          {slot.savedScore.manualFrames?.map((frame, index) => (
+            <Fragment key={index}>
+              <input type="hidden" name="frameA" value={frame.A} />
+              <input type="hidden" name="frameB" value={frame.B} />
+            </Fragment>
+          ))}
+        </>
+      ) : null}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button type="submit" size="sm" tone="primary" disabled={!finish.ok || busy}>
           {busy ? 'Завершуємо…' : 'Завершити матч'}

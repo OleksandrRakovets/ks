@@ -1,6 +1,9 @@
 import type { PublicDrawnView, PublicTournamentView } from '@ks/application'
 import type { Seat, TournamentParticipantId } from '@ks/core'
+import type { GameKey } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
+
+import { presentMatchCard } from '@/features/sparring/matches/match-card-presentation'
 
 export type TournamentSlot = PublicDrawnView['slots'][number]
 
@@ -17,6 +20,48 @@ export function slotPhase(slot: Pick<TournamentSlot, 'status' | 'startedAt' | 'r
   if (slot.startedAt !== null && slot.resultSource === null) return 'live'
 
   return slot.status
+}
+
+/** A slot's scores as cards show them: frames won, and the current frame's points while live. */
+export function scoreFor(
+  slot: Pick<TournamentSlot, 'liveScore' | 'framesWonBySeat' | 'manualFrames'>,
+  phase: SlotPhase,
+  gameKey: GameKey,
+) {
+  if (phase === 'live' && slot.liveScore) {
+    const card = presentMatchCard({
+      gameKey,
+      status: 'active',
+      score: slot.liveScore,
+      hasCustomFrameTarget: false,
+    })
+
+    return { score: card.score, frame: card.activeFrameScore }
+  }
+
+  if (forfeitSeat(slot, gameKey)) return null
+
+  // While live without a Live Match score, this is the score the console saved. Long pyramid shows its
+  // one frame's points then, never its frames.
+  if (phase === 'live' && gameKey === 'free-pyramid-long') {
+    const points = slot.manualFrames?.[0]
+
+    return points ? { score: points, frame: null } : null
+  }
+
+  return slot.framesWonBySeat && (phase === 'completed' || phase === 'live')
+    ? { score: slot.framesWonBySeat, frame: null }
+    : null
+}
+
+/** The long pyramid side the console marked as forfeiting: its -1 frame must not read as points. */
+export function forfeitSeat(
+  { framesWonBySeat }: Pick<TournamentSlot, 'framesWonBySeat'>,
+  gameKey: GameKey,
+): Seat | null {
+  if (gameKey !== 'free-pyramid-long') return null
+
+  return (['A', 'B'] as const).find((seat) => framesWonBySeat?.[seat] === -1) ?? null
 }
 
 /** A public tournament's status badge. Drafts never reach public pages. */

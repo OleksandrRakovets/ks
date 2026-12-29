@@ -6,11 +6,12 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
-import { presentMatchCard } from '@/features/sparring/matches/match-card-presentation'
 import { matchUrl } from '@/features/sparring/urls'
 import {
+  forfeitSeat,
   fromTournament,
   placeLabel,
+  scoreFor,
   SHEET,
   type SlotPhase,
   slotPhase,
@@ -48,6 +49,7 @@ export function SheetCard({
   const t = useTranslator()
   const phase = slotPhase(slot)
   const scores = scoreFor(slot, phase, context.gameKey)
+  const forfeit = forfeitSeat(slot, context.gameKey)
 
   const routes = [
     { to: slot.winnerTo, loser: false },
@@ -81,7 +83,7 @@ export function SheetCard({
             slot={slot}
             seat={seat}
             phase={phase}
-            score={scores?.score[seat]}
+            score={forfeit === seat ? t(keys.tournament.forfeit) : scores?.score[seat]}
             frame={scores?.frame?.[seat]}
             context={context}
           />
@@ -95,25 +97,6 @@ export function SheetCard({
       </p>
     </article>
   )
-}
-
-/** A slot's scores as cards show them: frames won, and the current frame's points while live. */
-export function scoreFor(slot: TournamentSlot, phase: SlotPhase, gameKey: GameKey) {
-  if (phase === 'live' && slot.liveScore) {
-    const card = presentMatchCard({
-      gameKey,
-      status: 'active',
-      score: slot.liveScore,
-      hasCustomFrameTarget: false,
-    })
-
-    return { score: card.score, frame: card.activeFrameScore }
-  }
-
-  // While live without a Live Match score, this is the score the console saved.
-  return slot.framesWonBySeat && (phase === 'completed' || phase === 'live')
-    ? { score: slot.framesWonBySeat, frame: null }
-    : null
 }
 
 /** The slot number, and the table while it is played. */
@@ -247,7 +230,7 @@ function SideRow({
   slot: TournamentSlot
   seat: Seat
   phase: SlotPhase
-  score: number | undefined
+  score: number | string | undefined
   frame: number | undefined
   context: SlotCardContext
 }) {

@@ -28,7 +28,10 @@ export function targets(tournament: TournamentSnapshot, slotNumber: number, row?
 export function savedScore(row: SlotRecord | undefined) {
   if (!row || row.framesWonA === null) return null
 
-  return { A: row.framesWonA, B: row.framesWonB! } as const
+  return {
+    framesWonBySeat: { A: row.framesWonA, B: row.framesWonB! },
+    manualFrames: row.manualFrames,
+  } as const
 }
 
 export function projectTournament(
@@ -72,7 +75,7 @@ export function projectTournament(
       ...slot,
       effectiveTargets,
       // Unlike framesWonBySeat, never the Live Match's own score: what the organizer saved.
-      savedScore: score && { framesWonBySeat: score, manualFrames: row!.manualFrames },
+      savedScore: score,
       // Whether the organizer can finish this play now, judged on the saved score.
       finish:
         play.phase === 'playing'
@@ -82,7 +85,8 @@ export function projectTournament(
               ...(play.mode === 'live'
                 ? { liveMatchId: play.liveMatchId }
                 : { consoleStartedAt: play.startedAt }),
-              score,
+              saved: score,
+              seen: score,
               matchTargetFrames: effectiveTargets.matchTargetFrames,
             })
           : null,

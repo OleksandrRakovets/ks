@@ -17,13 +17,22 @@ type SeenPlay = Readonly<{
 /** Frames won per side; -1 marks a forfeit, such as a no-show. */
 type FrameScore = Readonly<{ score: BySeatNumber; matchTargetFrames: number }>
 
+/** The score saved on a playing slot: frames won, and each frame's points when entered. */
+type SavedScore = Readonly<{
+  framesWonBySeat: BySeatNumber
+  manualFrames: ReadonlyArray<BySeatNumber> | null
+}>
+
 type Commands = {
   start: Slot
   'edit-table': Slot
   /** Saves the current score of a playing slot. It never finishes the match. */
   'enter-score': Slot & SeenPlay & FrameScore
-  /** Ends play with the saved score; `score` is null until one is saved. */
-  finish: Slot & SeenPlay & Readonly<{ score: BySeatNumber | null; matchTargetFrames: number }>
+  /** Ends play with the saved score. `seen` is the one the organizer was shown; both are null until one
+   * is saved. */
+  finish: Slot &
+    SeenPlay &
+    Readonly<{ saved: SavedScore | null; seen: SavedScore | null; matchTargetFrames: number }>
   /** Edits a recorded result. */
   'manual-result': Slot & FrameScore
   'clear-result': Slot
@@ -39,7 +48,13 @@ type Decision<Reason extends string, Accepted = unknown> =
 type ScoreRefusal = 'target-not-reached' | 'both-at-target' | 'both-forfeited'
 
 /** Why a playing slot cannot finish with its saved score. */
-type FinishRefusal = ScoreRefusal | 'no-score' | 'no-live-match' | 'slot-changed'
+type FinishRefusal =
+  | ScoreRefusal
+  | 'no-score'
+  | 'score-changed'
+  | 'score-out-of-range'
+  | 'no-live-match'
+  | 'slot-changed'
 
 type Result = Readonly<{ winnerSide: Seat; completesTournament: boolean }>
 
@@ -109,9 +124,14 @@ const decisions: Deciders = {
     if (slot?.phase !== 'playing') return reject('no-live-match')
 
     if (!isSeenPlay(slot, command)) return reject('slot-changed')
-    const { score, matchTargetFrames, slotNumber } = command
+    const { saved, seen, matchTargetFrames, slotNumber } = command
 
-    if (!score) return reject('no-score')
+    if (!saved) return reject('no-score')
+
+    if (!seen || !isSameScore(saved, seen)) return reject('score-changed')
+    const score = saved.framesWonBySeat
+
+    if (!isScoreInRange({ score, matchTargetFrames })) return reject('score-out-of-range')
     const winner = decideWinner(score, matchTargetFrames)
 
     if (!winner.ok) return winner
@@ -202,6 +222,13 @@ export function completesTournament({ bracket }: EvaluatedTournament, slotNumber
 
 function isScoreInRange({ score, matchTargetFrames }: FrameScore) {
   return [score.A, score.B].every((frames) => frames >= -1 && frames <= matchTargetFrames)
+}
+
+function isSameScore(a: SavedScore, b: SavedScore) {
+  const flat = ({ framesWonBySeat, manualFrames }: SavedScore) =>
+    [framesWonBySeat, ...(manualFrames ?? [])].map(({ A, B }) => `${A}:${B}`).join()
+
+  return flat(a) === flat(b)
 }
 
 /** A score names a winner only when exactly one side reached the target or exactly one side forfeited. */
