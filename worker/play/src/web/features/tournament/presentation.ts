@@ -1,4 +1,5 @@
 import type { PublicTournamentView } from '@ks/application'
+import type { Seat, TournamentEntrantId } from '@ks/core'
 
 export type TournamentSlot = PublicTournamentView['slots'][number]
 
@@ -42,6 +43,72 @@ export function currentRound(
   const waiting = ordered.find((round) => phases(round).includes('waiting'))
 
   return playing ?? waiting ?? ordered.at(-1)!
+}
+
+/** An entrant's own page in a tournament, under the tournament's localized base path. */
+export function participantPath(base: string, entrantId: TournamentEntrantId): string {
+  return `${base}participants/${entrantId}/`
+}
+
+/** Link state from the tournament's own tabs, so the participant page's back link returns to that view. */
+export const fromTournament = { fromTournament: true } as const
+
+type PathSlot = Pick<TournamentSlot, 'slotNumber' | 'sides' | 'status' | 'startedAt' | 'resultSource'>
+
+export type EntrantPath<Slot extends PathSlot> = Readonly<{
+  /** The slot the entrant plays now or next; null once out or finished. */
+  open: Slot | null
+  /** The entrant's seat in `open`. */
+  seat: Seat | null
+  /** Finished matches and byes, in play order. */
+  played: ReadonlyArray<Slot>
+}>
+
+/**
+ * Where one entrant stands in the bracket right now. An entrant sits in at most one undecided slot at
+ * a time, and slot numbers follow play order.
+ */
+export function entrantPath<Slot extends PathSlot>(
+  slots: ReadonlyArray<Slot>,
+  entrantId: TournamentEntrantId,
+): EntrantPath<Slot> {
+  const mine = slots.filter((slot) => seatOf(slot, entrantId) !== null)
+  const open = mine.find((slot) => ['live', 'ready', 'waiting'].includes(slotPhase(slot))) ?? null
+
+  return {
+    open,
+    seat: open && seatOf(open, entrantId),
+    played: mine.filter((slot) => ['completed', 'bye'].includes(slotPhase(slot))),
+  }
+}
+
+export function seatOf(slot: Pick<TournamentSlot, 'sides'>, entrantId: TournamentEntrantId): Seat | null {
+  return (
+    (['A', 'B'] as const).find((seat) => {
+      const side = slot.sides[seat]
+
+      return side.kind === 'entrant' && side.entrantId === entrantId
+    }) ?? null
+  )
+}
+
+/**
+ * Every entrant who can still arrive on a side, by following open sides back to their source slots, in
+ * first-seen order. Double elimination paths reconverge, so an entrant reachable both ways appears once.
+ * The loser of a slot with a bye is itself a bye, so it brings no one.
+ */
+export function sideCandidates(
+  slots: ReadonlyArray<Pick<TournamentSlot, 'sides'>>,
+  side: SlotSide,
+): ReadonlyArray<TournamentEntrantId> {
+  if (side.kind === 'entrant') return [side.entrantId]
+
+  if (side.kind === 'bye') return []
+  const source = slots[side.fromSlot - 1].sides
+  const a = sideCandidates(slots, source.A)
+  const b = sideCandidates(slots, source.B)
+
+  return side.outcome === 'loser' && (a.length === 0 || b.length === 0) ? [] : [...new Set([...a, ...b])]
 }
 
 /** World-space geometry of the bracket sheet, in CSS pixels at zoom 1. */

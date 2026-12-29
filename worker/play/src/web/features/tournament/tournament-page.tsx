@@ -9,7 +9,14 @@ import { Badge, SegmentedNavigation, SegmentedNavigationLink } from '@/component
 import { cn } from '@/components/ui/utils'
 import { BracketSheet } from '@/features/tournament/bracket-sheet'
 import { useLiveSlots } from '@/features/tournament/live-scores'
-import { formatLabel, placeLabel, slotPhase, type TournamentSlot } from '@/features/tournament/presentation'
+import {
+  formatLabel,
+  fromTournament,
+  participantPath,
+  placeLabel,
+  slotPhase,
+  type TournamentSlot,
+} from '@/features/tournament/presentation'
 import { type Entrant, SlotCard, type SlotCardContext } from '@/features/tournament/slot-card'
 import { localizedPath } from '@/i18n'
 import { useRootLocale, useTranslator } from '@/root'
@@ -61,6 +68,7 @@ export function TournamentPage({
     onJump: (n) => {
       void navigate(`${base}#slot-${n}`)
     },
+    participantUrl: (entrantId) => participantPath(base, entrantId),
   }
 
   return (
@@ -90,7 +98,7 @@ export function TournamentPage({
       ) : tab === 'live' ? (
         <LiveTab tournament={tournament} slots={slots} context={context} />
       ) : (
-        <StandingsTab tournament={tournament} entrants={entrants} />
+        <StandingsTab tournament={tournament} entrants={entrants} base={base} />
       )}
       <div
         className={cn(
@@ -233,9 +241,11 @@ function LiveTab({
 function StandingsTab({
   tournament,
   entrants,
+  base,
 }: {
   tournament: PublicTournamentView
   entrants: ReadonlyMap<TournamentEntrantId, Entrant>
+  base: string
 }) {
   const t = useTranslator()
   const bySeed = [...tournament.entrants].sort((a, b) => (a.seed ?? 0) - (b.seed ?? 0))
@@ -255,7 +265,13 @@ function StandingsTab({
                   >
                     {placeLabel(s.place)}
                   </span>
-                  <span className="break-words">{entrants.get(s.entrantId)?.displayName}</span>
+                  <Link
+                    to={participantPath(base, s.entrantId)}
+                    state={fromTournament}
+                    className="w-fit rounded-sm break-words outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {entrants.get(s.entrantId)?.displayName}
+                  </Link>
                 </div>
               </li>
             ))}
@@ -272,7 +288,13 @@ function StandingsTab({
               <div className="grid min-h-12 grid-cols-[2.5rem_minmax(0,1fr)] items-center gap-2 py-2">
                 <span className="text-muted-foreground tabular-nums">{e.seed ?? '—'}</span>
                 <span className="flex min-w-0 flex-col">
-                  <span className="font-medium break-words">{e.displayName}</span>
+                  <Link
+                    to={participantPath(base, e.entrantId)}
+                    state={fromTournament}
+                    className="w-fit rounded-sm font-medium break-words outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {e.displayName}
+                  </Link>
                   {pairs ? (
                     <span className="break-words text-muted-foreground">{e.memberNames.join(' · ')}</span>
                   ) : null}

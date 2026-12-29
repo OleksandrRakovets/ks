@@ -10,6 +10,8 @@
   --c-overlay: light-dark(#cbd6cc, oklch(25% 0.022 158));
   --c-input-edge: light-dark(#7b897d, oklch(25% 0.022 158));
   --c-border: light-dark(#c5ccc5, oklch(28% 0.018 158));
+  /* Bracket connectors carry structure, so they keep 3:1 against the page; dark's input edge is a surface step. */
+  --c-connector: light-dark(#7b897d, oklch(48% 0.015 158));
 
   --t-primary: light-dark(oklch(13% 0.022 158), oklch(95% 0.006 155));
   --t-secondary: light-dark(oklch(36% 0.016 158), oklch(63% 0.01 155));
@@ -63,6 +65,7 @@
   --color-raised: var(--c-raised);
   --color-overlay: var(--c-overlay);
   --color-divider: var(--c-border);
+  --color-connector: var(--c-connector);
 
   --color-action: var(--action);
   --color-action-hover: var(--action-hover);

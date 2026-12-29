@@ -9,6 +9,7 @@ import { cn } from '@/components/ui/utils'
 import { presentMatchCard } from '@/features/sparring/matches/match-card-presentation'
 import { matchUrl } from '@/features/sparring/urls'
 import {
+  fromTournament,
   placeLabel,
   SHEET,
   type SlotPhase,
@@ -23,6 +24,8 @@ export type SlotCardContext = Readonly<{
   gameKey: GameKey
   entrants: ReadonlyMap<TournamentEntrantId, Entrant>
   onJump: (slotNumber: number) => void
+  /** The entrant's own page in this tournament. */
+  participantUrl: (entrantId: TournamentEntrantId) => string
 }>
 
 /**
@@ -73,7 +76,7 @@ export function SlotCard({ slot, context }: { slot: TournamentSlot; context: Slo
         ))}
       </div>
 
-      {slot.resultSource === 'manual' ? <ManualResult slot={slot} /> : null}
+      {slot.resultSource === 'manual' ? <ManualResult slot={slot} gameKey={context.gameKey} /> : null}
     </article>
   )
 }
@@ -147,6 +150,22 @@ export function SheetCard({
   )
 }
 
+/** A slot's scores as cards show them: frames won, and the current frame's points while live. */
+export function scoreFor(slot: TournamentSlot, phase: SlotPhase, gameKey: GameKey) {
+  if (phase === 'live' && slot.liveScore) {
+    const card = presentMatchCard({
+      gameKey,
+      status: 'active',
+      score: slot.liveScore,
+      hasCustomFrameTarget: false,
+    })
+
+    return { score: card.score, frame: card.activeFrameScore }
+  }
+
+  return slot.framesWonBySeat && phase === 'completed' ? { score: slot.framesWonBySeat, frame: null } : null
+}
+
 /** The slot number, and the table while it is played. */
 function MatchLabel({ slot, phase }: { slot: TournamentSlot; phase: SlotPhase }) {
   const t = useTranslator()
@@ -171,7 +190,7 @@ function MatchLabel({ slot, phase }: { slot: TournamentSlot; phase: SlotPhase })
  * Opens the slot's Live Match: its score while played, its result once the match finished there.
  * Console play and manual results have no match to open.
  */
-function MatchLink({
+export function MatchLink({
   slot,
   phase,
   gameKey,
@@ -246,7 +265,7 @@ function Route({
   )
 }
 
-function ManualResult({ slot }: { slot: TournamentSlot }) {
+function ManualResult({ slot, gameKey }: { slot: TournamentSlot; gameKey: GameKey }) {
   const t = useTranslator()
 
   return (
@@ -257,7 +276,8 @@ function ManualResult({ slot }: { slot: TournamentSlot }) {
             <span className="transition-transform group-open:rotate-90" aria-hidden>
               ›
             </span>
-            {t(keys.tournament.frameDetails)}
+            {/* Long pyramid is one frame scored in points. */}
+            {t(gameKey === 'free-pyramid-long' ? keys.tournament.pointDetails : keys.tournament.frameDetails)}
           </summary>
           <p className="text-foreground tabular-nums">
             {slot.manualFrames.map((frame) => `${frame.A}:${frame.B}`).join(' · ')}
@@ -374,16 +394,18 @@ function SideRow({
       >
         {side.seed}
       </span>
-      <span
+      <Link
+        to={context.participantUrl(side.entrantId)}
+        state={fromTournament}
         title={entrant?.displayName}
         className={cn(
-          'min-w-0 truncate',
+          'min-w-0 truncate rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
           won && 'font-bold text-[var(--bone)]',
           lost && 'text-muted-foreground',
         )}
       >
         {entrant?.displayName}
-      </span>
+      </Link>
       <span className="flex items-baseline justify-end gap-[0.5em] tabular-nums">
         {frame === undefined ? null : <span className="text-[1.0625em] text-amber">{frame}</span>}
         {score === undefined ? null : (
@@ -399,19 +421,4 @@ function SideRow({
       </span>
     </>
   )
-}
-
-function scoreFor(slot: TournamentSlot, phase: SlotPhase, gameKey: GameKey) {
-  if (phase === 'live' && slot.liveScore) {
-    const card = presentMatchCard({
-      gameKey,
-      status: 'active',
-      score: slot.liveScore,
-      hasCustomFrameTarget: false,
-    })
-
-    return { score: card.score, frame: card.activeFrameScore }
-  }
-
-  return slot.framesWonBySeat && phase === 'completed' ? { score: slot.framesWonBySeat, frame: null } : null
 }
