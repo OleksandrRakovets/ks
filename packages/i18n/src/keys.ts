@@ -96,6 +96,10 @@ export const keys = {
       loserPlace: 'tournament.destination.loserPlace',
     },
     manualCaption: 'tournament.manualCaption',
+    matchLink: {
+      score: 'tournament.matchLink.score',
+      result: 'tournament.matchLink.result',
+    },
     frameDetails: 'tournament.frameDetails',
     seed: 'tournament.seed',
     live: {
@@ -111,11 +115,23 @@ export const keys = {
     },
     bracketLink: 'tournament.bracketLink',
     sheet: {
-      waitingForTable: 'tournament.sheet.waitingForTable',
       winnerTo: 'tournament.sheet.winnerTo',
       loserTo: 'tournament.sheet.loserTo',
       winnerPlace: 'tournament.sheet.winnerPlace',
       loserPlace: 'tournament.sheet.loserPlace',
+      column: {
+        R1: 'tournament.sheet.column.R1',
+        WB1: 'tournament.sheet.column.WB1',
+        WB2: 'tournament.sheet.column.WB2',
+        LB1: 'tournament.sheet.column.LB1',
+        LB2: 'tournament.sheet.column.LB2',
+        LB3: 'tournament.sheet.column.LB3',
+        LB4: 'tournament.sheet.column.LB4',
+        R16: 'tournament.sheet.column.R16',
+        QF: 'tournament.sheet.column.QF',
+        SF: 'tournament.sheet.column.SF',
+        F: 'tournament.sheet.column.F',
+      },
       rail: {
         R1: 'tournament.sheet.rail.R1',
         WB1: 'tournament.sheet.rail.WB1',

@@ -86,13 +86,7 @@ export function TournamentPage({
         ))}
       </SegmentedNavigation>
       {bracket ? (
-        <BracketSheet
-          template={template}
-          slots={slots}
-          readySlotNumbers={tournament.readySlotNumbers}
-          context={context}
-          round={round}
-        />
+        <BracketSheet template={template} slots={slots} context={context} round={round} />
       ) : tab === 'live' ? (
         <LiveTab tournament={tournament} slots={slots} context={context} />
       ) : (

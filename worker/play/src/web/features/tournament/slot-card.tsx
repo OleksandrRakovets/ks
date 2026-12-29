@@ -49,9 +49,10 @@ export function SlotCard({ slot, context }: { slot: TournamentSlot; context: Slo
       )}
     >
       <header className="flex h-6 shrink-0 items-center gap-[0.5em] text-muted-foreground">
-        <MatchLabel slot={slot} phase={phase} gameKey={context.gameKey} />
+        <MatchLabel slot={slot} phase={phase} />
         <span className="sr-only">{t(keys.tournament.slotStatus[phase])}</span>
         <span className="ml-auto flex shrink-0 items-center gap-1">
+          <MatchLink slot={slot} phase={phase} gameKey={context.gameKey} />
           {chips.map(({ to, loser }) => (
             <DestinationChip key={loser ? 'loser' : 'winner'} to={to} loser={loser} onJump={context.onJump} />
           ))}
@@ -85,13 +86,11 @@ export function SlotCard({ slot, context }: { slot: TournamentSlot; context: Slo
 export function SheetCard({
   slot,
   context,
-  waitingForTable,
   drawn,
   style,
 }: {
   slot: TournamentSlot
   context: SlotCardContext
-  waitingForTable: boolean
   /** Whether a connector already shows the route to this slot. */
   drawn: (slotNumber: number) => boolean
   style: CSSProperties
@@ -112,10 +111,10 @@ export function SheetCard({
       style={{ ...style, width: SHEET.cardWidth }}
       className="absolute flex flex-col"
     >
-      <header className="flex h-[18px] items-center gap-1.5 text-[12px] leading-4 whitespace-nowrap text-muted-foreground">
-        <MatchLabel slot={slot} phase={phase} gameKey={context.gameKey} />
+      <header className="mb-0.5 flex h-[18px] items-center gap-1.5 text-[12px] leading-4 whitespace-nowrap text-muted-foreground">
+        <MatchLabel slot={slot} phase={phase} />
         <span className="sr-only">{t(keys.tournament.slotStatus[phase])}</span>
-        {waitingForTable ? <span className="ml-auto">{t(keys.tournament.sheet.waitingForTable)}</span> : null}
+        <MatchLink slot={slot} phase={phase} gameKey={context.gameKey} className="ml-auto" />
       </header>
       <div
         data-card
@@ -138,7 +137,8 @@ export function SheetCard({
           />
         ))}
       </div>
-      <p className="flex h-[14px] items-center gap-2 pl-[26px] text-[11px] leading-[14px] whitespace-nowrap text-muted-foreground">
+      {/* The gap keeps a thumb aimed at the second name off the routes. */}
+      <p className="mt-1.5 flex h-[14px] items-center gap-2 pl-[26px] text-[11px] leading-[14px] whitespace-nowrap text-muted-foreground">
         {routes.map(({ to, loser }) => (
           <Route key={loser ? 'loser' : 'winner'} to={to} loser={loser} onJump={context.onJump} />
         ))}
@@ -147,24 +147,13 @@ export function SheetCard({
   )
 }
 
-/** The slot number, linked to its Live Match when there is one, and the table while it is played. */
-function MatchLabel({ slot, phase, gameKey }: { slot: TournamentSlot; phase: SlotPhase; gameKey: GameKey }) {
+/** The slot number, and the table while it is played. */
+function MatchLabel({ slot, phase }: { slot: TournamentSlot; phase: SlotPhase }) {
   const t = useTranslator()
-  const locale = useRootLocale()
 
-  const link =
-    slot.liveMatchId !== null && (phase === 'live' || slot.resultSource === 'live') ? slot.liveMatchId : null
-
-  const label = (
+  return (
     <>
-      <span
-        className={cn(
-          'shrink-0 font-semibold text-foreground tabular-nums',
-          link !== null && 'underline underline-offset-4',
-        )}
-      >
-        #{slot.slotNumber}
-      </span>
+      <span className="shrink-0 font-semibold text-foreground tabular-nums">#{slot.slotNumber}</span>
       {/* The table only matters while the match is being played. */}
       {phase === 'live' && slot.tableLabel !== null ? (
         <span
@@ -176,15 +165,45 @@ function MatchLabel({ slot, phase, gameKey }: { slot: TournamentSlot; phase: Slo
       ) : null}
     </>
   )
+}
 
-  if (link === null) return label
+/**
+ * Opens the slot's Live Match: its score while played, its result once the match finished there.
+ * Console play and manual results have no match to open.
+ */
+function MatchLink({
+  slot,
+  phase,
+  gameKey,
+  className,
+}: {
+  slot: TournamentSlot
+  phase: SlotPhase
+  gameKey: GameKey
+  className?: string
+}) {
+  const t = useTranslator()
+  const locale = useRootLocale()
+
+  const label =
+    phase === 'live'
+      ? keys.tournament.matchLink.score
+      : slot.resultSource === 'live'
+        ? keys.tournament.matchLink.result
+        : null
+
+  if (slot.liveMatchId === null || label === null) return null
 
   return (
     <Link
-      className="flex min-w-0 items-center gap-[0.5em] rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      to={matchUrl(gameKey, link, locale)}
+      to={matchUrl(gameKey, slot.liveMatchId, locale)}
+      className={cn(
+        'shrink-0 rounded-full bg-secondary px-[0.625em] font-semibold text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
+        className,
+      )}
     >
-      {label}
+      {t(label)}
+      <span className="sr-only"> #{slot.slotNumber}</span>
     </Link>
   )
 }

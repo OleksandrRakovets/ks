@@ -49,9 +49,10 @@ export const SHEET = {
   cardWidth: 252,
   /** Room between columns for connector elbows. */
   gutter: 44,
-  /** One first-round row: number line, card and route line. */
-  pitch: 84,
-  label: 18,
+  /** One first-round row: number line, card, a gap and the route line. */
+  pitch: 92,
+  /** The number line and the 2px that keep a live card's ring off its pills. */
+  label: 20,
   card: 52,
   padding: 16,
   heading: 34,

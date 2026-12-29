@@ -6,6 +6,8 @@ export type CameraPlacement = Readonly<{
   inset: number
   /** The farthest zoom, where pair names are still drawn. */
   floor: number
+  /** A card's width: the closest zoom still shows one and a half of them across. */
+  cardWidth: number
   /** World point to centre on the first paint. */
   x: number
   y: number
@@ -13,11 +15,10 @@ export type CameraPlacement = Readonly<{
 
 export type CameraView = Readonly<{ scale: number; x: number; y: number }>
 
+/** The closest zoom on a wide screen; a narrow one stops sooner, see `#max`. */
 const MAX_SCALE = 1.6
 
 const DRAG_SLOP = 8
-
-const DOUBLE_TAP_MS = 320
 
 /** The inline script that runs `placeCamera` on the element just before it, before the first paint. */
 export function placementScript(placement: CameraPlacement): string {
@@ -50,7 +51,6 @@ export class BracketCamera {
   #interrupted = false
   /** A desktop Safari trackpad pinch, anchored at a world point. */
   #trackpad: { scale: number; wx: number; wy: number } | null = null
-  #lastTap: { t: number; x: number; y: number } | null = null
   #frame = 0
   #settleTimer = 0
 
@@ -153,6 +153,14 @@ export class BracketCamera {
     return Math.min(1, Math.max(this.#min, (this.#vh - inset) / height))
   }
 
+  /**
+   * The closest zoom: `MAX_SCALE`, or sooner where one and a half cards fill the width, but never
+   * closer than the fit. `placeCamera` repeats it.
+   */
+  get #max() {
+    return Math.max(this.#fit, Math.min(MAX_SCALE, this.#vw / (1.5 * this.#placement.cardWidth)))
+  }
+
   /** Whether a world rectangle is fully on screen below the inset. */
   shows(x: number, y: number, width: number, height: number): boolean {
     const { scale, x: tx, y: ty } = this.#view
@@ -211,7 +219,7 @@ export class BracketCamera {
   }
 
   #limit(scale: number) {
-    return Math.min(MAX_SCALE, Math.max(this.#min, scale))
+    return Math.min(this.#max, Math.max(this.#min, scale))
   }
 
   #centred(x: number, y: number, scale: number): CameraView {
@@ -280,11 +288,9 @@ export class BracketCamera {
     if ((e.pointerType === 'mouse' && e.button !== 0) || this.#pointers.size >= 2) return
 
     if (!this.#pointers.size) {
-      // A press that stops the sheet only stops it: no tap, no double tap, and no click on a link.
+      // A press that stops the sheet only stops it: no click on a link.
       this.#interrupted = this.#frame !== 0
       this.#suppressClick = this.#interrupted
-
-      if (this.#interrupted) this.#lastTap = null
     }
 
     this.#stop()
@@ -336,7 +342,7 @@ export class BracketCamera {
 
       // A pinch may overshoot the limits a little and eases back on release.
       const scale = Math.min(
-        MAX_SCALE,
+        this.#max,
         Math.max(
           this.#min * 0.85,
           (this.#pinch.scale * Math.hypot(a.x - b.x, a.y - b.y)) / this.#pinch.distance,
@@ -381,9 +387,9 @@ export class BracketCamera {
 
     if (this.#pointers.size) return
 
+    // A tap stays a native click.
     if (this.#dragged) this.#fling()
     else if (this.#interrupted) this.#bounce()
-    else this.#tap(e)
   }
 
   /** A cancelled or lost pointer ends its gesture where it is; it is never a tap or a fling. */
@@ -446,23 +452,6 @@ export class BracketCamera {
     }
 
     this.#frame = requestAnimationFrame(step)
-  }
-
-  /** A double tap on empty sheet switches between the opening fit and reading zoom at that point. */
-  #tap(e: PointerEvent) {
-    if (e.target instanceof Element && e.target.closest('a, button')) return
-    const now = performance.now()
-    const last = this.#lastTap
-    this.#lastTap = { t: now, x: e.clientX, y: e.clientY }
-
-    if (!last || now - last.t > DOUBLE_TAP_MS || Math.hypot(last.x - e.clientX, last.y - e.clientY) > 30)
-      return
-    this.#lastTap = null
-    const { wx, wy } = this.#toWorld(e.clientX, e.clientY)
-
-    const reading = this.#limit(Math.max(1, this.#fit * 1.6))
-
-    this.flyTo(wx, wy, this.#view.scale < reading * 0.95 ? reading : this.#fit)
   }
 
   #wheel(e: WheelEvent) {
@@ -563,10 +552,13 @@ export class BracketCamera {
  * like a draw on paper. It must stay self-contained, because the server inlines its source so the sheet
  * paints at this position before hydration.
  */
-function placeCamera(host: HTMLElement, p: CameraPlacement, max: number): CameraView {
+function placeCamera(host: HTMLElement, p: CameraPlacement, cap: number): CameraView {
   const vw = host.clientWidth
   const vh = host.clientHeight - p.inset
   const min = Math.min(1, Math.max(p.floor, Math.min(vw / p.width, vh / p.height)))
+  // `BracketCamera#max`, repeated because this function must stay self-contained.
+  const fit = Math.min(1, Math.max(min, vh / p.height))
+  const max = Math.max(fit, Math.min(cap, vw / (1.5 * p.cardWidth)))
   const state: unknown = window.history.state
   const saved = state instanceof Object && 'ksBracketCamera' in state ? state.ksBracketCamera : null
 

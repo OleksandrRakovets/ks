@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import * as v from 'valibot'
 
-import { cn } from '@/components/ui/utils'
 import {
   BracketCamera,
   type CameraPlacement,
@@ -40,13 +39,11 @@ const HISTORY_FIELD = 'ksBracketCamera'
 export function BracketSheet({
   template,
   slots,
-  readySlotNumbers,
   context,
   round,
 }: {
   template: BracketTemplateView
   slots: ReadonlyArray<TournamentSlot>
-  readySlotNumbers: ReadonlyArray<number>
   context: SlotCardContext
   round: Round | null
 }) {
@@ -60,7 +57,6 @@ export function BracketSheet({
   const location = useLocation()
   const navigate = useNavigate()
   const drawn = useMemo(() => new Set(layout.edges.map((e) => `${e.from}>${e.to}`)), [layout])
-  const ready = new Set(readySlotNumbers)
   const columns = [...layout.columns].sort((a, b) => a.x - b.x)
 
   // Fixed at the first render, so revalidation never changes where the camera starts.
@@ -74,6 +70,7 @@ export function BracketSheet({
       height: layout.height,
       inset: RAIL_HEIGHT,
       floor: FLOOR,
+      cardWidth: SHEET.cardWidth,
       x: box.x + SHEET.cardWidth / 2,
       y: box.y + SHEET.label + SHEET.card / 2,
     }
@@ -195,7 +192,7 @@ export function BracketSheet({
                 className="absolute top-1 flex h-[22px] items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground"
                 style={{ left: column.x, width: SHEET.cardWidth }}
               >
-                {t(keys.tournament.rounds[column.roundKey])}
+                {t(keys.tournament.sheet.column[column.roundKey])}
                 {isLive(r, slots) ? (
                   <span className="size-1.5 rounded-full bg-primary">
                     <span className="sr-only">{t(keys.tournament.liveInRound)}</span>
@@ -212,7 +209,6 @@ export function BracketSheet({
                 key={slot.slotNumber}
                 slot={slot}
                 context={sheetContext}
-                waitingForTable={ready.has(slot.slotNumber)}
                 drawn={(to) => drawn.has(`${slot.slotNumber}>${to}`)}
                 style={{ left: box.x, top: box.y }}
               />
@@ -248,10 +244,7 @@ export function BracketSheet({
 
                   if (centre) camera.current?.flyTo(column.x + SHEET.cardWidth / 2, centre.y)
                 }}
-                className={cn(
-                  'relative flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg text-[13px] font-semibold whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  column.section === 'lower' && 'text-info',
-                )}
+                className="relative flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg text-[13px] font-semibold whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {t(keys.tournament.sheet.rail[column.roundKey])}
                 {isLive(r, slots) ? <span aria-hidden className="size-1.5 rounded-full bg-primary" /> : null}

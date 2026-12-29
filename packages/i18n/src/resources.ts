@@ -90,6 +90,10 @@ export const resources = {
           loserPlace: 'Той, хто програв, посідає місце {{place}}',
         },
         manualCaption: 'Рахунок введено вручну, без протоколу.',
+        matchLink: {
+          score: 'Рахунок',
+          result: 'Результат',
+        },
         frameDetails: 'Партії',
         seed: 'Посів {{seed}}',
         live: {
@@ -105,11 +109,23 @@ export const resources = {
         },
         bracketLink: 'Сітка турніру',
         sheet: {
-          waitingForTable: 'чекає на стіл',
           winnerTo: 'перемога → #{{slot}}',
           loserTo: 'поразка → #{{slot}}',
           winnerPlace: 'перемога: місце {{place}}',
           loserPlace: 'поразка: місце {{place}}',
+          column: {
+            R1: 'Раунд 1',
+            WB1: 'Верхня сітка 1',
+            WB2: 'Верхня сітка 2',
+            LB1: 'Нижня сітка 1',
+            LB2: 'Нижня сітка 2',
+            LB3: 'Нижня сітка 3',
+            LB4: 'Нижня сітка 4',
+            R16: '1/8 фіналу',
+            QF: '1/4 фіналу',
+            SF: 'Півфінал',
+            F: 'Фінал',
+          },
           rail: {
             R1: 'Р1',
             WB1: 'ВС1',
@@ -479,6 +495,10 @@ export const resources = {
           loserPlace: 'Loser takes place {{place}}',
         },
         manualCaption: 'Score entered manually, without a protocol.',
+        matchLink: {
+          score: 'Score',
+          result: 'Result',
+        },
         frameDetails: 'Frames',
         seed: 'Seed {{seed}}',
         live: {
@@ -494,11 +514,23 @@ export const resources = {
         },
         bracketLink: 'Tournament bracket',
         sheet: {
-          waitingForTable: 'waiting for a table',
           winnerTo: 'winner → #{{slot}}',
           loserTo: 'loser → #{{slot}}',
           winnerPlace: 'winner: place {{place}}',
           loserPlace: 'loser: place {{place}}',
+          column: {
+            R1: 'Round 1',
+            WB1: 'Upper bracket 1',
+            WB2: 'Upper bracket 2',
+            LB1: 'Lower bracket 1',
+            LB2: 'Lower bracket 2',
+            LB3: 'Lower bracket 3',
+            LB4: 'Lower bracket 4',
+            R16: 'Round of 16',
+            QF: 'Quarterfinal',
+            SF: 'Semifinal',
+            F: 'Final',
+          },
           rail: {
             R1: 'R1',
             WB1: 'WB1',
