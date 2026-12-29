@@ -12,6 +12,7 @@ import {
   type MatchId,
   newTournamentId,
   newTournamentParticipantId,
+  type Seat,
   type TournamentId,
   type TournamentParticipantId,
   type UnixEpochMilliseconds,
@@ -29,12 +30,15 @@ import {
   beforePlay,
   CreateTournamentInput,
   defaultParticipantDisplayName,
+  FinishSlotInput,
   GenerateTournamentDrawInput,
+  type ManualFrames,
   ParticipantDisplayName,
   type PublicTournamentListEntry,
   type PublicTournamentView,
   RecordManualSlotResultInput,
   type RoundTargets,
+  SaveSlotScoreInput,
   StartSlotConsoleMatchInput,
   StartSlotLiveMatchInput,
   TableLabel,
@@ -42,7 +46,7 @@ import {
   type TournamentView,
   UpdateTournamentSettingsInput,
 } from './contract'
-import { projectTournament, targets } from './projections'
+import { projectTournament, savedScore, targets } from './projections'
 import { type LiveScore, projectPublicRegistration, projectPublicTournament } from './public-projection'
 import type { SlotRecord, TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
@@ -561,45 +565,69 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       return discardMatch(deps, liveMatchId, tournament.gameKey)
     },
 
-    async recordManualSlotResult(
-      tournamentId: TournamentId,
-      slotNumber: number,
-      input: RecordManualSlotResultInput,
-    ) {
+    /** Saves the current score of a playing slot; only `finishSlot` turns it into a result. */
+    async saveSlotScore(tournamentId: TournamentId, slotNumber: number, input: SaveSlotScoreInput) {
       const tournament = await store.find(tournamentId)
 
       if (!tournament) return missing
+      const parsed = v.safeParse(SaveSlotScoreInput, input)
 
-      if (beforePlay(tournament.status)) return locked
-      const now = clock.nowMs()
-      const row = slotRecord(tournament, slotNumber, now)
+      if (!parsed.success || !areFramePointsValid(tournament, parsed.output.manualFrames)) return invalid
+      const { liveMatchId, consoleStartedAt, framesWonA, framesWonB, manualFrames } = parsed.output
+      const row = slotRecord(tournament, slotNumber, clock.nowMs())
 
-      const parsed = v.safeParse(RecordManualSlotResultInput, input)
+      const decision = decideTournamentCommand(evaluateTournament(tournament), {
+        type: 'enter-score',
+        slotNumber,
+        liveMatchId,
+        consoleStartedAt,
+        score: { A: framesWonA, B: framesWonB },
+        matchTargetFrames: targets(tournament, slotNumber, row).matchTargetFrames,
+      })
 
-      if (!parsed.success) return invalid
+      if (!decision.ok) return decision
 
-      const { liveMatchId, consoleStartedAt, winnerSide, framesWonA, framesWonB, manualFrames, tableLabel } =
-        parsed.output
-
-      const decided = (current: SlotRecord): SlotRecord => ({
-        ...current,
-        resultSource: 'manual',
-        tableLabel: tableLabel === undefined ? current.tableLabel : tableLabel,
-        winnerSide,
+      const saved = await store.saveSlot(tournament, {
+        ...row,
         framesWonA,
         framesWonB,
         manualFrames: manualFrames ?? null,
-        endedAt: current.endedAt ?? now,
+      })
+
+      return saved ? ok : fail('slot-changed')
+    },
+
+    /** Records the saved score as the result of a playing slot, ending its Live Match if it has one. */
+    async finishSlot(tournamentId: TournamentId, slotNumber: number, input: FinishSlotInput) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+      const parsed = v.safeParse(FinishSlotInput, input)
+
+      if (!parsed.success) return invalid
+      const { liveMatchId, consoleStartedAt } = parsed.output
+      const now = clock.nowMs()
+
+      const decide = (current: TournamentSnapshot, row: SlotRecord) =>
+        decideTournamentCommand(evaluateTournament(current), {
+          type: 'finish',
+          slotNumber,
+          liveMatchId,
+          consoleStartedAt,
+          score: savedScore(row),
+          matchTargetFrames: targets(current, slotNumber, row).matchTargetFrames,
+        })
+
+      const decided = (current: SlotRecord, winnerSide: Seat): SlotRecord => ({
+        ...current,
+        resultSource: 'manual',
+        winnerSide,
+        endedAt: now,
         updatedAt: now,
       })
 
-      const decision = decideTournamentCommand(evaluateTournament(tournament), {
-        type: 'manual-result',
-        slotNumber,
-        winnerSide,
-        liveMatchId,
-        consoleStartedAt,
-      })
+      const row = slotRecord(tournament, slotNumber, now)
+      const decision = decide(tournament, row)
 
       if (!decision.ok) return decision
 
@@ -617,16 +645,10 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
           const latest = await linked(store, liveMatchId)
 
           if (!latest) break
-
-          const current = decideTournamentCommand(evaluateTournament(latest.tournament), {
-            type: 'manual-result',
-            slotNumber,
-            winnerSide,
-            liveMatchId,
-          })
+          const current = decide(latest.tournament, latest.row)
 
           if (!current.ok) break
-          const settled = { ...decided(latest.row), liveMatchId: null }
+          const settled = { ...decided(latest.row, current.winnerSide), liveMatchId: null }
 
           if (await finish(store, latest.tournament, current.completesTournament, settled)) return ok
         }
@@ -634,7 +656,54 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         return fail('slot-changed')
       }
 
-      const saved = await finish(store, tournament, decision.completesTournament, decided(row))
+      const saved = await finish(
+        store,
+        tournament,
+        decision.completesTournament,
+        decided(row, decision.winnerSide),
+      )
+
+      return saved ? ok : fail('slot-changed')
+    },
+
+    /** Edits a recorded result; the new score must name a winner, like a finish. */
+    async recordManualSlotResult(
+      tournamentId: TournamentId,
+      slotNumber: number,
+      input: RecordManualSlotResultInput,
+    ) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+
+      if (beforePlay(tournament.status)) return locked
+      const parsed = v.safeParse(RecordManualSlotResultInput, input)
+
+      if (!parsed.success || !areFramePointsValid(tournament, parsed.output.manualFrames)) return invalid
+      const { framesWonA, framesWonB, manualFrames, tableLabel } = parsed.output
+      const now = clock.nowMs()
+      const row = slotRecord(tournament, slotNumber, now)
+
+      const decision = decideTournamentCommand(evaluateTournament(tournament), {
+        type: 'manual-result',
+        slotNumber,
+        score: { A: framesWonA, B: framesWonB },
+        matchTargetFrames: targets(tournament, slotNumber, row).matchTargetFrames,
+      })
+
+      if (!decision.ok) return decision
+
+      const saved = await finish(store, tournament, decision.completesTournament, {
+        ...row,
+        resultSource: 'manual',
+        tableLabel: tableLabel === undefined ? row.tableLabel : tableLabel,
+        winnerSide: decision.winnerSide,
+        framesWonA,
+        framesWonB,
+        manualFrames: manualFrames ?? null,
+        endedAt: row.endedAt ?? now,
+        updatedAt: now,
+      })
 
       return saved ? ok : fail('slot-changed')
     },
@@ -751,6 +820,8 @@ export function tournamentHooks(
           winnerSide: state.winnerSeat,
           framesWonA: state.framesWonBySeat.A,
           framesWonB: state.framesWonBySeat.B,
+          // Points the console saved during play do not describe the referee's result.
+          manualFrames: null,
         })
       }),
   }
@@ -788,6 +859,13 @@ function slotRecord(
     ...existing,
     updatedAt,
   }
+}
+
+/** Balls have no limit beyond the largest target the match create form allows for the game. */
+function areFramePointsValid({ gameKey }: TournamentSnapshot, manualFrames: ManualFrames | undefined) {
+  const max = registry[gameKey].meta.maxFrameTargetPoints
+
+  return (manualFrames ?? []).every(({ A, B }) => [A, B].every((points) => points >= 0 && points <= max))
 }
 
 function rounds(

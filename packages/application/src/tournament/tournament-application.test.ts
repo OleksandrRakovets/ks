@@ -11,14 +11,14 @@ import {
   sparringDependencies,
   transfer,
 } from '../sparring/sparring.fixtures'
-import { defaultParticipantDisplayName } from './contract'
+import { defaultParticipantDisplayName, type FinishSlotInput, type SaveSlotScoreInput } from './contract'
 import type { TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
 import { createTournamentApplication, tournamentHooks } from './tournament-application'
 
-const win = { winnerSide: 'A', framesWonA: 3, framesWonB: 1 } as const
+const win = { framesWonA: 3, framesWonB: 1 } as const
 
-const flip = { winnerSide: 'B', framesWonA: 2, framesWonB: 3 } as const
+const flip = { framesWonA: 2, framesWonB: 3 } as const
 
 test('pair labels join surnames in registration order', () => {
   expect(defaultParticipantDisplayName(['Олександр Раковець', 'Ігор Ткаченко'])).toBe('Раковець + Ткаченко')
@@ -26,7 +26,7 @@ test('pair labels join surnames in registration order', () => {
 
 test('the public read carries no organizer-only fields', async () => {
   const { app, tournamentId, start } = await setup()
-  await app.recordManualSlotResult(tournamentId, 1, { ...win, liveMatchId: await start(1) })
+  await end(app, tournamentId, 1, win, { liveMatchId: await start(1) })
   await start(2)
   const result = await app.readPublicTournament(tournamentId, 'en')
 
@@ -44,6 +44,8 @@ test('the public read carries no organizer-only fields', async () => {
       'criticalDepth',
       'unblocksWaitingSlot',
       'longestWaitMs',
+      'savedScore',
+      'finish',
     ])
       expect(slot).not.toHaveProperty(field)
 })
@@ -114,16 +116,14 @@ test('a waiting opponent changes dispatch priority hints; downstream play locks 
   ]
 
   expect(
-    (
-      await app.recordManualSlotResult(tournamentId, 1, {
-        ...win,
-        liveMatchId: await start(1),
-        framesWonA: 2,
-        framesWonB: 0,
-        manualFrames,
-      })
-    ).ok,
-  ).toBe(true)
+    await end(
+      app,
+      tournamentId,
+      1,
+      { framesWonA: 3, framesWonB: 0, manualFrames },
+      { liveMatchId: await start(1) },
+    ),
+  ).toEqual({ ok: true })
   const after = await read()
   expect(after.slots[0]?.manualFrames).toEqual(manualFrames)
   expect(after.dispatchQueue[0]).toMatchObject({ slotNumber: 2, unblocksWaitingSlot: true, criticalDepth: 3 })
@@ -131,9 +131,11 @@ test('a waiting opponent changes dispatch priority hints; downstream play locks 
   expect(await app.updateTournamentSettings(tournamentId, { roundTargets: { R1: 4 } })).toMatchObject({
     reason: 'round-started',
   })
-  await app.recordManualSlotResult(tournamentId, 2, { ...win, liveMatchId: await start(2) })
+  await end(app, tournamentId, 2, win, { liveMatchId: await start(2) })
   expect((await read()).slots[4]?.effectiveTargets.matchTargetFrames).toBe(5)
-  await app.recordManualSlotResult(tournamentId, 5, { ...win, liveMatchId: await start(5) })
+  expect(
+    (await end(app, tournamentId, 5, { framesWonA: 5, framesWonB: 1 }, { liveMatchId: await start(5) })).ok,
+  ).toBe(true)
   expect(await app.recordManualSlotResult(tournamentId, 1, flip)).toEqual({
     ok: false,
     reason: 'downstream-locked',
@@ -147,14 +149,9 @@ test('discard restores readiness without awarding a result', async () => {
   const { app, tournamentId, read, start } = await setup()
 
   for (let slotNumber = 1; slotNumber < 7; slotNumber++)
-    expect(
-      (
-        await app.recordManualSlotResult(tournamentId, slotNumber, {
-          ...win,
-          liveMatchId: await start(slotNumber),
-        })
-      ).ok,
-    ).toBe(true)
+    expect((await end(app, tournamentId, slotNumber, win, { liveMatchId: await start(slotNumber) })).ok).toBe(
+      true,
+    )
   // Table labels are capped at six characters after whitespace normalization.
   expect(
     (await app.startSlotLiveMatch(tournamentId, 7, { firstBreakerSeat: 'A', tableLabel: 'VIP 123' })).ok,
@@ -170,7 +167,9 @@ test('discard restores readiness without awarding a result', async () => {
   expect(await app.updateTournamentSettings(tournamentId, { roundTargets: { F: 4 } })).toMatchObject({
     reason: 'round-started',
   })
-  expect(await app.recordManualSlotResult(tournamentId, 7, { ...win, liveMatchId: newMatchId() })).toEqual({
+  expect(
+    await end(app, tournamentId, 7, { framesWonA: 1, framesWonB: 0 }, { liveMatchId: newMatchId() }),
+  ).toEqual({
     ok: false,
     reason: 'slot-changed',
   })
@@ -182,6 +181,52 @@ test('discard restores readiness without awarding a result', async () => {
   expect((await read()).slots[6]).toMatchObject({ liveMatchId: live.matchId, tableLabel: 'VIP 12' })
   expect((await app.discardSlotLiveMatch(tournamentId, 7, live.matchId)).ok).toBe(true)
   expect((await read()).dispatchQueue[0]).toMatchObject({ slotNumber: 7, startedAt: null, liveMatchId: null })
+})
+
+test('an entered score never ends a match, and only Finish records it', async () => {
+  const { app, tournamentId, read } = await setup()
+  expect((await app.startSlotConsoleMatch(tournamentId, 1, { tableLabel: '1' })).ok).toBe(true)
+  const consoleStartedAt = (await read()).slots[0]!.startedAt!
+  const seen = { consoleStartedAt }
+  expect((await read()).slots[0]).toMatchObject({
+    savedScore: null,
+    finish: { ok: false, reason: 'no-score' },
+  })
+
+  const points = (A: number) => ({ framesWonA: 1, framesWonB: 0, manualFrames: [{ A, B: 0 }] })
+
+  // Free pyramid's create form allows targets up to 15 balls.
+  for (const bad of [points(16), points(-1), { framesWonA: 4, framesWonB: 0 }])
+    expect((await app.saveSlotScore(tournamentId, 1, { ...bad, ...seen })).ok).toBe(false)
+
+  expect(await app.saveSlotScore(tournamentId, 1, { ...points(15), ...seen })).toEqual({ ok: true })
+  expect((await read()).slots[0]).toMatchObject({
+    status: 'ready',
+    resultSource: null,
+    savedScore: { framesWonBySeat: { A: 1, B: 0 }, manualFrames: [{ A: 15, B: 0 }] },
+    finish: { ok: false, reason: 'target-not-reached' },
+  })
+  expect(await app.finishSlot(tournamentId, 1, seen)).toEqual({ ok: false, reason: 'target-not-reached' })
+  const playing = await app.readPublicTournament(tournamentId, 'en')
+
+  if (!playing.ok || playing.tournament.status === 'registration') throw new Error('Expected a drawn read')
+  expect(playing.tournament.slots[0]).toMatchObject({ framesWonBySeat: { A: 1, B: 0 }, winnerSide: null })
+
+  // Reaching the target still waits for Finish.
+  expect((await app.saveSlotScore(tournamentId, 1, { ...win, ...seen })).ok).toBe(true)
+  expect((await read()).slots[0]).toMatchObject({ resultSource: null, finish: { ok: true } })
+  expect(await app.finishSlot(tournamentId, 1, seen)).toEqual({ ok: true })
+  expect((await read()).slots[0]).toMatchObject({
+    status: 'completed',
+    resultSource: 'manual',
+    winnerSide: 'A',
+    framesWonBySeat: { A: 3, B: 1 },
+    finish: null,
+  })
+  expect(await app.recordManualSlotResult(tournamentId, 1, { framesWonA: 1, framesWonB: 0 })).toEqual({
+    ok: false,
+    reason: 'target-not-reached',
+  })
 })
 
 test('console play holds a table without a room until a result or a cancel ends it', async () => {
@@ -213,6 +258,7 @@ test('console play holds a table without a room until a result or a cancel ends 
 
   // A form that does not name this start, such as one for editing a result, cannot finish it.
   expect(await app.recordManualSlotResult(tournamentId, 1, win)).toMatchObject({ reason: 'slot-changed' })
+  expect(await app.finishSlot(tournamentId, 1, {})).toMatchObject({ reason: 'slot-changed' })
   expect((await app.cancelSlotConsoleMatch(tournamentId, 1, startedAt)).ok).toBe(true)
   expect((await read()).slots[0]).toMatchObject({ startedAt: null, tableLabel: 'VIP 1' })
   expect((await read()).dispatchQueue.map((slot) => slot.slotNumber)).toContain(1)
@@ -220,10 +266,9 @@ test('console play holds a table without a room until a result or a cancel ends 
   clock.fixedDate.setTime(createdAt + 60_000)
   const restartedAt = await start(1)
   clock.fixedDate.setTime(createdAt + 180_000)
-  const stale = { ...win, consoleStartedAt: startedAt }
-  expect(await app.recordManualSlotResult(tournamentId, 1, stale)).toMatchObject({ reason: 'slot-changed' })
-  const current = { ...win, consoleStartedAt: restartedAt }
-  expect((await app.recordManualSlotResult(tournamentId, 1, current)).ok).toBe(true)
+  const stale = { consoleStartedAt: startedAt }
+  expect(await end(app, tournamentId, 1, win, stale)).toMatchObject({ reason: 'slot-changed' })
+  expect((await end(app, tournamentId, 1, win, { consoleStartedAt: restartedAt })).ok).toBe(true)
   expect((await read()).slots[0]).toMatchObject({
     resultSource: 'manual',
     startedAt: createdAt + 60_000,
@@ -235,6 +280,7 @@ test('console play holds a table without a room until a result or a cancel ends 
 test('a manual result survives concurrent edits that win the revision', async () => {
   const { app, tournamentId, read, start, store, roomState } = await setup()
   const liveMatchId = await start(1)
+  expect((await app.saveSlotScore(tournamentId, 1, { ...win, liveMatchId })).ok).toBe(true)
   const { saveSlot } = store
   // Both edits land after the request read the tournament and before its first write.
   store.saveSlot = async (...args) => {
@@ -245,7 +291,7 @@ test('a manual result survives concurrent edits that win the revision', async ()
     return saveSlot(...args)
   }
 
-  expect(await app.recordManualSlotResult(tournamentId, 1, { ...win, liveMatchId })).toEqual({ ok: true })
+  expect(await app.finishSlot(tournamentId, 1, { liveMatchId })).toEqual({ ok: true })
   expect((await read()).slots.slice(0, 2)).toMatchObject([
     { resultSource: 'manual', winnerSide: 'A', liveMatchId: null, tableLabel: 'VIP 1' },
     { tableLabel: 'VIP 2' },
@@ -256,10 +302,11 @@ test('a manual result survives concurrent edits that win the revision', async ()
 test('a match the referee finished first rejects a manual result', async () => {
   const { app, tournamentId, read, start, roomState } = await setup()
   const liveMatchId = await start(1)
+  expect((await app.saveSlotScore(tournamentId, 1, { ...win, liveMatchId })).ok).toBe(true)
   const before = (await read()).slots[0]
   roomState.status = 'finalizing'
 
-  expect(await app.recordManualSlotResult(tournamentId, 1, { ...win, liveMatchId })).toEqual({
+  expect(await app.finishSlot(tournamentId, 1, { liveMatchId })).toEqual({
     ok: false,
     reason: 'slot-changed',
   })
@@ -271,14 +318,9 @@ test('a finalizing room stays read-only until archive, and a final can be correc
   const { app, tournamentId, read, sparring, start } = await setup()
 
   for (let slotNumber = 1; slotNumber < 7; slotNumber++)
-    expect(
-      (
-        await app.recordManualSlotResult(tournamentId, slotNumber, {
-          ...win,
-          liveMatchId: await start(slotNumber),
-        })
-      ).ok,
-    ).toBe(true)
+    expect((await end(app, tournamentId, slotNumber, win, { liveMatchId: await start(slotNumber) })).ok).toBe(
+      true,
+    )
   expect(
     (
       await app.startSlotLiveMatch(tournamentId, 7, {
@@ -289,6 +331,9 @@ test('a finalizing room stays read-only until archive, and a final can be correc
     ).ok,
   ).toBe(true)
   expect((await read()).slots[6]).toMatchObject({ liveScore: { winnerSeat: 'A' }, resultSource: null })
+  // Points the console saved during play give way to the referee's result.
+  const saved = { framesWonA: 0, framesWonB: 1, manualFrames: [{ A: 3, B: 8 }] }
+  expect((await app.saveSlotScore(tournamentId, 7, { ...saved, liveMatchId: matchId })).ok).toBe(true)
   await sparring.submitMatchCommand(
     matchId,
     { source: 'match', commandId: newCommandId(), command: { type: 'frame.concede', seat: 'B' } },
@@ -296,11 +341,12 @@ test('a finalizing room stays read-only until archive, and a final can be correc
   )
   const final = await read()
   expect(final.status).toBe('finished')
-  expect(await app.recordManualSlotResult(tournamentId, 7, { ...flip, liveMatchId: matchId })).toMatchObject({
-    reason: 'slot-changed',
+  expect(final.slots[6]).toMatchObject({ resultSource: 'live', manualFrames: null })
+  expect(await app.finishSlot(tournamentId, 7, { liveMatchId: matchId })).toMatchObject({
+    reason: 'no-live-match',
   })
   expect(final.standings[0]).toMatchObject({ displayName: 'Player1', memberNames: ['Ivan Player1'] })
-  expect((await app.recordManualSlotResult(tournamentId, 7, flip)).ok).toBe(true)
+  expect((await app.recordManualSlotResult(tournamentId, 7, { framesWonA: 0, framesWonB: 1 })).ok).toBe(true)
   expect((await read()).slots[6]).toMatchObject({
     resultSource: 'manual',
     liveMatchId: matchId,
@@ -321,6 +367,19 @@ test('a failed slot write discards the newly activated room and preserves the D1
   ).rejects.toThrow('D1 unavailable')
   expect(events).toContain('discard')
 })
+
+/** Enters a score, then finishes with it. */
+async function end(
+  app: App,
+  tournamentId: TournamentId,
+  slotNumber: number,
+  score: SaveSlotScoreInput,
+  seen: FinishSlotInput,
+) {
+  const saved = await app.saveSlotScore(tournamentId, slotNumber, { ...score, ...seen })
+
+  return saved.ok ? app.finishSlot(tournamentId, slotNumber, seen) : saved
+}
 
 type RoomState = { status: 'active' | 'finalizing' | 'discarded' }
 

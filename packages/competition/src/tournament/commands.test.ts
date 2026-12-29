@@ -47,6 +47,8 @@ function facts(
   }
 }
 
+const scoreFor = (winner: Seat) => (winner === 'A' ? { A: 3, B: 1 } : { A: 1, B: 3 })
+
 const evaluate = (...args: Parameters<typeof facts>) => evaluateTournament(facts(...args))
 
 test('each slot is waiting, a bye, ready, playing or completed', () => {
@@ -95,7 +97,12 @@ test('a result clears or flips only while every downstream slot is unplayed', ()
     decideTournamentCommand(evaluate(won, live), { type: 'clear-result', slotNumber: 9 })
 
   const flip = (won: ReadonlyArray<number>, winnerSide: Seat) =>
-    decideTournamentCommand(evaluate(won), { type: 'manual-result', slotNumber: 9, winnerSide })
+    decideTournamentCommand(evaluate(won), {
+      type: 'manual-result',
+      slotNumber: 9,
+      matchTargetFrames: 3,
+      score: scoreFor(winnerSide),
+    })
 
   // Slot 9's winner meets slot 10's in 21; its loser drops through the BYE in 20 to 24. Both are ready.
   expect(clear([2, 9, 10])).toEqual({ ok: true })
@@ -124,20 +131,30 @@ test('a manual result or discard applies only to the Live Match the organizer sa
 
   const manual = (slotNumber: number, id?: MatchId) =>
     decideTournamentCommand(tournament, {
-      type: 'manual-result',
+      type: 'finish',
       slotNumber,
-      winnerSide: 'B',
+      score: scoreFor('B'),
+      matchTargetFrames: 3,
       liveMatchId: id,
     })
 
   const discard = (slotNumber: number, id: MatchId) =>
     decideTournamentCommand(tournament, { type: 'discard', slotNumber, liveMatchId: id })
 
-  expect(manual(9, liveMatchId)).toEqual({ ok: true, completesTournament: false })
+  expect(manual(9, liveMatchId)).toEqual({ ok: true, winnerSide: 'B', completesTournament: false })
   expect(manual(9, stale)).toEqual({ ok: false, reason: 'slot-changed' })
-  expect(manual(2, liveMatchId)).toEqual({ ok: false, reason: 'slot-changed' })
+  expect(manual(2, liveMatchId)).toEqual({ ok: false, reason: 'no-live-match' })
   expect(manual(9)).toEqual({ ok: false, reason: 'slot-changed' })
   expect(manual(3)).toEqual({ ok: false, reason: 'no-live-match' })
+  // Editing a result never ends play.
+  expect(
+    decideTournamentCommand(tournament, {
+      type: 'manual-result',
+      slotNumber: 9,
+      score: scoreFor('B'),
+      matchTargetFrames: 3,
+    }),
+  ).toEqual({ ok: false, reason: 'slot-changed' })
   expect(discard(9, liveMatchId)).toEqual({ ok: true })
   expect(discard(9, stale)).toEqual({ ok: false, reason: 'slot-changed' })
   expect(discard(2, liveMatchId)).toEqual({ ok: false, reason: 'no-live-match' })
@@ -145,7 +162,8 @@ test('a manual result or discard applies only to the Live Match the organizer sa
     decideTournamentCommand(evaluate([], {}, 'draft'), {
       type: 'manual-result',
       slotNumber: 1,
-      winnerSide: 'A',
+      score: scoreFor('A'),
+      matchTargetFrames: 3,
     }),
   ).toEqual({ ok: false, reason: 'invalid-status' })
 })
@@ -157,7 +175,13 @@ test('a console-scored slot plays, locks and ends like a live one, named by its 
     decideTournamentCommand(tournament, { type, slotNumber: 9 })
 
   const manual = (seen: Readonly<{ liveMatchId?: MatchId; consoleStartedAt?: typeof startedAt }>) =>
-    decideTournamentCommand(tournament, { type: 'manual-result', slotNumber: 9, winnerSide: 'B', ...seen })
+    decideTournamentCommand(tournament, {
+      type: 'finish',
+      slotNumber: 9,
+      score: scoreFor('B'),
+      matchTargetFrames: 3,
+      ...seen,
+    })
 
   const discard = (seen: Readonly<{ liveMatchId?: MatchId; consoleStartedAt?: typeof startedAt }>) =>
     decideTournamentCommand(tournament, { type: 'discard', slotNumber: 9, ...seen })
@@ -165,7 +189,11 @@ test('a console-scored slot plays, locks and ends like a live one, named by its 
   expect(decide('start')).toEqual({ ok: false, reason: 'live-match-active' })
   expect(decide('edit-table')).toEqual({ ok: true })
   expect(decide('clear-result')).toEqual({ ok: false, reason: 'live-match-active' })
-  expect(manual({ consoleStartedAt: startedAt })).toEqual({ ok: true, completesTournament: false })
+  expect(manual({ consoleStartedAt: startedAt })).toEqual({
+    ok: true,
+    winnerSide: 'B',
+    completesTournament: false,
+  })
   expect(discard({ consoleStartedAt: startedAt })).toEqual({ ok: true })
 
   // A form opened for an earlier start, for a Live Match, or for editing a result changes nothing.
@@ -187,7 +215,14 @@ test('a console-scored slot plays, locks and ends like a live one, named by its 
       ok: false,
       reason: 'slot-changed',
     })
-    expect(decideTournamentCommand(playing, { type: 'manual-result', winnerSide: 'B', ...both })).toEqual({
+    expect(
+      decideTournamentCommand(playing, {
+        type: 'finish',
+        score: scoreFor('B'),
+        matchTargetFrames: 3,
+        ...both,
+      }),
+    ).toEqual({
       ok: false,
       reason: 'slot-changed',
     })
@@ -198,6 +233,54 @@ test('a console-scored slot plays, locks and ends like a live one, named by its 
     ok: false,
     reason: 'downstream-locked',
   })
+})
+
+test('a match finishes only when the score names exactly one winner', () => {
+  const tournament = evaluate([2], {}, 'active', [9])
+  const seen = { slotNumber: 9, consoleStartedAt: startedAt, matchTargetFrames: 3 }
+
+  const finish = (A: number, B: number) =>
+    decideTournamentCommand(tournament, { type: 'finish', ...seen, score: { A, B } })
+
+  for (const [A, B, winnerSide] of [
+    [3, 2, 'A'],
+    [0, 3, 'B'],
+    // A forfeit wins whether or not the other side reached the target.
+    [-1, 0, 'B'],
+    [1, -1, 'A'],
+    [-1, 3, 'B'],
+  ] as const)
+    expect(finish(A, B)).toMatchObject({ ok: true, winnerSide })
+
+  for (const [A, B, reason] of [
+    [1, 0, 'target-not-reached'],
+    [2, 2, 'target-not-reached'],
+    [3, 3, 'both-at-target'],
+    [-1, -1, 'both-forfeited'],
+  ] as const)
+    expect(finish(A, B)).toEqual({ ok: false, reason })
+
+  expect(decideTournamentCommand(tournament, { type: 'finish', ...seen, score: null })).toEqual({
+    ok: false,
+    reason: 'no-score',
+  })
+
+  // Any score in range can be saved while the match is played; only its range is checked.
+  const enter = (A: number, B: number) =>
+    decideTournamentCommand(tournament, { type: 'enter-score', ...seen, score: { A, B } })
+
+  for (const [A, B] of [
+    [0, 0],
+    [3, 3],
+    [-1, -1],
+  ] as const)
+    expect(enter(A, B)).toEqual({ ok: true })
+
+  for (const [A, B] of [
+    [4, 0],
+    [0, -2],
+  ] as const)
+    expect(enter(A, B)).toEqual({ ok: false, reason: 'score-out-of-range' })
 })
 
 test('a round keeps its target once one of its slots has started', () => {

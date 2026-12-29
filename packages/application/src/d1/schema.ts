@@ -1,6 +1,7 @@
 import type { BracketFormatKey } from '@ks/competition/definitions'
 import type {
   GuestPlayerId,
+  Integer,
   MatchId,
   NonNegativeInteger,
   PlayerRef,
@@ -66,8 +67,8 @@ export const tournamentMatches = sqliteTable(
     liveMatchId: text('live_match_id').$type<MatchId>().unique(),
     resultSource: text('result_source').$type<'live' | 'manual'>(),
     winnerSide: text('winner_side').$type<Seat>(),
-    framesWonA: integer('frames_won_a').$type<NonNegativeInteger>(),
-    framesWonB: integer('frames_won_b').$type<NonNegativeInteger>(),
+    framesWonA: integer('frames_won_a').$type<Integer>(),
+    framesWonB: integer('frames_won_b').$type<Integer>(),
     manualFramesJson: text('manual_frames_json'),
     targetFramesOverride: integer('target_frames_override').$type<PositiveInteger>(),
     frameTargetsOverrideJson: text('frame_targets_override_json'),

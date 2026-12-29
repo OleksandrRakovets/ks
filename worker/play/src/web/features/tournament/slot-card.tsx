@@ -110,7 +110,10 @@ export function scoreFor(slot: TournamentSlot, phase: SlotPhase, gameKey: GameKe
     return { score: card.score, frame: card.activeFrameScore }
   }
 
-  return slot.framesWonBySeat && phase === 'completed' ? { score: slot.framesWonBySeat, frame: null } : null
+  // While live without a Live Match score, this is the score the console saved.
+  return slot.framesWonBySeat && (phase === 'completed' || phase === 'live')
+    ? { score: slot.framesWonBySeat, frame: null }
+    : null
 }
 
 /** The slot number, and the table while it is played. */

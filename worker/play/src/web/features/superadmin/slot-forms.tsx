@@ -174,41 +174,50 @@ const choiceClass =
 
 type FrameRow = { key: number; a: string; b: string }
 
-/** Records or edits a result without a Protocol; frame details are optional. */
+/**
+ * Saves the score of play still going, or edits a recorded result, without a Protocol; frame details
+ * are optional.
+ */
 export function ManualResultForm({
   slot,
   names,
+  maxPoints,
   onDone,
 }: {
   slot: OrganizerSlot
   names: ParticipantNames
+  /** The most balls one side can score in a frame. */
+  maxPoints: number
   onDone: () => void
 }) {
   const { fetcher, error, busy } = useConsoleAction()
 
   const [rows, setRows] = useState<Array<FrameRow>>(() =>
-    (slot.manualFrames ?? []).map((f, key) => ({ key, a: String(f.A), b: String(f.B) })),
+    (slot.savedScore?.manualFrames ?? []).map((f, key) => ({ key, a: String(f.A), b: String(f.B) })),
   )
 
   const [nextKey, setNextKey] = useState(rows.length)
   useCloseOnSuccess(fetcher.state, fetcher.data, onDone)
-  const won = slot.resultSource === null ? null : slot.framesWonBySeat
+  const saved = slot.savedScore?.framesWonBySeat
+  const playing = slot.resultSource === null
+  const target = slot.effectiveTargets.matchTargetFrames
 
   return (
     <fetcher.Form
       method="post"
       className="flex flex-col gap-3 rounded-lg border border-sky-200 bg-sky-50/60 p-4"
     >
-      <input type="hidden" name="intent" value="manual" />
+      <input type="hidden" name="intent" value={playing ? 'score' : 'manual'} />
       <input type="hidden" name="slot" value={slot.slotNumber} />
       <div className="grid grid-cols-[minmax(0,1fr)_5rem_auto_5rem_minmax(0,1fr)] items-center gap-2">
         <span className="text-right font-medium break-words">{sideName(slot.sides.A, names)}</span>
         <input
           name="framesWonA"
           type="number"
-          min={0}
+          min={-1}
+          max={target}
           required
-          defaultValue={won?.A}
+          defaultValue={saved?.A}
           aria-label="Партій виграла сторона A"
           className={inputClass}
         />
@@ -216,14 +225,18 @@ export function ManualResultForm({
         <input
           name="framesWonB"
           type="number"
-          min={0}
+          min={-1}
+          max={target}
           required
-          defaultValue={won?.B}
+          defaultValue={saved?.B}
           aria-label="Партій виграла сторона B"
           className={inputClass}
         />
         <span className="font-medium break-words">{sideName(slot.sides.B, names)}</span>
       </div>
+      <p className="text-center text-[15px] text-slate-500">
+        Партії: до {target}. −1 означає технічну поразку, наприклад за неявку.
+      </p>
       <div className="flex flex-col gap-2">
         <p className="font-medium">Деталі партій (необов’язково)</p>
         {rows.map((row, index) => (
@@ -233,7 +246,7 @@ export function ManualResultForm({
               name="frameA"
               type="number"
               min={0}
-              required
+              max={maxPoints}
               defaultValue={row.a}
               aria-label={`Партія ${index + 1}, очки A`}
               className={inputClass}
@@ -243,7 +256,7 @@ export function ManualResultForm({
               name="frameB"
               type="number"
               min={0}
-              required
+              max={maxPoints}
               defaultValue={row.b}
               aria-label={`Партія ${index + 1}, очки B`}
               className={inputClass}
@@ -269,7 +282,7 @@ export function ManualResultForm({
           + Додати партію
         </Button>
       </div>
-      {slot.resultSource === null ? (
+      {playing ? (
         <PlayFields slot={slot} />
       ) : (
         <label className="flex max-w-60 flex-col gap-1">

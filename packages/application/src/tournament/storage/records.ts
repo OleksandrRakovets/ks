@@ -1,6 +1,7 @@
 import { BracketFormatKey, BracketSeedAssignments, getBracketTemplate } from '@ks/competition/definitions'
 import {
   GameConfiguration,
+  Integer,
   MatchId,
   NonNegativeInteger,
   PositiveInteger,
@@ -96,8 +97,8 @@ export const SlotRecord = v.pipe(
     liveMatchId: v.nullable(MatchId),
     resultSource: v.nullable(v.picklist(['live', 'manual'])),
     winnerSide: v.nullable(Seat),
-    framesWonA: v.nullable(NonNegativeInteger),
-    framesWonB: v.nullable(NonNegativeInteger),
+    framesWonA: v.nullable(v.pipe(Integer, v.minValue(-1))),
+    framesWonB: v.nullable(v.pipe(Integer, v.minValue(-1))),
     manualFrames: v.nullable(ManualFrames),
     targetFramesOverride: v.nullable(PositiveInteger),
     frameTargetsOverride: v.nullable(FrameTargets),
@@ -105,15 +106,18 @@ export const SlotRecord = v.pipe(
     updatedAt: UnixEpochMilliseconds,
   }),
   v.check((slot) => {
+    const scored = slot.framesWonA !== null
+
+    if ((slot.framesWonB !== null) !== scored) return false
+
     if (slot.winnerSide === null) {
       return (
         slot.resultSource === null &&
-        slot.framesWonA === null &&
-        slot.framesWonB === null &&
         slot.endedAt === null &&
-        slot.manualFrames === null &&
+        // The console saves the score of play before it finishes.
+        (scored || slot.manualFrames === null) &&
         // A started slot without a Live Match is scored in the console.
-        (slot.liveMatchId === null || slot.startedAt !== null)
+        ((slot.liveMatchId === null && !scored) || slot.startedAt !== null)
       )
     }
 

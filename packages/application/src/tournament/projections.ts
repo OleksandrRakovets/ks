@@ -1,5 +1,5 @@
 /** The organizer console's view: the public one plus targets, undo eligibility and dispatch metrics. */
-import { canChangeSlotOutcome } from '@ks/competition'
+import { canChangeSlotOutcome, decideTournamentCommand } from '@ks/competition'
 import {
   evaluateTournament,
   getBracketTemplate,
@@ -22,6 +22,13 @@ export function targets(tournament: TournamentSnapshot, slotNumber: number, row?
       B: tournament.defaultFrameTargetPoints,
     },
   } as const
+}
+
+/** The frame score a slot row holds, whether still being played or already a result. */
+export function savedScore(row: SlotRecord | undefined) {
+  if (!row || row.framesWonA === null) return null
+
+  return { A: row.framesWonA, B: row.framesWonB! } as const
 }
 
 export function projectTournament(
@@ -56,10 +63,29 @@ export function projectTournament(
       }
     }
 
+    const effectiveTargets = targets(tournament, slotNumber, row)
+    const play = evaluated.slots[slotNumber - 1]!
+    const score = savedScore(row)
+
     return {
       ...evaluated.bracket!.slots[slotNumber - 1]!,
       ...slot,
-      effectiveTargets: targets(tournament, slotNumber, row),
+      effectiveTargets,
+      // Unlike framesWonBySeat, never the Live Match's own score: what the organizer saved.
+      savedScore: score && { framesWonBySeat: score, manualFrames: row!.manualFrames },
+      // Whether the organizer can finish this play now, judged on the saved score.
+      finish:
+        play.phase === 'playing'
+          ? decideTournamentCommand(evaluated, {
+              type: 'finish',
+              slotNumber,
+              ...(play.mode === 'live'
+                ? { liveMatchId: play.liveMatchId }
+                : { consoleStartedAt: play.startedAt }),
+              score,
+              matchTargetFrames: effectiveTargets.matchTargetFrames,
+            })
+          : null,
       endedAt: row?.endedAt ?? null,
       canChangeOutcome: canChangeSlotOutcome(evaluated, slotNumber),
     } as const
