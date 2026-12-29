@@ -18,9 +18,12 @@ export function slotPhase(slot: Pick<TournamentSlot, 'status' | 'startedAt' | 'r
   return slot.status
 }
 
-/** Single elimination formats show the draw size; double elimination shows draw and playoff sizes. */
+/**
+ * Single elimination formats show the draw size; double elimination shows draw and playoff sizes,
+ * with an en dash like place ranges.
+ */
 export function formatLabel(format: PublicTournamentView['bracketFormat']): string {
-  return format.startsWith('s') ? format.slice(1) : format
+  return format.startsWith('s') ? format.slice(1) : format.replace('-', '–')
 }
 
 export function placeLabel(place: PlaceRange): string {

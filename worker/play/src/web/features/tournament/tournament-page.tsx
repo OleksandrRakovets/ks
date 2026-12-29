@@ -89,7 +89,7 @@ export function TournamentPage({
       {bracket ? (
         <BracketSheet template={tournament.template} slots={slots} context={context} />
       ) : tab === 'schedule' ? (
-        <ScheduleTab tournament={tournament} slots={slots} context={context} />
+        <ScheduleTab slots={slots} context={context} />
       ) : (
         <ParticipantsTab tournament={tournament} slots={slots} base={base} />
       )}

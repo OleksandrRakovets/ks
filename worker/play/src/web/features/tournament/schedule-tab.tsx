@@ -1,4 +1,3 @@
-import type { PublicTournamentView } from '@ks/application'
 import type { Seat } from '@ks/core'
 import { keys } from '@ks/i18n'
 import { Link } from 'react-router'
@@ -11,22 +10,27 @@ import {
   slotPhase,
   type TournamentSlot,
 } from '@/features/tournament/presentation'
-import { ManualFrames, MatchLabel, scoreFor, type SlotCardContext } from '@/features/tournament/slot-card'
+import {
+  ManualFrames,
+  MatchLabel,
+  MatchLink,
+  scoreFor,
+  type SlotCardContext,
+} from '@/features/tournament/slot-card'
 import { useRootLocale, useTranslator } from '@/root'
 
 /** An open side names who can arrive only while this few can. */
 const NAMED_CANDIDATES = 2
 
 /**
- * Розклад: matches on tables, the queue for a table, matches still waiting for an opponent, and
- * finished matches, newest first. Each match is one "pair v pair" row, as in a printed draw.
+ * Розклад: matches on tables, the matches that come next, and finished matches, newest first. Each
+ * match is one "pair v pair" row, as in a printed draw. Empty sections are left out, so a finished
+ * tournament shows only what was played.
  */
 export function ScheduleTab({
-  tournament,
   slots,
   context,
 }: {
-  tournament: PublicTournamentView
   slots: ReadonlyArray<TournamentSlot>
   context: SlotCardContext
 }) {
@@ -37,49 +41,41 @@ export function ScheduleTab({
   const sections = [
     {
       title: keys.tournament.schedule.onTables,
-      empty: keys.tournament.schedule.noneLive,
       list: slots
         .filter((s) => slotPhase(s) === 'live')
         .sort((a, b) => tables.compare(a.tableLabel ?? '', b.tableLabel ?? '')),
     },
     {
-      title: keys.tournament.schedule.queue,
-      empty: keys.tournament.schedule.noneReady,
-      list: tournament.readySlotNumbers.map((n) => slots[n - 1]),
-    },
-    {
       title: keys.tournament.schedule.next,
-      empty: keys.tournament.schedule.noneNext,
-      // A match nobody has reached yet would read "Winner #25 v Winner #26".
-      list: slots.filter(
-        (s) => slotPhase(s) === 'waiting' && (s.sides.A.kind === 'entrant' || s.sides.B.kind === 'entrant'),
-      ),
+      // Matches with both pairs known come first, in play order. A match nobody has reached yet would
+      // read "Winner #25 v Winner #26".
+      list: [
+        ...slots.filter((s) => slotPhase(s) === 'ready'),
+        ...slots.filter(
+          (s) => slotPhase(s) === 'waiting' && (s.sides.A.kind === 'entrant' || s.sides.B.kind === 'entrant'),
+        ),
+      ],
     },
     {
       title: keys.tournament.schedule.finished,
-      empty: keys.tournament.schedule.noneFinished,
       list: slots
         .filter((s) => slotPhase(s) === 'completed')
         .sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0)),
     },
-  ]
+  ].filter(({ list }) => list.length)
 
   return (
     <div className="flex w-full max-w-3xl flex-col gap-6">
-      {sections.map(({ title, empty, list }) => (
+      {sections.map(({ title, list }) => (
         <section key={title} aria-labelledby={title} className="flex flex-col gap-2">
           <h2 id={title} className="text-xl font-semibold">
             {t(title)}
           </h2>
-          {list.length ? (
-            <ol className="flex flex-col">
-              {list.map((slot) => (
-                <ScheduleRow key={slot.slotNumber} slot={slot} slots={slots} context={context} />
-              ))}
-            </ol>
-          ) : (
-            <p className="text-muted-foreground">{t(empty)}</p>
-          )}
+          <ol className="flex flex-col">
+            {list.map((slot) => (
+              <ScheduleRow key={slot.slotNumber} slot={slot} slots={slots} context={context} />
+            ))}
+          </ol>
         </section>
       ))}
     </div>
@@ -107,10 +103,7 @@ function ScheduleRow({
       <div className="flex min-h-6 flex-wrap items-center gap-x-2 text-muted-foreground">
         <MatchLabel slot={slot} phase={phase} />
         <span>{t(keys.tournament.rounds[slot.roundKey])}</span>
-        {phase === 'ready' ? <span>{t(keys.tournament.sheet.waitingForTable)}</span> : null}
-        {slot.resultSource === 'manual' ? (
-          <span title={t(keys.tournament.manualCaption)}>{t(keys.tournament.schedule.manual)}</span>
-        ) : null}
+        <MatchLink slot={slot} phase={phase} gameKey={context.gameKey} className="ml-auto py-0.5" />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-3">
         <Side slot={slot} seat="A" phase={phase} slots={slots} context={context} />
@@ -135,7 +128,7 @@ function ScheduleRow({
             </>
           ) : (
             <>
-              <span aria-hidden>–:–</span>
+              <span aria-hidden>– : –</span>
               <span className="sr-only">{t(keys.tournament.schedule.versus)}</span>
             </>
           )}
@@ -199,6 +192,12 @@ function Side({
 
   return (
     <span className={cn('min-w-0 break-words', align)}>
+      {/* A muted prefix, as on the sheet: brackets would read like a handicap. */}
+      <span aria-hidden className="text-[0.875em] text-muted-foreground tabular-nums">
+        {side.seed}
+      </span>
+      {/* The seed stays on the name's first line. */}
+      {'\u00a0'}
       <Link
         to={context.participantUrl(side.entrantId)}
         state={fromTournament}
@@ -210,11 +209,6 @@ function Side({
       >
         {context.entrants.get(side.entrantId)?.displayName}
       </Link>
-      {/* The seed stays on the name's last line. */}
-      {'\u00a0'}
-      <span aria-hidden className="text-muted-foreground tabular-nums">
-        ({side.seed})
-      </span>
       <span className="sr-only">
         {' '}
         {t(keys.tournament.seed, { seed: side.seed })}

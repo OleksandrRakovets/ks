@@ -93,7 +93,6 @@ export const keys = {
       winner: 'tournament.destination.winner',
       loser: 'tournament.destination.loser',
     },
-    manualCaption: 'tournament.manualCaption',
     matchLink: {
       score: 'tournament.matchLink.score',
       result: 'tournament.matchLink.result',
@@ -103,15 +102,9 @@ export const keys = {
     seed: 'tournament.seed',
     schedule: {
       onTables: 'tournament.schedule.onTables',
-      queue: 'tournament.schedule.queue',
       next: 'tournament.schedule.next',
       finished: 'tournament.schedule.finished',
-      noneLive: 'tournament.schedule.noneLive',
-      noneReady: 'tournament.schedule.noneReady',
-      noneNext: 'tournament.schedule.noneNext',
-      noneFinished: 'tournament.schedule.noneFinished',
       versus: 'tournament.schedule.versus',
-      manual: 'tournament.schedule.manual',
     },
     standings: {
       places: 'tournament.standings.places',

@@ -1,6 +1,11 @@
 /** The organizer console's view: the public one plus targets, undo eligibility and dispatch metrics. */
 import { canChangeSlotOutcome } from '@ks/competition'
-import { evaluateTournament, getBracketTemplate, slotCriticalDepth } from '@ks/competition/definitions'
+import {
+  evaluateTournament,
+  getBracketTemplate,
+  slotCriticalDepth,
+  sortReadySlotsForDispatch,
+} from '@ks/competition/definitions'
 import { type MatchId, opponentOf, type TournamentEntrantId } from '@ks/core'
 import type { SupportedLocale } from '@ks/i18n'
 
@@ -27,7 +32,16 @@ export function projectTournament(
 ) {
   const { matches, entrants, ...metadata } = tournament
   const evaluated = evaluateTournament(tournament)
-  const { readySlotNumbers, ...view } = projectPublicTournament(tournament, evaluated, locale, scores)
+  const view = projectPublicTournament(tournament, evaluated, locale, scores)
+
+  // Slots waiting for a table, in the order they should get one.
+  const readySlotNumbers =
+    evaluated.bracket && tournament.status === 'active'
+      ? sortReadySlotsForDispatch(tournament.bracketFormat, evaluated.bracket).flatMap(({ slotNumber }) =>
+          evaluated.slots[slotNumber - 1]?.phase === 'ready' ? [slotNumber] : [],
+        )
+      : []
+
   const lastFinishedAt = new Map<TournamentEntrantId, number>()
 
   const slots = view.slots.map((slot) => {
