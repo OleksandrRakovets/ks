@@ -10,10 +10,10 @@ import {
 import {
   type Clock,
   type MatchId,
-  newTournamentEntrantId,
   newTournamentId,
-  type TournamentEntrantId,
+  newTournamentParticipantId,
   type TournamentId,
+  type TournamentParticipantId,
   type UnixEpochMilliseconds,
 } from '@ks/core'
 import { registry } from '@ks/gameplay/definitions'
@@ -25,12 +25,12 @@ import { initializeMatch } from '../sparring/create-match'
 import { discardMatch } from '../sparring/discard-match'
 import type { SparringDependencies } from '../sparring/sparring-application'
 import {
-  AddTournamentEntrantInput,
+  AddTournamentParticipantInput,
   beforePlay,
   CreateTournamentInput,
-  defaultEntrantDisplayName,
-  EntrantDisplayName,
+  defaultParticipantDisplayName,
   GenerateTournamentDrawInput,
+  ParticipantDisplayName,
   type PublicTournamentListEntry,
   type PublicTournamentView,
   RecordManualSlotResultInput,
@@ -83,26 +83,26 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         tournamentId,
         title,
         gameKey,
-        entrantMode,
+        participantMode,
         bracketFormat,
         status,
         createdAt,
         startedAt,
         endedAt,
-        entrantCount,
+        participantCount,
       }) =>
         ({
           tournamentId,
           title,
           gameKey,
           gameTitle: registry[gameKey].meta.title[locale],
-          entrantMode,
+          participantMode,
           bracketFormat,
           status,
           createdAt,
           startedAt,
           endedAt,
-          entrantCount,
+          participantCount,
         }) as const,
     )
   }
@@ -118,56 +118,62 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
     })
   }
 
-  async function saveEntrant(
+  async function saveParticipant(
     tournamentId: TournamentId,
-    input: AddTournamentEntrantInput,
-    editedEntrantId?: TournamentEntrantId,
+    input: AddTournamentParticipantInput,
+    editedParticipantId?: TournamentParticipantId,
   ) {
     const tournament = await store.find(tournamentId)
 
     if (!tournament) return missing
 
-    if (tournament.status === 'finished' || (editedEntrantId === undefined && !beforePlay(tournament.status)))
+    if (
+      tournament.status === 'finished' ||
+      (editedParticipantId === undefined && !beforePlay(tournament.status))
+    )
       return locked
-    const existing = tournament.entrants.find((entrant) => entrant.entrantId === editedEntrantId)
 
-    if (editedEntrantId !== undefined && !existing) return fail('unknown-entrant')
-    const parsed = v.safeParse(AddTournamentEntrantInput, input)
+    const existing = tournament.participants.find(
+      (participant) => participant.participantId === editedParticipantId,
+    )
+
+    if (editedParticipantId !== undefined && !existing) return fail('unknown-participant')
+    const parsed = v.safeParse(AddTournamentParticipantInput, input)
 
     if (!parsed.success) return invalid
     const { memberNames } = parsed.output
-    const displayName = parsed.output.displayName ?? defaultEntrantDisplayName(memberNames)
+    const displayName = parsed.output.displayName ?? defaultParticipantDisplayName(memberNames)
 
-    const expectedMembers = tournament.entrantMode === 'pairs' ? 2 : 1
+    const expectedMembers = tournament.participantMode === 'pairs' ? 2 : 1
 
-    if (memberNames.length !== expectedMembers || !v.is(EntrantDisplayName, displayName)) return invalid
+    if (memberNames.length !== expectedMembers || !v.is(ParticipantDisplayName, displayName)) return invalid
 
     if (
-      tournament.entrants.some(
-        (entrant) =>
-          entrant.entrantId !== editedEntrantId &&
-          entrant.displayName.toLowerCase() === displayName.toLowerCase(),
+      tournament.participants.some(
+        (participant) =>
+          participant.participantId !== editedParticipantId &&
+          participant.displayName.toLowerCase() === displayName.toLowerCase(),
       )
     )
       return fail('duplicate-display-name')
-    const entrantId = existing?.entrantId ?? newTournamentEntrantId()
+    const participantId = existing?.participantId ?? newTournamentParticipantId()
 
-    const saved = await store.saveEntrant(
+    const saved = await store.saveParticipant(
       tournament,
       {
         tournamentId,
-        entrantId,
+        participantId,
         memberNames,
         displayName,
         createdAt: existing?.createdAt ?? clock.nowMs(),
-        seedOrder: existing?.seedOrder ?? (tournament.entrants.at(-1)?.seedOrder ?? 0) + 1,
+        seedOrder: existing?.seedOrder ?? (tournament.participants.at(-1)?.seedOrder ?? 0) + 1,
       },
       !existing,
     )
 
     if (!saved) return changed
 
-    return { ...ok, entrantId } as const
+    return { ...ok, participantId } as const
   }
 
   async function saveDraw(
@@ -189,7 +195,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       try {
         drawSeeds = createBracketDraw(
           tournament.bracketFormat,
-          tournament.entrants.map((entrant) => entrant.entrantId),
+          tournament.participants.map((participant) => participant.participantId),
           parsed.output,
         )
       } catch (error) {
@@ -204,9 +210,9 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
     if (
       !v.is(BracketSeedAssignments, drawSeeds) ||
       drawSeeds.length !== format.size ||
-      tournament.entrants.length < format.minEntrants ||
-      drawSeeds.filter(Boolean).length !== tournament.entrants.length ||
-      !tournament.entrants.every((entrant) => drawSeeds.includes(entrant.entrantId))
+      tournament.participants.length < format.minParticipants ||
+      drawSeeds.filter(Boolean).length !== tournament.participants.length ||
+      !tournament.participants.every((participant) => drawSeeds.includes(participant.participantId))
     )
       return fail('invalid-draw')
 
@@ -230,7 +236,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const {
         title,
         gameKey,
-        entrantMode,
+        participantMode,
         bracketFormat,
         gameConfiguration,
         defaultFrameTargetPoints,
@@ -244,7 +250,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         tournamentId,
         title,
         gameKey,
-        entrantMode,
+        participantMode,
         bracketFormat,
         status: 'draft',
         drawSeeds: null,
@@ -278,16 +284,16 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (
         !beforePlay(tournament.status) &&
-        (settings.bracketFormat || settings.entrantMode || settings.gameConfiguration)
+        (settings.bracketFormat || settings.participantMode || settings.gameConfiguration)
       )
         return locked
 
       if (
-        settings.entrantMode &&
-        settings.entrantMode !== tournament.entrantMode &&
-        tournament.entrants.length
+        settings.participantMode &&
+        settings.participantMode !== tournament.participantMode &&
+        tournament.participants.length
       )
-        return fail('entrants-present')
+        return fail('participants-present')
       const bracketFormat = settings.bracketFormat ?? tournament.bracketFormat
       const gameConfiguration = settings.gameConfiguration ?? tournament.gameConfiguration
       const isLongPyramid = tournament.gameKey === 'free-pyramid-long'
@@ -315,7 +321,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         {
           ...tournament,
           title: settings.title ?? tournament.title,
-          entrantMode: settings.entrantMode ?? tournament.entrantMode,
+          participantMode: settings.participantMode ?? tournament.participantMode,
           defaultFrameTargetPoints: settings.defaultFrameTargetPoints ?? tournament.defaultFrameTargetPoints,
           gameConfiguration,
           bracketFormat,
@@ -331,7 +337,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       return saved ? ok : changed
     },
 
-    /** Publishes a draft's registration: its page lists entrants while the organizer keeps adding them. */
+    /** Publishes a draft's registration: its page lists participants while the organizer keeps adding them. */
     async publishRegistration(tournamentId: TournamentId) {
       const tournament = await store.find(tournamentId)
 
@@ -352,26 +358,26 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       return (await store.delete(tournament)) ? ok : changed
     },
 
-    addEntrant: (tournamentId: TournamentId, input: AddTournamentEntrantInput) =>
-      saveEntrant(tournamentId, input),
+    addParticipant: (tournamentId: TournamentId, input: AddTournamentParticipantInput) =>
+      saveParticipant(tournamentId, input),
 
-    updateEntrant: (
+    updateParticipant: (
       tournamentId: TournamentId,
-      entrantId: TournamentEntrantId,
-      input: AddTournamentEntrantInput,
-    ) => saveEntrant(tournamentId, input, entrantId),
+      participantId: TournamentParticipantId,
+      input: AddTournamentParticipantInput,
+    ) => saveParticipant(tournamentId, input, participantId),
 
-    async removeEntrant(tournamentId: TournamentId, entrantId: TournamentEntrantId) {
+    async removeParticipant(tournamentId: TournamentId, participantId: TournamentParticipantId) {
       const tournament = await store.find(tournamentId)
 
       if (!tournament) return missing
 
       if (!beforePlay(tournament.status)) return locked
 
-      if (!tournament.entrants.some((entrant) => entrant.entrantId === entrantId))
-        return fail('unknown-entrant')
+      if (!tournament.participants.some((participant) => participant.participantId === participantId))
+        return fail('unknown-participant')
 
-      return (await store.removeEntrant(tournament, entrantId)) ? ok : changed
+      return (await store.removeParticipant(tournament, participantId)) ? ok : changed
     },
 
     generateDraw: (tournamentId: TournamentId, input: GenerateTournamentDrawInput) =>
@@ -414,10 +420,12 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!definition.success) return invalid
 
-      const name = (entrantId: TournamentEntrantId) => {
-        const { displayName } = tournament.entrants.find((entrant) => entrant.entrantId === entrantId)!
+      const name = (participantId: TournamentParticipantId) => {
+        const { displayName } = tournament.participants.find(
+          (participant) => participant.participantId === participantId,
+        )!
 
-        return tournament.entrantMode === 'singles'
+        return tournament.participantMode === 'singles'
           ? splitGuestDisplayName(displayName)
           : { firstName: '', lastName: displayName }
       }
@@ -425,8 +433,8 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const result = await initializeMatch(
         deps,
         definition.output,
-        name(decision.entrants.A),
-        name(decision.entrants.B),
+        name(decision.participants.A),
+        name(decision.participants.B),
         tournamentId,
       )
 

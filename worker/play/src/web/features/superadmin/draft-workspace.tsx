@@ -1,13 +1,13 @@
 import {
   compatibleBracketFormats,
-  defaultEntrantDisplayName,
+  defaultParticipantDisplayName,
   listBracketTemplates,
   type TournamentView,
 } from '@ks/application'
 import { useEffect, useRef, useState } from 'react'
 
-import { EntrantsTable, RoundTargetsForm } from '@/features/superadmin/shared-panels'
-import { entrantNames, sideName } from '@/features/superadmin/slot-forms'
+import { ParticipantsTable, RoundTargetsForm } from '@/features/superadmin/shared-panels'
+import { participantNames, sideName } from '@/features/superadmin/slot-forms'
 import {
   Button,
   Chip,
@@ -23,7 +23,7 @@ export function DraftWorkspace({ tournament }: { tournament: TournamentView }) {
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <div className="flex min-w-0 flex-col gap-6">
         <SettingsPanel tournament={tournament} />
-        <EntrantsPanel tournament={tournament} />
+        <ParticipantsPanel tournament={tournament} />
       </div>
       <div className="flex min-w-0 flex-col gap-6">
         <DrawPanel tournament={tournament} />
@@ -35,7 +35,7 @@ export function DraftWorkspace({ tournament }: { tournament: TournamentView }) {
 
 function SettingsPanel({ tournament }: { tournament: TournamentView }) {
   const { fetcher, error, busy } = useConsoleAction()
-  const count = tournament.entrants.length
+  const count = tournament.participants.length
   const compatible = new Set(compatibleBracketFormats(count))
 
   return (
@@ -63,7 +63,7 @@ function SettingsPanel({ tournament }: { tournament: TournamentView }) {
                 />
                 <span className="font-semibold tabular-nums">{formatName(template.key)}</span>
                 <span className={compatible.has(template.key) ? 'text-emerald-700' : 'text-slate-500'}>
-                  {template.minEntrants}–{template.maxEntrants}
+                  {template.minParticipants}–{template.maxParticipants}
                   {compatible.has(template.key) ? ' ✓' : ''}
                 </span>
               </label>
@@ -83,12 +83,12 @@ function SettingsPanel({ tournament }: { tournament: TournamentView }) {
   )
 }
 
-function EntrantsPanel({ tournament }: { tournament: TournamentView }) {
+function ParticipantsPanel({ tournament }: { tournament: TournamentView }) {
   const { fetcher, error, busy } = useConsoleAction()
   const form = useRef<HTMLFormElement>(null)
   const first = useRef<HTMLInputElement>(null)
   const second = useRef<HTMLInputElement>(null)
-  const pairs = tournament.entrantMode === 'pairs'
+  const pairs = tournament.participantMode === 'pairs'
   const [defaultLabel, setDefaultLabel] = useState('')
 
   function previewLabel() {
@@ -96,10 +96,10 @@ function EntrantsPanel({ tournament }: { tournament: TournamentView }) {
       .flatMap((input) => (input === null ? [] : [input.value.trim()]))
       .filter((name) => name !== '')
 
-    setDefaultLabel(names.length ? defaultEntrantDisplayName(names) : '')
+    setDefaultLabel(names.length ? defaultParticipantDisplayName(names) : '')
   }
 
-  // Fast entry: clear the form and return to the first name after each added entrant.
+  // Fast entry: clear the form and return to the first name after each added participant.
   useEffect(() => {
     if (fetcher.state === 'idle' && fetcher.data?.ok === true) {
       form.current?.reset()
@@ -108,7 +108,7 @@ function EntrantsPanel({ tournament }: { tournament: TournamentView }) {
   }, [fetcher.state, fetcher.data])
 
   return (
-    <Panel title={`${pairs ? 'Пари' : 'Гравці'} · ${tournament.entrants.length}`}>
+    <Panel title={`${pairs ? 'Пари' : 'Гравці'} · ${tournament.participants.length}`}>
       <fetcher.Form
         ref={form}
         method="post"
@@ -116,7 +116,7 @@ function EntrantsPanel({ tournament }: { tournament: TournamentView }) {
         onReset={() => setDefaultLabel('')}
         className="flex flex-col gap-3"
       >
-        <input type="hidden" name="intent" value="add-entrant" />
+        <input type="hidden" name="intent" value="add-participant" />
         <div className={pairs ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2'}>
           <input
             ref={first}
@@ -151,7 +151,7 @@ function EntrantsPanel({ tournament }: { tournament: TournamentView }) {
           + Додати {pairs ? 'пару' : 'гравця'} <kbd className="text-sm opacity-75">Enter</kbd>
         </Button>
       </fetcher.Form>
-      <EntrantsTable tournament={tournament} removable />
+      <ParticipantsTable tournament={tournament} removable />
     </Panel>
   )
 }
@@ -160,7 +160,7 @@ function DrawPanel({ tournament }: { tournament: TournamentView }) {
   const { fetcher, error, busy } = useConsoleAction()
   const swap = useConsoleAction()
   // const [seeded, setSeeded] = useState(4)
-  const names = entrantNames(tournament)
+  const names = participantNames(tournament)
   const r1 = tournament.slots.filter((slot) => slot.roundKey === 'R1')
   const seeds = tournament.drawSeeds ?? []
 
@@ -179,7 +179,7 @@ function DrawPanel({ tournament }: { tournament: TournamentView }) {
               name="seededCount"
               type="number"
               min={0}
-              max={tournament.entrants.length}
+              max={tournament.participants.length}
               value={seeded}
               onChange={(e) => setSeeded(Number(e.target.value))}
               className={inputClass}
@@ -246,7 +246,7 @@ function DrawPanel({ tournament }: { tournament: TournamentView }) {
                         className={side.kind === 'bye' ? 'text-amber-800 italic' : 'break-words'}
                       >
                         <span className="mr-2 text-slate-500 tabular-nums">
-                          {side.kind === 'entrant' ? side.seed : '—'}
+                          {side.kind === 'participant' ? side.seed : '—'}
                         </span>
                         {sideName(side, names)}
                       </span>

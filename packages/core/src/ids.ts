@@ -44,16 +44,16 @@ export const TournamentId = ulidBranded<'TournamentId'>()
 
 export type TournamentId = v.InferOutput<typeof TournamentId>
 
-export const TournamentEntrantId = ulidBranded<'TournamentEntrantId'>()
+export const TournamentParticipantId = ulidBranded<'TournamentParticipantId'>()
 
-export type TournamentEntrantId = v.InferOutput<typeof TournamentEntrantId>
+export type TournamentParticipantId = v.InferOutput<typeof TournamentParticipantId>
 
 export function newTournamentId(): TournamentId {
   return v.parse(TournamentId, ulid())
 }
 
-export function newTournamentEntrantId(): TournamentEntrantId {
-  return v.parse(TournamentEntrantId, ulid())
+export function newTournamentParticipantId(): TournamentParticipantId {
+  return v.parse(TournamentParticipantId, ulid())
 }
 
 export const CommandId = ulidBranded<'CommandId'>()

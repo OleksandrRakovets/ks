@@ -59,7 +59,7 @@ function TournamentRow({ tournament }: { tournament: Entry }) {
   const t = useTranslator()
   const locale = useRootLocale()
   const badge = statusBadge(tournament.status)
-  // Until the draw only the entrant list is public.
+  // Until the draw only the participant list is public.
   const registration = tournament.status === 'registration'
 
   return (
@@ -88,13 +88,18 @@ function TournamentRow({ tournament }: { tournament: Entry }) {
         )}
         <span aria-hidden>·</span>
         <span>
-          {t(tournament.entrantMode === 'pairs' ? keys.tournament.mode.pairs : keys.tournament.mode.singles)}
+          {t(
+            tournament.participantMode === 'pairs' ? keys.tournament.mode.pairs : keys.tournament.mode.singles,
+          )}
         </span>
         <span aria-hidden>·</span>
         <span className="tabular-nums">
-          {t(tournament.entrantMode === 'pairs' ? keys.tournament.pairCount : keys.tournament.playerCount, {
-            count: tournament.entrantCount,
-          })}
+          {t(
+            tournament.participantMode === 'pairs' ? keys.tournament.pairCount : keys.tournament.playerCount,
+            {
+              count: tournament.participantCount,
+            },
+          )}
         </span>
         {tournament.startedLabel === null ? null : (
           <>

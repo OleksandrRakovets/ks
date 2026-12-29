@@ -1,14 +1,20 @@
 import { BracketFormatKey, getBracketTemplate } from '@ks/competition/definitions'
-import { MatchId, NonNegativeInteger, PositiveInteger, type TournamentEntrantId, TournamentId } from '@ks/core'
+import {
+  MatchId,
+  NonNegativeInteger,
+  PositiveInteger,
+  TournamentId,
+  type TournamentParticipantId,
+} from '@ks/core'
 import { and, count, desc, eq, ne, sql } from 'drizzle-orm'
 import * as v from 'valibot'
 
 import type { ApplicationDatabase } from '../../d1/client'
-import { tournamentEntrants, tournamentMatches, tournaments } from '../../d1/schema'
+import { tournamentMatches, tournamentParticipants, tournaments } from '../../d1/schema'
 import { TableLabel, TournamentHead, type TournamentLink, TournamentTitle } from '../contract'
 import {
-  entrantFromRow,
-  type EntrantRecord,
+  participantFromRow,
+  type ParticipantRecord,
   slotFromRow,
   type SlotRecord,
   tournamentFromRow,
@@ -33,7 +39,7 @@ export class TournamentStorage {
   async updateSettings(record: TournamentRecord, resetDraw: boolean) {
     const {
       title,
-      entrantMode,
+      participantMode,
       bracketFormat,
       defaultFrameTargetPoints,
       gameConfigurationJson,
@@ -42,7 +48,7 @@ export class TournamentStorage {
 
     const saved = await this.#advance(record, {
       title,
-      entrantMode,
+      participantMode,
       bracketFormat,
       defaultFrameTargetPoints,
       gameConfigurationJson,
@@ -83,13 +89,13 @@ export class TournamentStorage {
   }
 
   async find(tournamentId: TournamentId): Promise<TournamentSnapshot | null> {
-    const [[row], entrants, matches] = await this.#db.batch([
+    const [[row], participants, matches] = await this.#db.batch([
       this.#db.select().from(tournaments).where(eq(tournaments.tournamentId, tournamentId)),
       this.#db
         .select()
-        .from(tournamentEntrants)
-        .where(eq(tournamentEntrants.tournamentId, tournamentId))
-        .orderBy(tournamentEntrants.seedOrder),
+        .from(tournamentParticipants)
+        .where(eq(tournamentParticipants.tournamentId, tournamentId))
+        .orderBy(tournamentParticipants.seedOrder),
       this.#db.select().from(tournamentMatches).where(eq(tournamentMatches.tournamentId, tournamentId)),
     ])
 
@@ -97,55 +103,59 @@ export class TournamentStorage {
 
     return {
       ...tournamentFromRow(row),
-      entrants: entrants.map(entrantFromRow),
+      participants: participants.map(participantFromRow),
       matches: matches.map(slotFromRow),
     }
   }
 
   async list(includeDrafts: boolean) {
     const rows = await this.#db
-      .select({ record: tournaments, entrantCount: count(tournamentEntrants.entrantId) })
+      .select({ record: tournaments, participantCount: count(tournamentParticipants.participantId) })
       .from(tournaments)
-      .leftJoin(tournamentEntrants, eq(tournamentEntrants.tournamentId, tournaments.tournamentId))
+      .leftJoin(tournamentParticipants, eq(tournamentParticipants.tournamentId, tournaments.tournamentId))
       .where(includeDrafts ? undefined : ne(tournaments.status, 'draft'))
       .groupBy(tournaments.tournamentId)
       .orderBy(desc(tournaments.createdAt), desc(tournaments.tournamentId))
 
-    return rows.map(({ record, entrantCount }) => ({
+    return rows.map(({ record, participantCount }) => ({
       ...tournamentFromRow(record),
-      entrantCount: v.parse(NonNegativeInteger, entrantCount),
+      participantCount: v.parse(NonNegativeInteger, participantCount),
     }))
   }
 
-  async saveEntrant(snapshot: TournamentSnapshot, { memberNames, ...row }: EntrantRecord, adding: boolean) {
+  async saveParticipant(
+    snapshot: TournamentSnapshot,
+    { memberNames, ...row }: ParticipantRecord,
+    adding: boolean,
+  ) {
     const data = { ...row, memberNamesJson: JSON.stringify(memberNames) }
 
     const [saved] = await this.#db.batch([
       this.#advance(snapshot, { drawSeedsJson: adding ? null : undefined }),
       adding
         ? this.#db
-            .insert(tournamentEntrants)
+            .insert(tournamentParticipants)
             .select(
-              sql`select ${row.entrantId}, ${row.tournamentId}, ${row.displayName}, ${data.memberNamesJson}, ${row.seedOrder}, ${row.createdAt} where changes() = 1`,
+              sql`select ${row.participantId}, ${row.tournamentId}, ${row.displayName}, ${data.memberNamesJson}, ${row.seedOrder}, ${row.createdAt} where changes() = 1`,
             )
         : this.#db
-            .update(tournamentEntrants)
+            .update(tournamentParticipants)
             .set(data)
-            .where(and(eq(tournamentEntrants.entrantId, row.entrantId), sql`changes() = 1`)),
+            .where(and(eq(tournamentParticipants.participantId, row.participantId), sql`changes() = 1`)),
     ])
 
     return this.#announce(snapshot, saved.length === 1)
   }
 
-  async removeEntrant(snapshot: TournamentSnapshot, entrantId: TournamentEntrantId) {
+  async removeParticipant(snapshot: TournamentSnapshot, participantId: TournamentParticipantId) {
     const [saved] = await this.#db.batch([
       this.#advance(snapshot, { drawSeedsJson: null }),
       this.#db
-        .delete(tournamentEntrants)
+        .delete(tournamentParticipants)
         .where(
           and(
-            eq(tournamentEntrants.tournamentId, snapshot.tournamentId),
-            eq(tournamentEntrants.entrantId, entrantId),
+            eq(tournamentParticipants.tournamentId, snapshot.tournamentId),
+            eq(tournamentParticipants.participantId, participantId),
             sql`changes() = 1`,
           ),
         ),
@@ -256,7 +266,7 @@ function tournamentValues(record: TournamentRecord) {
     tournamentId: record.tournamentId,
     title: record.title,
     gameKey: record.gameKey,
-    entrantMode: record.entrantMode,
+    participantMode: record.participantMode,
     bracketFormat: record.bracketFormat,
     status: record.status,
     defaultFrameTargetPoints: record.defaultFrameTargetPoints,

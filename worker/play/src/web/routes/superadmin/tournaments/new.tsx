@@ -1,7 +1,7 @@
 import {
   BracketFormatKey,
   listBracketTemplates,
-  TournamentEntrantMode,
+  TournamentParticipantMode,
   TournamentTitle,
 } from '@ks/application'
 import { PositiveInteger } from '@ks/core'
@@ -21,7 +21,7 @@ const Positive = v.pipe(v.string(), v.regex(/^[1-9]\d*$/), v.transform(Number), 
 const CreateForm = v.object({
   title: TournamentTitle,
   gameKey: GameKey,
-  entrantMode: TournamentEntrantMode,
+  participantMode: TournamentParticipantMode,
   bracketFormat: BracketFormatKey,
   defaultMatchTargetFrames: Positive,
   defaultFrameTargetPoints: Positive,
@@ -104,7 +104,7 @@ export default function NewTournament() {
                   >
                     <input
                       type="radio"
-                      name="entrantMode"
+                      name="participantMode"
                       value={value}
                       defaultChecked={value === 'pairs'}
                       className="sr-only"
@@ -132,7 +132,7 @@ export default function NewTournament() {
                   />
                   <span className="font-semibold">{formatName(t.key)}</span>
                   <span className="text-slate-600 tabular-nums">
-                    {t.minEntrants}–{t.maxEntrants} учасників
+                    {t.minParticipants}–{t.maxParticipants} учасників
                   </span>
                 </label>
               ))}

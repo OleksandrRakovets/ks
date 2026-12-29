@@ -11,8 +11,8 @@ import {
   NonNegativeInteger,
   PositiveInteger,
   type Seat,
-  TournamentEntrantId,
   type TournamentId,
+  TournamentParticipantId,
   UnixEpochMilliseconds,
 } from '@ks/core'
 import { redirect } from 'react-router'
@@ -87,7 +87,7 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
     return names.length === 2 ? ([names[0], names[1]] as const) : ([names[0] ?? ''] as const)
   }
 
-  const entrantInput = () => {
+  const participantInput = () => {
     const displayName = optional('displayName')
 
     return displayName === undefined
@@ -118,14 +118,20 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
       )
     }
 
-    case 'add-entrant':
-      return outcome(await tournaments.addEntrant(id, entrantInput()))
-    case 'update-entrant':
+    case 'add-participant':
+      return outcome(await tournaments.addParticipant(id, participantInput()))
+    case 'update-participant':
       return outcome(
-        await tournaments.updateEntrant(id, parse(TournamentEntrantId, text('entrantId')), entrantInput()),
+        await tournaments.updateParticipant(
+          id,
+          parse(TournamentParticipantId, text('participantId')),
+          participantInput(),
+        ),
       )
-    case 'remove-entrant':
-      return outcome(await tournaments.removeEntrant(id, parse(TournamentEntrantId, text('entrantId'))))
+    case 'remove-participant':
+      return outcome(
+        await tournaments.removeParticipant(id, parse(TournamentParticipantId, text('participantId'))),
+      )
     case 'draw': {
       const mode = text('mode')
 
@@ -280,9 +286,9 @@ const FAILURES: Readonly<Record<Reason, string>> = {
   'round-started': 'Тур уже розпочався. Його дистанцію змінити не можна.',
   'tournament-changed': 'Турнір щойно змінили в іншій вкладці. Оновіть сторінку й повторіть.',
   'slot-changed': 'Матч щойно змінили в іншій вкладці. Оновіть сторінку й повторіть.',
-  'unknown-entrant': 'Учасника не знайдено.',
+  'unknown-participant': 'Учасника не знайдено.',
   'duplicate-display-name': 'Учасник з такою назвою вже є.',
-  'entrants-present': 'Спершу приберіть учасників.',
+  'participants-present': 'Спершу приберіть учасників.',
   'invalid-draw': 'Для цього формату замало або забагато учасників.',
   'slot-not-ready': 'Матч ще не готовий: чекає на суперників.',
   'live-match-active': 'Матч уже грають.',

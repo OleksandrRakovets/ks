@@ -24,9 +24,11 @@ export function listBracketTemplates(): ReadonlyArray<BracketTemplate> {
   return templates
 }
 
-export function compatibleBracketFormats(entrantCount: number): ReadonlyArray<BracketFormatKey> {
+export function compatibleBracketFormats(participantCount: number): ReadonlyArray<BracketFormatKey> {
   return templates.flatMap((t) =>
-    Number.isInteger(entrantCount) && entrantCount >= t.minEntrants && entrantCount <= t.maxEntrants
+    Number.isInteger(participantCount) &&
+    participantCount >= t.minParticipants &&
+    participantCount <= t.maxParticipants
       ? [t.key]
       : [],
   )
@@ -153,8 +155,8 @@ function build(
     size,
     playoffSize,
     elimination: playoffSize === null ? 'single' : 'double',
-    minEntrants: half + 1,
-    maxEntrants: size,
+    minParticipants: half + 1,
+    maxParticipants: size,
     slots,
     rounds,
   }

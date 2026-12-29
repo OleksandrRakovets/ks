@@ -17,7 +17,7 @@ export type LiveScore = Readonly<{ score: MatchScoreProjection; latestSeq: NonNe
  * none of them leave the server, and nothing evaluates a bracket nobody may see yet.
  */
 export function projectPublicRegistration(tournament: TournamentSnapshot, locale: SupportedLocale) {
-  const { tournamentId, revision, title, gameKey, entrantMode } = tournament
+  const { tournamentId, revision, title, gameKey, participantMode } = tournament
 
   return {
     status: 'registration',
@@ -26,9 +26,9 @@ export function projectPublicRegistration(tournament: TournamentSnapshot, locale
     title,
     gameKey,
     gameTitle: registry[gameKey].meta.title[locale],
-    entrantMode,
-    entrants: tournament.entrants.map(
-      ({ entrantId, displayName, memberNames }) => ({ entrantId, displayName, memberNames }) as const,
+    participantMode,
+    participants: tournament.participants.map(
+      ({ participantId, displayName, memberNames }) => ({ participantId, displayName, memberNames }) as const,
     ),
   } as const
 }
@@ -39,7 +39,9 @@ export function projectPublicTournament(
   locale: SupportedLocale,
   scores: ReadonlyMap<MatchId, LiveScore>,
 ) {
-  const { tournamentId, revision, title, gameKey, entrantMode, bracketFormat, status, drawSeeds } = tournament
+  const { tournamentId, revision, title, gameKey, participantMode, bracketFormat, status, drawSeeds } =
+    tournament
+
   const template = getBracketTemplate(bracketFormat)
 
   const slots = (evaluated.bracket?.slots ?? []).map(({ slotNumber, roundKey, status, sides, winnerSide }) => {
@@ -80,17 +82,17 @@ export function projectPublicTournament(
     title,
     gameKey,
     gameTitle: registry[gameKey].meta.title[locale],
-    entrantMode,
+    participantMode,
     bracketFormat,
     status,
     template,
-    entrants: tournament.entrants.map(
-      ({ entrantId, displayName, memberNames }) =>
+    participants: tournament.participants.map(
+      ({ participantId, displayName, memberNames }) =>
         ({
-          entrantId,
+          participantId,
           displayName,
           memberNames,
-          seed: drawSeeds ? drawSeeds.indexOf(entrantId) + 1 : null,
+          seed: drawSeeds ? drawSeeds.indexOf(participantId) + 1 : null,
         }) as const,
     ),
     slots,

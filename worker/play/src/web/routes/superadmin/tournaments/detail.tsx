@@ -47,8 +47,8 @@ export default function SuperadminTournament() {
           {formatName(tournament.bracketFormat)}
           {beforePlay(tournament.status) ? ', можна змінити до запуску' : null}
         </Chip>
-        <Chip>{tournament.entrantMode === 'pairs' ? 'Пари' : 'Одиночний'}</Chip>
-        <span className="text-slate-600 tabular-nums">{tournament.entrants.length} учасників</span>
+        <Chip>{tournament.participantMode === 'pairs' ? 'Пари' : 'Одиночний'}</Chip>
+        <span className="text-slate-600 tabular-nums">{tournament.participants.length} учасників</span>
         {tournament.status === 'draft' ? null : (
           <a
             href={`/tournaments/${tournament.tournamentId}/${tournament.status === 'registration' ? 'participants/' : ''}`}

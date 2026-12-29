@@ -6,8 +6,8 @@ import type {
   PlayerRef,
   PositiveInteger,
   Seat,
-  TournamentEntrantId,
   TournamentId,
+  TournamentParticipantId,
   UnixEpochMilliseconds,
   VerifiedPlayerId,
 } from '@ks/core'
@@ -15,7 +15,7 @@ import type { GameKey } from '@ks/gameplay/definitions'
 import { sql } from 'drizzle-orm'
 import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
-import type { TournamentEntrantMode, TournamentStatus } from '../tournament/contract'
+import type { TournamentParticipantMode, TournamentStatus } from '../tournament/contract'
 
 export const tournaments = sqliteTable(
   'tournaments',
@@ -24,7 +24,7 @@ export const tournaments = sqliteTable(
     revision: integer('revision').notNull().default(0),
     title: text('title').notNull(),
     gameKey: text('game_key').$type<GameKey>().notNull(),
-    entrantMode: text('entrant_mode').$type<TournamentEntrantMode>().notNull(),
+    participantMode: text('participant_mode').$type<TournamentParticipantMode>().notNull(),
     bracketFormat: text('bracket_format').$type<BracketFormatKey>().notNull(),
     status: text('status').$type<TournamentStatus>().notNull(),
     defaultFrameTargetPoints: integer('default_frame_target_points').$type<PositiveInteger>().notNull(),
@@ -38,10 +38,10 @@ export const tournaments = sqliteTable(
   (t) => [index('tournaments_status_created_id_idx').on(t.status, t.createdAt, t.tournamentId)],
 )
 
-export const tournamentEntrants = sqliteTable(
-  'tournament_entrants',
+export const tournamentParticipants = sqliteTable(
+  'tournament_participants',
   {
-    entrantId: text('entrant_id').$type<TournamentEntrantId>().primaryKey(),
+    participantId: text('participant_id').$type<TournamentParticipantId>().primaryKey(),
     tournamentId: text('tournament_id')
       .$type<TournamentId>()
       .notNull()
@@ -51,7 +51,7 @@ export const tournamentEntrants = sqliteTable(
     seedOrder: integer('seed_order').$type<PositiveInteger>().notNull(),
     createdAt: integer('created_at').$type<UnixEpochMilliseconds>().notNull(),
   },
-  (t) => [index('tournament_entrants_seed_idx').on(t.tournamentId, t.seedOrder)],
+  (t) => [index('tournament_participants_seed_idx').on(t.tournamentId, t.seedOrder)],
 )
 
 export const tournamentMatches = sqliteTable(

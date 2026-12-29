@@ -1,5 +1,5 @@
 import type { PublicDrawnView, PublicRegistrationView, PublicTournamentView } from '@ks/application'
-import { opponentOf, type Seat, type TournamentEntrantId } from '@ks/core'
+import { opponentOf, type Seat, type TournamentParticipantId } from '@ks/core'
 import { keys } from '@ks/i18n'
 import { type ReactNode, useMemo } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
@@ -9,7 +9,7 @@ import { Page } from '@/components/page'
 import { cn } from '@/components/ui/utils'
 import { useLiveRegistration, useLiveSlots } from '@/features/tournament/live-scores'
 import {
-  entrantPath,
+  bracketPath,
   participantPath,
   placeLabel,
   seatOf,
@@ -18,7 +18,7 @@ import {
   type SlotSide,
   type TournamentSlot,
 } from '@/features/tournament/presentation'
-import { type Entrant, MatchLink, scoreFor } from '@/features/tournament/slot-card'
+import { MatchLink, type Participant, scoreFor } from '@/features/tournament/slot-card'
 import { localizedPath } from '@/i18n'
 import { useRootLocale, useTranslator } from '@/root'
 
@@ -29,40 +29,40 @@ const FromTournament = v.object({ fromTournament: v.literal(true) })
 const NAMED_CANDIDATES = 4
 
 /**
- * One entrant's page in a tournament: what it plays now or next and against whom, where a win and a
+ * One participant's page in a tournament: what it plays now or next and against whom, where a win and a
  * loss lead, and its results so far. Live scores update in place. Before the draw it only says so.
  */
 export function ParticipantPage({
   tournament,
-  entrantId,
+  participantId,
 }: {
   tournament: PublicTournamentView
-  entrantId: TournamentEntrantId
+  participantId: TournamentParticipantId
 }) {
   return tournament.status === 'registration' ? (
-    <RegistrationParticipant tournament={tournament} entrantId={entrantId} />
+    <RegistrationParticipant tournament={tournament} participantId={participantId} />
   ) : (
-    <DrawnParticipant tournament={tournament} entrantId={entrantId} />
+    <DrawnParticipant tournament={tournament} participantId={participantId} />
   )
 }
 
 function RegistrationParticipant({
   tournament,
-  entrantId,
+  participantId,
 }: {
   tournament: PublicRegistrationView
-  entrantId: TournamentEntrantId
+  participantId: TournamentParticipantId
 }) {
   const t = useTranslator()
   useLiveRegistration(tournament.tournamentId, tournament.revision)
-  // The loader only renders entrants of this tournament.
-  const entrant = tournament.entrants.find((e) => e.entrantId === entrantId)!
+  // The loader only renders participants of this tournament.
+  const participant = tournament.participants.find((e) => e.participantId === participantId)!
 
   return (
     <ParticipantShell
       tournament={tournament}
-      title={entrant.displayName}
-      details={tournament.entrantMode === 'pairs' ? entrant.memberNames : []}
+      title={participant.displayName}
+      details={tournament.participantMode === 'pairs' ? participant.memberNames : []}
     >
       <p className="rounded-xl border border-border bg-card p-4 text-lg">
         {t(keys.tournament.participant.beforeDraw)}
@@ -73,41 +73,41 @@ function RegistrationParticipant({
 
 function DrawnParticipant({
   tournament,
-  entrantId,
+  participantId,
 }: {
   tournament: PublicDrawnView
-  entrantId: TournamentEntrantId
+  participantId: TournamentParticipantId
 }) {
   const t = useTranslator()
   const slots = useLiveSlots(tournament, 'revision')
   const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
 
-  const entrants = useMemo(
-    () => new Map(tournament.entrants.map((e) => [e.entrantId, e])),
-    [tournament.entrants],
+  const participants = useMemo(
+    () => new Map(tournament.participants.map((e) => [e.participantId, e])),
+    [tournament.participants],
   )
 
-  // The loader only renders entrants of this tournament.
-  const entrant = entrants.get(entrantId)!
-  const path = entrantPath(slots, entrantId)
-  const standing = tournament.standings.find((s) => s.entrantId === entrantId)
+  // The loader only renders participants of this tournament.
+  const participant = participants.get(participantId)!
+  const path = bracketPath(slots, participantId)
+  const standing = tournament.standings.find((s) => s.participantId === participantId)
 
   const context: Context = {
     slots,
-    entrants,
-    entrantId,
+    participants,
+    participantId,
     base,
     gameKey: tournament.gameKey,
     longPyramid: tournament.gameKey === 'free-pyramid-long',
   }
 
   const details = [
-    ...(tournament.entrantMode === 'pairs' ? entrant.memberNames : []),
-    ...(entrant.seed === null ? [] : [t(keys.tournament.seed, { seed: entrant.seed })]),
+    ...(tournament.participantMode === 'pairs' ? participant.memberNames : []),
+    ...(participant.seed === null ? [] : [t(keys.tournament.seed, { seed: participant.seed })]),
   ]
 
   return (
-    <ParticipantShell tournament={tournament} title={entrant.displayName} details={details}>
+    <ParticipantShell tournament={tournament} title={participant.displayName} details={details}>
       {path.open && path.seat ? (
         <section className="flex flex-col gap-3">
           {slotPhase(path.open) === 'live' ? null : (
@@ -138,7 +138,7 @@ function DrawnParticipant({
   )
 }
 
-/** The page with a back link to the tournament and the entrant's members and seed under its name. */
+/** The page with a back link to the tournament and the participant's members and seed under its name. */
 function ParticipantShell({
   tournament,
   title,
@@ -181,8 +181,8 @@ function ParticipantShell({
 
 type Context = Readonly<{
   slots: ReadonlyArray<TournamentSlot>
-  entrants: ReadonlyMap<TournamentEntrantId, Entrant>
-  entrantId: TournamentEntrantId
+  participants: ReadonlyMap<TournamentParticipantId, Participant>
+  participantId: TournamentParticipantId
   base: string
   gameKey: PublicTournamentView['gameKey']
   /** Long pyramid is one frame scored in points, so its scores read as points, not frames. */
@@ -287,12 +287,12 @@ function Branches({ slot, context }: { slot: TournamentSlot; context: Context })
   )
 }
 
-/** A finished match or bye, from this entrant's side, with manual results' frames. */
+/** A finished match or bye, from this participant's side, with manual results' frames. */
 function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
   const t = useTranslator()
 
-  // Played slots come from this entrant's path, so it holds a seat in each.
-  const mine = seatOf(slot, context.entrantId)!
+  // Played slots come from this participant's path, so it holds a seat in each.
+  const mine = seatOf(slot, context.participantId)!
   const theirs = opponentOf(mine)
   const bye = slotPhase(slot) === 'bye'
   const won = bye || slot.winnerSide === mine
@@ -363,7 +363,7 @@ function LabelRow({ slot, context }: { slot: TournamentSlot; context: Context })
 }
 
 /**
- * The entrant on a side, or everyone who can still arrive there; each name opens its own page. With
+ * The participant on a side, or everyone who can still arrive there; each name opens its own page. With
  * `against`, the names follow the preposition; an empty side reads "no opponent" on its own.
  */
 function Opponents({
@@ -378,13 +378,13 @@ function Opponents({
   quiet?: boolean
 }) {
   const t = useTranslator()
-  const candidates = sideCandidates(context.slots, side).filter((id) => id !== context.entrantId)
+  const candidates = sideCandidates(context.slots, side).filter((id) => id !== context.participantId)
 
   if (candidates.length === 0) return t(keys.tournament.participant.noOpponent)
 
   const prefix = against ? `${t(keys.tournament.participant.against)} ` : ''
 
-  const link = (id: TournamentEntrantId, className?: string) => (
+  const link = (id: TournamentParticipantId, className?: string) => (
     <Link
       to={participantPath(context.base, id)}
       className={cn(
@@ -393,7 +393,7 @@ function Opponents({
         className,
       )}
     >
-      {context.entrants.get(id)?.displayName}
+      {context.participants.get(id)?.displayName}
     </Link>
   )
 
@@ -432,7 +432,7 @@ function Opponents({
 
 /**
  * How far the match that decides an open opponent has got. A live score reads in the source match's
- * seat order, with its entrants, so it is clear who leads.
+ * seat order, with its participants, so it is clear who leads.
  */
 function SourceState({ side, context }: { side: Extract<SlotSide, { kind: 'pending' }>; context: Context }) {
   const t = useTranslator()
@@ -449,11 +449,11 @@ function SourceState({ side, context }: { side: Extract<SlotSide, { kind: 'pendi
     )
 
   const table = source.tableLabel === null ? null : t(keys.tournament.table, { table: source.tableLabel })
-  // Console matches have no live score; a live slot always has both entrants.
+  // Console matches have no live score; a live slot always has both participants.
   const scores = scoreFor(source, phase, context.gameKey)
   const { A, B } = source.sides
 
-  if (scores === null || A.kind !== 'entrant' || B.kind !== 'entrant')
+  if (scores === null || A.kind !== 'participant' || B.kind !== 'participant')
     return (
       <p className="text-muted-foreground">
         {table === null
@@ -464,9 +464,9 @@ function SourceState({ side, context }: { side: Extract<SlotSide, { kind: 'pendi
 
   const score = {
     source: name,
-    first: context.entrants.get(A.entrantId)?.displayName,
+    first: context.participants.get(A.participantId)?.displayName,
     score: `${scores.score.A}:${scores.score.B}`,
-    second: context.entrants.get(B.entrantId)?.displayName,
+    second: context.participants.get(B.participantId)?.displayName,
   }
 
   return (
