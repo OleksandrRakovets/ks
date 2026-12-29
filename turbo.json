@@ -40,16 +40,28 @@
       "outputs": []
     },
     "test:e2e": {
+      "description": "Replays a pass for identical inputs. GITHUB_ACTIONS is hashed so only CI runs replay in CI.",
       "dependsOn": ["^build"],
-      "cache": false,
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.agents/install-roboto",
+        "$TURBO_ROOT$/.github/workflows/play-ci.yml"
+      ],
       "outputs": [],
-      "passThroughEnv": ["GITHUB_ACTIONS", "GITHUB_WORKSPACE"]
+      "env": ["GITHUB_ACTIONS"],
+      "passThroughEnv": ["GITHUB_WORKSPACE"]
     },
     "test:e2e:webkit": {
+      "description": "Replays a pass for identical inputs. GITHUB_ACTIONS is hashed so only CI runs replay in CI.",
       "dependsOn": ["^build"],
-      "cache": false,
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.agents/install-roboto",
+        "$TURBO_ROOT$/.github/workflows/play-ci.yml"
+      ],
       "outputs": [],
-      "passThroughEnv": ["GITHUB_ACTIONS", "GITHUB_WORKSPACE"]
+      "env": ["GITHUB_ACTIONS"],
+      "passThroughEnv": ["GITHUB_WORKSPACE"]
     },
     "dev": {
       "cache": false,
