@@ -11,32 +11,37 @@
     "build": {
       "description": "Keep ^build so source-only workspace transit nodes propagate their file hashes without running build scripts.",
       "dependsOn": ["^build"],
-      "outputs": [".cloudflare/output/**", "dist/**"]
+      "outputs": [".cloudflare/output/**", "dist/**"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"]
     },
     "typegen": {
-      "outputs": ["worker-configuration.d.ts", ".react-router/types/**"]
+      "outputs": ["worker-configuration.d.ts", ".react-router/types/**"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"]
     },
     "transit": {
       "description": "Dependency hashes for tasks that must not wait on dependencies' runs.",
-      "dependsOn": ["^transit"]
+      "dependsOn": ["^transit"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"]
     },
     "test": {
       "description": "Reruns when a dependency changes (through transit) without waiting for its tests.",
       "dependsOn": ["transit"],
-      "outputs": []
+      "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"]
     },
     "test:integration": {
       "dependsOn": ["^test:integration"],
-      "outputs": []
+      "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.md"]
     },
     "@ks/application#test:integration": {
       "dependsOn": ["^test:integration"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/worker/play/cloudflare.config.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/worker/play/cloudflare.config.ts", "!**/*.md"],
       "outputs": []
     },
     "@ks/match-room#test:integration": {
       "dependsOn": ["^test:integration"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/worker/play/cloudflare.config.ts"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/worker/play/cloudflare.config.ts", "!**/*.md"],
       "outputs": []
     },
     "test:e2e": {
@@ -45,7 +50,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.agents/install-roboto",
-        "$TURBO_ROOT$/.github/workflows/play-ci.yml"
+        "$TURBO_ROOT$/.github/workflows/play-ci.yml",
+        "!**/*.md"
       ],
       "outputs": [],
       "env": ["GITHUB_ACTIONS"],
@@ -57,7 +63,8 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/.agents/install-roboto",
-        "$TURBO_ROOT$/.github/workflows/play-ci.yml"
+        "$TURBO_ROOT$/.github/workflows/play-ci.yml",
+        "!**/*.md"
       ],
       "outputs": [],
       "env": ["GITHUB_ACTIONS"],
