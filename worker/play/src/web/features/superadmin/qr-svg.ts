@@ -44,7 +44,9 @@ function encodeQr(text: string): ReadonlyArray<ReadonlyArray<boolean>> {
     if (best === null || penalty < best.penalty) best = { matrix, penalty }
   }
 
-  return best!.matrix.modules
+  if (!best) throw new Error('No QR mask evaluated')
+
+  return best.matrix.modules
 }
 
 type Version = Readonly<{ ecPerBlock: number; blocks: ReadonlyArray<readonly [count: number, data: number]> }>
@@ -182,7 +184,8 @@ function rsRemainder(data: ReadonlyArray<number>, divisor: ReadonlyArray<number>
   const result = divisor.map(() => 0)
 
   for (const b of data) {
-    const factor = b ^ result.shift()!
+    const factor = b ^ result[0]
+    result.shift()
     result.push(0)
 
     for (const [i, coefficient] of divisor.entries()) result[i] ^= gfMultiply(coefficient, factor)

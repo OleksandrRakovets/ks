@@ -137,6 +137,17 @@ export type SlotRecord = v.InferOutput<typeof SlotRecord>
 export type TournamentSnapshot = TournamentRecord &
   Readonly<{ participants: ReadonlyArray<ParticipantRecord>; matches: ReadonlyArray<SlotRecord> }>
 
+export function participantRecord(
+  { tournamentId, participants }: TournamentSnapshot,
+  participantId: TournamentParticipantId,
+): ParticipantRecord {
+  const participant = participants.find((candidate) => candidate.participantId === participantId)
+
+  if (!participant) throw new Error(`Missing participant ${participantId} in ${tournamentId}`)
+
+  return participant
+}
+
 const json = v.parser(v.nullable(v.pipe(v.string(), v.parseJson())))
 
 export function tournamentFromRow({

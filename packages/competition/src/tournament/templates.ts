@@ -20,6 +20,15 @@ export function getBracketTemplate(key: BracketFormatKey): BracketTemplate {
   return template
 }
 
+/** Reads one slot, by its number, from a list that holds slot i + 1 at index i. */
+export function slotAt<Slot>(slots: ReadonlyArray<Slot>, slotNumber: number): Slot {
+  const slot = slots[slotNumber - 1]
+
+  if (slot === undefined) throw new InvalidBracketError(`Unknown slot ${slotNumber} of ${slots.length}`)
+
+  return slot
+}
+
 export function listBracketTemplates(): ReadonlyArray<BracketTemplate> {
   return templates
 }
@@ -55,6 +64,14 @@ function build(
 
   for (let step = 2; step <= half; step *= 2) firstSeeds = firstSeeds.flatMap((seed) => [seed, seed + step])
 
+  function crossover(index: number): SlotDestination {
+    const slot = crossovers[index]
+
+    if (slot === undefined) throw new InvalidBracketError(`Missing crossover ${index} for ${key}`)
+
+    return { kind: 'slot', slot, side: 'B' }
+  }
+
   function round(
     section: BracketSection,
     roundKey: BracketRoundKey,
@@ -70,7 +87,9 @@ function build(
       const slot = { ...fields, slotNumber, positionInRound: i + 1, winnerTo: win(i), loserTo: lose(i) }
 
       if (roundKey === 'R1') {
-        const seed = firstSeeds[i]!
+        const seed = firstSeeds[i]
+
+        if (seed === undefined) throw new InvalidBracketError(`Missing first-round seed ${i} for ${key}`)
         slots.push({ ...slot, initialSeeds: [seed, size + 1 - seed] })
       } else slots.push(slot)
     }
@@ -107,7 +126,7 @@ function build(
       'lower',
       'LB2',
       count,
-      (i) => (second ? paired(next + count / 2, i) : { kind: 'slot', slot: crossovers[i]!, side: 'B' }),
+      (i) => (second ? paired(next + count / 2, i) : crossover(i)),
       () => place(half + 1, size - count),
     )
 
@@ -129,13 +148,7 @@ function build(
         (i) => ({ kind: 'slot', slot: lb4 + i, side: 'A' }),
         () => place(half - count / 2 + 1, half),
       )
-      round(
-        'lower',
-        'LB4',
-        count / 2,
-        (i) => ({ kind: 'slot', slot: crossovers[i]!, side: 'B' }),
-        () => place(count + 1, half - count / 2),
-      )
+      round('lower', 'LB4', count / 2, crossover, () => place(count + 1, half - count / 2))
     }
   }
 

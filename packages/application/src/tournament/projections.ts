@@ -3,6 +3,7 @@ import { canChangeSlotOutcome, decideTournamentCommand } from '@ks/competition'
 import {
   evaluateTournament,
   getBracketTemplate,
+  slotAt,
   slotCriticalDepth,
   sortReadySlotsForDispatch,
 } from '@ks/competition/definitions'
@@ -10,13 +11,16 @@ import { type BySeatNumber, type MatchId, opponentOf, type Seat, type Tournament
 import type { SupportedLocale } from '@ks/i18n'
 
 import { type LiveScore, projectPublicTournament } from './public-projection'
-import type { SlotRecord, TournamentSnapshot } from './storage/records'
+import { participantRecord, type SlotRecord, type TournamentSnapshot } from './storage/records'
 
 export function targets(tournament: TournamentSnapshot, slotNumber: number, row?: SlotRecord) {
-  const round = getBracketTemplate(tournament.bracketFormat).slots[slotNumber - 1]!.roundKey
+  const round = slotAt(getBracketTemplate(tournament.bracketFormat).slots, slotNumber).roundKey
+  const matchTargetFrames = row?.targetFramesOverride ?? tournament.roundTargets[round]
+
+  if (matchTargetFrames === undefined) throw new Error(`Missing ${round} target in ${tournament.tournamentId}`)
 
   return {
-    matchTargetFrames: row?.targetFramesOverride ?? tournament.roundTargets[round]!,
+    matchTargetFrames,
     frameTargetPointsBySeat: row?.frameTargetsOverride ?? {
       A: tournament.defaultFrameTargetPoints,
       B: tournament.defaultFrameTargetPoints,
@@ -26,10 +30,10 @@ export function targets(tournament: TournamentSnapshot, slotNumber: number, row?
 
 /** The frame score a slot row holds, whether still being played or already a result. */
 export function savedScore(row: SlotRecord | undefined) {
-  if (!row || row.framesWonA === null) return null
+  if (!row || row.framesWonA === null || row.framesWonB === null) return null
 
   return {
-    framesWonBySeat: { A: row.framesWonA, B: row.framesWonB! },
+    framesWonBySeat: { A: row.framesWonA, B: row.framesWonB },
     manualFrames: row.manualFrames,
   } as const
 }
@@ -40,7 +44,7 @@ export function projectTournament(
   now: number,
   scores: ReadonlyMap<MatchId, LiveScore>,
 ) {
-  const { matches, participants, ...metadata } = tournament
+  const { matches, ...metadata } = tournament
   const evaluated = evaluateTournament(tournament)
   const view = projectPublicTournament(tournament, evaluated, locale, scores)
 
@@ -52,6 +56,7 @@ export function projectTournament(
         )
       : []
 
+  const bracketSlots = evaluated.bracket?.slots ?? []
   const lastFinishedAt = new Map<TournamentParticipantId, number>()
 
   const slots = view.slots.map((slot) => {
@@ -67,11 +72,11 @@ export function projectTournament(
     }
 
     const effectiveTargets = targets(tournament, slotNumber, row)
-    const play = evaluated.slots[slotNumber - 1]!
+    const play = slotAt(evaluated.slots, slotNumber)
     const score = savedScore(row)
 
     return {
-      ...evaluated.bracket!.slots[slotNumber - 1]!,
+      ...slotAt(bracketSlots, slotNumber),
       ...slot,
       effectiveTargets,
       // Unlike framesWonBySeat, never the Live Match's own score: what the organizer saved.
@@ -102,11 +107,11 @@ export function projectTournament(
     startedAt === null
       ? []
       : readySlotNumbers.map((slotNumber) => {
-          const slot = slots[slotNumber - 1]!
+          const slot = slotAt(slots, slotNumber)
 
           const unblocksWaitingSlot = [slot.winnerTo, slot.loserTo].some((to) => {
             if (to.kind !== 'slot') return false
-            const next = slots[to.slot - 1]!
+            const next = slotAt(slots, to.slot)
 
             return next.status === 'waiting' && next.sides[opponentOf(to.side)].kind !== 'pending'
           })
@@ -133,14 +138,13 @@ export function projectTournament(
     ...metadata,
     ...view,
     participants: view.participants.map(
-      (participant, index) => ({ ...participants[index]!, ...participant }) as const,
+      (participant) =>
+        ({ ...participantRecord(tournament, participant.participantId), ...participant }) as const,
     ),
     slots,
     dispatchQueue,
     standings: view.standings.map((standing) => {
-      const { displayName, memberNames } = participants.find(
-        (participant) => participant.participantId === standing.participantId,
-      )!
+      const { displayName, memberNames } = participantRecord(tournament, standing.participantId)
 
       return { ...standing, displayName, memberNames } as const
     }),

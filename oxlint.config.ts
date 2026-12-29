@@ -122,8 +122,6 @@ export default defineConfig({
     'unicorn/catch-error-name': 'off',
     // Undecided: BIL-205.
     '@nkzw/no-instanceof': 'off',
-    // Tournament code still relies on indexed assertions: BIL-206.
-    'typescript/no-non-null-assertion': 'off',
     // XState typing still needs narrowing casts, each with a SAFETY comment.
     'typescript/no-unsafe-type-assertion': 'off',
   },

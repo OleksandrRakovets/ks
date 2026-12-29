@@ -3,6 +3,7 @@ import {
   type EvaluatedTournament,
   getBracketTemplate,
   type MatchScoreProjection,
+  slotAt,
 } from '@ks/competition/definitions'
 import type { MatchId, NonNegativeInteger } from '@ks/core'
 import { registry } from '@ks/gameplay/definitions'
@@ -45,7 +46,7 @@ export function projectPublicTournament(
   const template = getBracketTemplate(bracketFormat)
 
   const slots = (evaluated.bracket?.slots ?? []).map(({ slotNumber, roundKey, status, sides, winnerSide }) => {
-    const { winnerTo, loserTo } = template.slots[slotNumber - 1]!
+    const { winnerTo, loserTo } = slotAt(template.slots, slotNumber)
     const row = tournament.matches.find((match) => match.slotNumber === slotNumber)
     const liveMatchId = row?.liveMatchId ?? null
     const live = liveMatchId !== null ? scores.get(liveMatchId) : undefined
@@ -68,8 +69,8 @@ export function projectPublicTournament(
       tableLabel: row?.tableLabel ?? null,
       resultSource: row?.resultSource ?? null,
       framesWonBySeat:
-        saved && saved.framesWonA !== null
-          ? ({ A: saved.framesWonA, B: saved.framesWonB! } as const)
+        saved && saved.framesWonA !== null && saved.framesWonB !== null
+          ? ({ A: saved.framesWonA, B: saved.framesWonB } as const)
           : (liveScore?.framesWonBySeat ?? null),
       manualFrames: saved?.manualFrames ?? null,
       // With no result, a start time alone means play scored only in the console.

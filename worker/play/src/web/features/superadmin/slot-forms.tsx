@@ -305,11 +305,11 @@ export function ManualResultForm({
 
 /** Names the play a form was opened for, so a stale one cannot touch a later start of the slot. */
 export function PlayFields({ slot }: { slot: OrganizerSlot }) {
-  return slot.liveMatchId === null ? (
-    <input type="hidden" name="consoleStartedAt" value={slot.startedAt!} />
-  ) : (
-    <input type="hidden" name="liveMatchId" value={slot.liveMatchId} />
-  )
+  if (slot.liveMatchId !== null) return <input type="hidden" name="liveMatchId" value={slot.liveMatchId} />
+
+  if (slot.startedAt === null) throw new Error(`Slot ${slot.slotNumber} has no play to name`)
+
+  return <input type="hidden" name="consoleStartedAt" value={slot.startedAt} />
 }
 
 export function useCloseOnSuccess(state: string, data: { ok: boolean } | undefined, close: () => void) {

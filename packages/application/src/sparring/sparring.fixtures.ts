@@ -122,7 +122,7 @@ export const transfer: MatchRoomArchiveTransfer = {
     status: 'finished',
     winnerSeat: 'A',
     framesWonBySeat: { A: 1, B: 0 },
-    frames: [{ ...state.frames[0]!, winnerSeat: 'A' }],
+    frames: state.frames.map((frame) => ({ ...frame, winnerSeat: 'A' })),
   },
   gameResult: null,
 }

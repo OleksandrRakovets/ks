@@ -94,7 +94,11 @@ export function currentRound(
   const playing = ordered.find((round) => phases(round).some((p) => p === 'live' || p === 'ready'))
   const waiting = ordered.find((round) => phases(round).includes('waiting'))
 
-  return playing ?? waiting ?? ordered.at(-1)!
+  const final = ordered.at(-1)
+
+  if (!final) throw new Error('Bracket template without rounds')
+
+  return playing ?? waiting ?? final
 }
 
 /** A participant's own page in a tournament, under the tournament's localized base path. */
@@ -185,7 +189,14 @@ export type SheetLayout = Readonly<{
   height: number
   /** Top-left corner of each slot's block, which starts with its number line. */
   boxes: ReadonlyMap<number, Readonly<{ x: number; y: number }>>
-  columns: ReadonlyArray<Readonly<{ roundKey: BracketRoundKey; section: BracketSection; x: number }>>
+  columns: ReadonlyArray<
+    Readonly<{
+      roundKey: BracketRoundKey
+      section: BracketSection
+      slotNumbers: ReadonlyArray<number>
+      x: number
+    }>
+  >
   edges: ReadonlyArray<Readonly<{ from: number; to: number }>>
 }>
 
@@ -212,6 +223,14 @@ export function sheetLayout(template: Pick<BracketTemplateView, 'rounds' | 'slot
   const edges: Array<{ from: number; to: number }> = []
   const rounds = [...template.rounds].sort((a, b) => a.roundOrder - b.roundOrder)
 
+  const placeOf = (slotNumber: number) => {
+    const place = grid.get(slotNumber)
+
+    if (!place) throw new Error(`Slot ${slotNumber} is not on the sheet yet`)
+
+    return place
+  }
+
   for (const round of rounds)
     for (const [index, n] of round.slotNumbers.entries()) {
       const all = feeders.get(n) ?? []
@@ -223,7 +242,7 @@ export function sheetLayout(template: Pick<BracketTemplateView, 'rounds' | 'slot
         continue
       }
 
-      const placed = drawn.map((f) => grid.get(f)!)
+      const placed = drawn.map(placeOf)
       const columns = placed.map((p) => p.column)
 
       grid.set(n, {
@@ -249,8 +268,17 @@ export function sheetLayout(template: Pick<BracketTemplateView, 'rounds' | 'slot
     columns: rounds.map((r) => ({
       roundKey: r.roundKey,
       section: r.section,
-      x: x(grid.get(r.slotNumbers[0])!.column),
+      slotNumbers: r.slotNumbers,
+      x: x(placeOf(r.slotNumbers[0]).column),
     })),
     edges,
   }
+}
+
+export function sheetBox({ boxes }: Pick<SheetLayout, 'boxes'>, slotNumber: number) {
+  const box = boxes.get(slotNumber)
+
+  if (!box) throw new Error(`Slot ${slotNumber} is not on the sheet`)
+
+  return box
 }

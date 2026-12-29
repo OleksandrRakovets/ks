@@ -188,7 +188,7 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
       const seeds = [...(current.tournament.drawSeeds ?? [])]
 
       if (a > seeds.length || b > seeds.length) throw new InvalidFormError('Invalid seed')
-      ;[seeds[a - 1], seeds[b - 1]] = [seeds[b - 1]!, seeds[a - 1]!]
+      ;[seeds[a - 1], seeds[b - 1]] = [seeds[b - 1], seeds[a - 1]]
 
       return outcome(await tournaments.setManualDraw(id, seeds))
     }
