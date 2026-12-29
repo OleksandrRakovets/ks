@@ -47,7 +47,7 @@ _Avoid_: Negative pots
 ## Tournament
 
 **Tournament Participant**:
-A player in a singles tournament or a pair in a pairs tournament. A Tournament Participant differs from a Match's participants: one pair is a single Tournament Participant made of two match participants. Code keeps the Tournament prefix, as in `TournamentParticipantId`.
+A player in a singles tournament or a pair in a pairs tournament. A pair plays each Match as one Match participant in one seat, named by the pair's label; its two players are not separate Match participants. Code keeps the Tournament prefix, as in `TournamentParticipantId`.
 _Avoid_: Entrant, which is reserved for a future application and approval flow; Contestant
 
 **Slot Side**:
