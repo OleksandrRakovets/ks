@@ -28,6 +28,19 @@ import {
 
 const times = { startedAt: v.nullable(UnixEpochMilliseconds), endedAt: v.nullable(UnixEpochMilliseconds) }
 
+/**
+ * A tournament row as storage may hold it. The check rejects field combinations no workflow writes,
+ * so a corrupt or hand-edited row fails at the read instead of misleading a projection. Read it one
+ * conjunct at a time:
+ *
+ * 1. Every round of the bracket format has a target, so a format change cannot leave a round
+ *    without one.
+ * 2. Once play has started (active or finished), the draw exists. Before play it may be absent.
+ * 3. A start time exists exactly when play has started.
+ * 4. An end time exists exactly when the tournament is finished.
+ * 5. Long pyramid is one frame scored in points: it needs a rack rollover rule, and every round's
+ *    target is one frame.
+ */
 export const TournamentRecord = v.pipe(
   v.strictObject({
     tournamentId: TournamentId,

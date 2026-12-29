@@ -54,7 +54,7 @@ function RegistrationParticipant({
   entrantId: TournamentEntrantId
 }) {
   const t = useTranslator()
-  useLiveRegistration(tournament)
+  useLiveRegistration(tournament.tournamentId, tournament.revision)
   // The loader only renders entrants of this tournament.
   const entrant = tournament.entrants.find((e) => e.entrantId === entrantId)!
 

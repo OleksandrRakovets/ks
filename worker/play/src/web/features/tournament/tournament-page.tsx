@@ -38,7 +38,7 @@ export function TournamentPage({
 
 /** A single list needs no navigation. */
 function RegistrationPage({ tournament }: { tournament: PublicRegistrationView }) {
-  useLiveRegistration(tournament)
+  useLiveRegistration(tournament.tournamentId, tournament.revision)
   const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
 
   return (
