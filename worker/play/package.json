@@ -36,7 +36,9 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "^6.4.0",
     "cf": "catalog:",
+    "oxc-transform-react": "^0.164.0",
     "tailwindcss": "catalog:",
     "vite": "catalog:"
   }

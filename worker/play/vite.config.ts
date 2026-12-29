@@ -1,6 +1,7 @@
 import { cloudflare, type PluginConfig } from '@cloudflare/vite-plugin'
 import { reactRouter } from '@react-router/dev/vite'
 import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 /** Logged by the bypass in src/web/features/access-gate/superadmin-access.ts; its presence in emitted code means the branch survived. */
@@ -29,6 +30,9 @@ export default defineConfig(({ command }) => ({
   plugins: [
     cloudflare(cloudflareOptions),
     tailwindcss(),
+    // Only for React Compiler (oxc-transform-react). reactRouter() owns JSX and Fast Refresh; excluding every file from
+    // this plugin's refresh keeps a second Refresh runtime out of dev modules, which would break hydration.
+    react({ compiler: true, refreshExclude: /./ }),
     reactRouter(),
     {
       // Fails any build, whatever NODE_ENV or mode, whose emitted code kept the dev-server-only bypass.
