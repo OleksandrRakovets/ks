@@ -55,7 +55,7 @@ export function BracketSheet({
   const camera = useRef<BracketCamera>(null)
   const location = useLocation()
   const navigate = useNavigate()
-  const drawn = useMemo(() => new Set(layout.edges.map((e) => `${e.from}>${e.to}`)), [layout])
+  const drawn = new Set(layout.edges.map((e) => `${e.from}>${e.to}`))
   const columns = [...layout.columns].sort((a, b) => a.x - b.x)
 
   // True only while hydrating server HTML: a sheet mounted on the client places itself in the camera.

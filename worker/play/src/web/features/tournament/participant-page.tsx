@@ -1,7 +1,7 @@
 import type { PublicDrawnView, PublicRegistrationView, PublicTournamentView } from '@ks/application'
 import { opponentOf, type Seat, type TournamentParticipantId } from '@ks/core'
 import { keys } from '@ks/i18n'
-import { type ReactNode, useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import * as v from 'valibot'
 
@@ -84,10 +84,7 @@ function DrawnParticipant({
   const slots = useLiveSlots(tournament, 'revision')
   const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
 
-  const participants = useMemo(
-    () => new Map(tournament.participants.map((e) => [e.participantId, e])),
-    [tournament.participants],
-  )
+  const participants = new Map(tournament.participants.map((e) => [e.participantId, e]))
 
   // The loader only renders participants of this tournament.
   const participant = participants.get(participantId)!

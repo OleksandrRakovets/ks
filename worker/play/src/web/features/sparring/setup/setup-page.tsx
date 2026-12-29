@@ -1,6 +1,6 @@
 import type { Seat } from '@ks/core'
 import { keys } from '@ks/i18n'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Form, useNavigation } from 'react-router'
 
 import { Page } from '@/components/page'
@@ -47,15 +47,8 @@ export function SparringSetupPage(props: {
   const canShowSettings =
     normalizedSeatAName !== null && normalizedSeatBName !== null && normalizedSeatAName !== normalizedSeatBName
 
-  const suggestionsA = useMemo(
-    () => recentPlayerSuggestions(recentPlayers, seatBName),
-    [recentPlayers, seatBName],
-  )
-
-  const suggestionsB = useMemo(
-    () => recentPlayerSuggestions(recentPlayers, seatAName),
-    [recentPlayers, seatAName],
-  )
+  const suggestionsA = recentPlayerSuggestions(recentPlayers, seatBName)
+  const suggestionsB = recentPlayerSuggestions(recentPlayers, seatAName)
 
   function handleSubmit() {
     if (!canShowSettings || !hasValidInputs || firstBreakerSeat === null) return

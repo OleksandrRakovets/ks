@@ -1,6 +1,6 @@
 import type { TournamentView } from '@ks/application'
 import { registry } from '@ks/gameplay/definitions'
-import { Fragment, useCallback, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
@@ -355,7 +355,7 @@ function AllMatchesPanel({
 }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [editing, setEditing] = useState<number | null>(null)
-  const close = useCallback(() => setEditing(null), [])
+  const close = () => setEditing(null)
   const visible = tournament.slots.filter((s) => filter === 'all' || slotPhase(s) === filter)
 
   const filters: ReadonlyArray<readonly [Filter, string]> = [

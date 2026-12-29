@@ -1,6 +1,5 @@
 import type { PublicDrawnView, PublicRegistrationView, PublicTournamentView } from '@ks/application'
 import { keys } from '@ks/i18n'
-import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { BottomTabs } from '@/components/bottom-tabs'
@@ -59,10 +58,7 @@ function DrawnPage({
   const t = useTranslator()
   const slots = useLiveSlots(tournament, 'revision')
 
-  const participants = useMemo(
-    () => new Map(tournament.participants.map((e) => [e.participantId, e])),
-    [tournament.participants],
-  )
+  const participants = new Map(tournament.participants.map((e) => [e.participantId, e]))
 
   const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
   const navigate = useNavigate()
