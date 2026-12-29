@@ -6,7 +6,7 @@ import {
   slotCriticalDepth,
   sortReadySlotsForDispatch,
 } from '@ks/competition/definitions'
-import { type MatchId, opponentOf, type TournamentParticipantId } from '@ks/core'
+import { type BySeatNumber, type MatchId, opponentOf, type Seat, type TournamentParticipantId } from '@ks/core'
 import type { SupportedLocale } from '@ks/i18n'
 
 import { type LiveScore, projectPublicTournament } from './public-projection'
@@ -95,32 +95,39 @@ export function projectTournament(
     } as const
   })
 
-  const dispatchQueue = readySlotNumbers.map((slotNumber) => {
-    const slot = slots[slotNumber - 1]!
+  const { startedAt } = tournament
 
-    const unblocksWaitingSlot = [slot.winnerTo, slot.loserTo].some((to) => {
-      if (to.kind !== 'slot') return false
-      const next = slots[to.slot - 1]!
+  // Only a started tournament has ready slots.
+  const dispatchQueue =
+    startedAt === null
+      ? []
+      : readySlotNumbers.map((slotNumber) => {
+          const slot = slots[slotNumber - 1]!
 
-      return next.status === 'waiting' && next.sides[opponentOf(to.side)].kind !== 'pending'
-    })
+          const unblocksWaitingSlot = [slot.winnerTo, slot.loserTo].some((to) => {
+            if (to.kind !== 'slot') return false
+            const next = slots[to.slot - 1]!
 
-    const waitStarts: Array<number> = []
+            return next.status === 'waiting' && next.sides[opponentOf(to.side)].kind !== 'pending'
+          })
 
-    for (const side of Object.values(slot.sides)) {
-      if (side.kind !== 'participant') continue
-      const waitingSince = lastFinishedAt.get(side.participantId) ?? tournament.startedAt
+          // A pair waits since its own last match ended. A bye is no match, so until a first one it waits from the start.
+          const waitedMs = (seat: Seat) => {
+            const side = slot.sides[seat]
+            const since = side.kind === 'participant' ? lastFinishedAt.get(side.participantId) : undefined
 
-      if (waitingSince !== null) waitStarts.push(waitingSince)
-    }
+            return Math.max(0, now - (since ?? startedAt))
+          }
 
-    return {
-      ...slot,
-      criticalDepth: slotCriticalDepth(tournament.bracketFormat, slotNumber),
-      unblocksWaitingSlot,
-      longestWaitMs: waitStarts.length ? Math.max(0, now - Math.min(...waitStarts)) : null,
-    } as const
-  })
+          const waitMsBySeat: BySeatNumber = { A: waitedMs('A'), B: waitedMs('B') }
+
+          return {
+            ...slot,
+            criticalDepth: slotCriticalDepth(tournament.bracketFormat, slotNumber),
+            unblocksWaitingSlot,
+            waitMsBySeat,
+          } as const
+        })
 
   return {
     ...metadata,
