@@ -11,9 +11,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const { tab } = params
   const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, localeFromContext(context))
 
-  // Until the draw only the entrant list is public; temporary, since Сітка opens once play starts.
-  if (tournament.status === 'registration' && tab !== 'participants')
-    return redirect(`${base}participants/`)
+  // Until the draw only the entrant list is public, and no other URL may hint at the provisional
+  // format. Temporary, since Сітка opens once play starts.
+  if (tournament.status === 'registration' && tab !== 'participants') return redirect(`${base}participants/`)
 
   if (tab !== undefined && tab !== 'schedule' && tab !== 'participants')
     throw new Response('Unknown tournament page', { status: 404 })

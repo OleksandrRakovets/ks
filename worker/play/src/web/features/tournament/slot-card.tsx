@@ -1,4 +1,4 @@
-import type { PublicTournamentView } from '@ks/application'
+import type { PublicDrawnView } from '@ks/application'
 import type { Seat, TournamentEntrantId } from '@ks/core'
 import type { GameKey } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
@@ -18,7 +18,7 @@ import {
 } from '@/features/tournament/presentation'
 import { useRootLocale, useTranslator } from '@/root'
 
-export type Entrant = PublicTournamentView['entrants'][number]
+export type Entrant = PublicDrawnView['entrants'][number]
 
 export type SlotCardContext = Readonly<{
   gameKey: GameKey

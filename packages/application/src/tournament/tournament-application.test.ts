@@ -30,7 +30,7 @@ test('the public read carries no organizer-only fields', async () => {
   await start(2)
   const result = await app.readPublicTournament(tournamentId, 'en')
 
-  if (!result.ok) throw new Error(result.reason)
+  if (!result.ok || result.tournament.status === 'registration') throw new Error('Expected a drawn read')
   const { tournament } = result
   expect(tournament.slots[1]?.liveScore).not.toBeNull()
 
@@ -57,21 +57,40 @@ test('a published registration shows only its entrants and keeps draft edits unt
     expect((await app.publishRegistration(tournamentId)).ok).toBe(true)
     expect(await app.publishRegistration(tournamentId)).toEqual({ ok: false, reason: 'invalid-status' })
 
-    // Entrants and the provisional format stay editable: a duplicate name gets past the status check.
-    expect(await app.addEntrant(tournamentId, { memberNames: ['Petro Player1'] })).toEqual({
-      ok: false,
-      reason: 'duplicate-display-name',
-    })
-    expect((await app.updateTournamentSettings(tournamentId, { bracketFormat: '8-4' })).ok).toBe(true)
-    expect((await app.updateTournamentSettings(tournamentId, { bracketFormat: 's8' })).ok).toBe(true)
+    // Entrants and the provisional format stay editable.
+    expect((await app.addEntrant(tournamentId, { memberNames: ['Petro Newcomer'] })).ok).toBe(true)
+    expect((await app.updateTournamentSettings(tournamentId, { bracketFormat: '16-8' })).ok).toBe(true)
 
-    // A prepared draw stays private until play starts.
+    // Neither the provisional format nor a prepared draw leaves the server.
     expect((await app.generateDraw(tournamentId, { mode: 'manual' })).ok).toBe(true)
-    const result = await app.readPublicTournament(tournamentId, 'en')
+    const names = [...Array.from({ length: 8 }, (_, i) => `Player${i + 1}`), 'Newcomer']
+    const view = { tournamentId, title: 'Cup', gameKey: 'free-pyramid', gameTitle: 'Free Pyramid' } as const
 
-    if (!result.ok) throw new Error(result.reason)
-    expect(result.tournament).toMatchObject({ status: 'registration', slots: [], readySlotNumbers: [] })
-    expect(result.tournament.entrants.map((e) => e.seed)).toEqual(Array.from({ length: 8 }, () => null))
+    expect(await app.readPublicTournament(tournamentId, 'en')).toEqual({
+      ok: true,
+      tournament: {
+        ...view,
+        status: 'registration',
+        revision: 0,
+        entrantMode: 'singles',
+        entrants: names.map((displayName, i) => ({
+          entrantId: expect.any(String),
+          displayName,
+          memberNames: [i < 8 ? `Ivan ${displayName}` : `Petro ${displayName}`],
+        })),
+      },
+    })
+    expect(await app.listPublicTournaments('en')).toEqual([
+      {
+        ...view,
+        status: 'registration',
+        entrantMode: 'singles',
+        createdAt: expect.any(Number),
+        startedAt: null,
+        endedAt: null,
+        entrantCount: 9,
+      },
+    ])
     expect(await app.recordManualSlotResult(tournamentId, 1, win)).toEqual({
       ok: false,
       reason: 'invalid-status',
@@ -345,7 +364,10 @@ async function setup(
       return true
     },
     removeEntrant: unused,
-    list: unused,
+    list: async (includeDrafts) =>
+      includeDrafts || snapshot.status !== 'draft'
+        ? [{ ...snapshot, entrantCount: snapshot.entrants.length }]
+        : [],
     delete: unused,
     saveSlot: async (before, row, status, endedAt) => {
       if (before.revision !== snapshot.revision) return false

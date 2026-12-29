@@ -1,12 +1,12 @@
-import type { PublicTournamentView } from '@ks/application'
+import type { PublicDrawnView, PublicTournamentView } from '@ks/application'
 import type { Seat, TournamentEntrantId } from '@ks/core'
 import { keys } from '@ks/i18n'
 
-export type TournamentSlot = PublicTournamentView['slots'][number]
+export type TournamentSlot = PublicDrawnView['slots'][number]
 
 export type SlotSide = TournamentSlot['sides']['A']
 
-export type BracketTemplateView = PublicTournamentView['template']
+export type BracketTemplateView = PublicDrawnView['template']
 
 export type SlotPhase = 'live' | 'ready' | 'completed' | 'waiting' | 'bye'
 
@@ -33,7 +33,7 @@ export function statusBadge(status: PublicTournamentView['status']) {
  * Single elimination formats show the draw size; double elimination shows draw and playoff sizes,
  * with an en dash like place ranges.
  */
-export function formatLabel(format: PublicTournamentView['bracketFormat']): string {
+export function formatLabel(format: PublicDrawnView['bracketFormat']): string {
   return format.startsWith('s') ? format.slice(1) : format.replace('-', '–')
 }
 

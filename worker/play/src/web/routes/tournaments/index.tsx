@@ -1,4 +1,4 @@
-import type { TournamentListEntry } from '@ks/application'
+import type { PublicTournamentListEntry } from '@ks/application'
 import { keys } from '@ks/i18n'
 import { Link, useLoaderData } from 'react-router'
 
@@ -25,7 +25,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 }
 
-type Entry = TournamentListEntry & { readonly startedLabel: string | null }
+type Entry = PublicTournamentListEntry & { readonly startedLabel: string | null }
 
 export default function TournamentsRoute() {
   const { tournaments } = useLoaderData<typeof loader>()
@@ -59,7 +59,7 @@ function TournamentRow({ tournament }: { tournament: Entry }) {
   const t = useTranslator()
   const locale = useRootLocale()
   const badge = statusBadge(tournament.status)
-  // The format can still change until the draw, and only the entrant list is public.
+  // Until the draw only the entrant list is public.
   const registration = tournament.status === 'registration'
 
   return (
@@ -78,7 +78,7 @@ function TournamentRow({ tournament }: { tournament: Entry }) {
       </div>
       <p className="flex flex-wrap gap-x-2 text-muted-foreground">
         <span>{tournament.gameTitle}</span>
-        {registration ? null : (
+        {tournament.status === 'registration' ? null : (
           <>
             <span aria-hidden>·</span>
             <span className="font-semibold text-foreground tabular-nums">

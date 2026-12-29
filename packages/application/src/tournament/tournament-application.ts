@@ -31,6 +31,7 @@ import {
   defaultEntrantDisplayName,
   EntrantDisplayName,
   GenerateTournamentDrawInput,
+  type PublicTournamentListEntry,
   type PublicTournamentView,
   RecordManualSlotResultInput,
   type RoundTargets,
@@ -42,7 +43,7 @@ import {
   UpdateTournamentSettingsInput,
 } from './contract'
 import { projectTournament, targets } from './projections'
-import { type LiveScore, projectPublicTournament } from './public-projection'
+import { type LiveScore, projectPublicRegistration, projectPublicTournament } from './public-projection'
 import type { SlotRecord, TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
 
@@ -104,6 +105,17 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
           entrantCount,
         }) as const,
     )
+  }
+
+  async function listPublic(locale: SupportedLocale): Promise<ReadonlyArray<PublicTournamentListEntry>> {
+    const entries = await list(locale, false)
+
+    return entries.map(({ bracketFormat, status, ...entry }) => {
+      if (status === 'draft') throw new Error(`Draft ${entry.tournamentId} in the public list`)
+
+      // The format can still change until the draw.
+      return status === 'registration' ? { ...entry, status } : { ...entry, status, bracketFormat }
+    })
   }
 
   async function saveEntrant(
@@ -640,22 +652,25 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
     readTournamentHead: (tournamentId: TournamentId) => store.readHead(tournamentId),
 
     listAdminTournaments: (locale: SupportedLocale) => list(locale, true),
-    listPublicTournaments: (locale: SupportedLocale) => list(locale, false),
+    listPublicTournaments: listPublic,
 
     async readPublicTournament(tournamentId: TournamentId, locale: SupportedLocale) {
       const snapshot = await store.find(tournamentId)
 
       if (!snapshot || snapshot.status === 'draft') return missing
-      // A draw prepared during registration stays private until play starts.
-      const visible = snapshot.status === 'registration' ? { ...snapshot, drawSeeds: null } : snapshot
-      const scores = await liveScores(visible)
 
-      const tournament: PublicTournamentView = projectPublicTournament(
-        visible,
-        evaluateTournament(visible),
-        locale,
-        scores,
-      )
+      if (snapshot.status === 'registration') {
+        const tournament: PublicTournamentView = projectPublicRegistration(snapshot, locale)
+
+        return { ...ok, tournament } as const
+      }
+
+      const scores = await liveScores(snapshot)
+
+      const tournament: PublicTournamentView = {
+        ...projectPublicTournament(snapshot, evaluateTournament(snapshot), locale, scores),
+        status: snapshot.status,
+      }
 
       return { ...ok, tournament } as const
     },
