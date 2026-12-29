@@ -7,7 +7,6 @@ import * as v from 'valibot'
 
 import { Page } from '@/components/page'
 import { cn } from '@/components/ui/utils'
-import { matchUrl } from '@/features/sparring/urls'
 import { useLiveSlots } from '@/features/tournament/live-scores'
 import {
   entrantPath,
@@ -19,7 +18,7 @@ import {
   type SlotSide,
   type TournamentSlot,
 } from '@/features/tournament/presentation'
-import { type Entrant, scoreFor } from '@/features/tournament/slot-card'
+import { type Entrant, MatchLink, scoreFor } from '@/features/tournament/slot-card'
 import { localizedPath } from '@/i18n'
 import { useRootLocale, useTranslator } from '@/root'
 
@@ -91,10 +90,13 @@ export function ParticipantPage({
       {details.length ? <p className="-mt-4 text-muted-foreground">{details.join(' · ')}</p> : null}
 
       {path.open && path.seat ? (
-        <>
-          <Current slot={path.open} seat={path.seat} context={context} queue={tournament.readySlotNumbers} />
+        <section className="flex flex-col gap-3">
+          {slotPhase(path.open) === 'live' ? null : (
+            <h2 className="text-xl font-semibold">{t(keys.tournament.participant.nextMatch)}</h2>
+          )}
+          <Current slot={path.open} seat={path.seat} context={context} />
           <Branches slot={path.open} context={context} />
-        </>
+        </section>
       ) : standing ? (
         <p className="rounded-xl border border-border bg-card p-4 text-xl font-semibold">
           {t(keys.tournament.place, { place: placeLabel(standing.place) })}
@@ -128,24 +130,13 @@ type Context = Readonly<{
 }>
 
 /** The match being played now, or the next one with everyone who can still become the opponent. */
-function Current({
-  slot,
-  seat,
-  context,
-  queue,
-}: {
-  slot: TournamentSlot
-  seat: Seat
-  context: Context
-  queue: ReadonlyArray<number>
-}) {
+function Current({ slot, seat, context }: { slot: TournamentSlot; seat: Seat; context: Context }) {
   const t = useTranslator()
   const phase = slotPhase(slot)
   const mine = seat
   const theirs = opponentOf(seat)
   const other = slot.sides[theirs]
   const scores = phase === 'live' ? scoreFor(slot, phase, context.gameKey) : null
-  const position = queue.indexOf(slot.slotNumber)
 
   return (
     <section
@@ -154,18 +145,16 @@ function Current({
         phase === 'live' && 'border-primary ring-1 ring-primary',
       )}
     >
-      <p className={cn('font-semibold', phase === 'live' ? 'text-primary' : 'text-muted-foreground')}>
-        {phase !== 'live'
-          ? t(keys.tournament.participant.nextMatch)
-          : slot.tableLabel === null
+      {phase === 'live' ? (
+        <p className="font-semibold text-primary">
+          {slot.tableLabel === null
             ? t(keys.tournament.participant.playingNow)
             : t(keys.tournament.participant.playingNowAt, {
                 table: t(keys.tournament.table, { table: slot.tableLabel }),
               })}
-      </p>
-      <p className="text-muted-foreground">
-        <SlotLabel slot={slot} context={context} />
-      </p>
+        </p>
+      ) : null}
+      <LabelRow slot={slot} context={context} />
       <div className="text-xl leading-snug font-semibold text-balance">
         <Opponents side={other} context={context} against />
       </div>
@@ -185,11 +174,6 @@ function Current({
         </p>
       ) : null}
       {other.kind === 'pending' ? <SourceState side={other} context={context} /> : null}
-      {phase === 'ready' && position >= 0 ? (
-        <p className="text-muted-foreground">
-          {t(keys.tournament.participant.queue, { position: position + 1 })}
-        </p>
-      ) : null}
     </section>
   )
 }
@@ -243,7 +227,7 @@ function Branches({ slot, context }: { slot: TournamentSlot; context: Context })
   )
 }
 
-/** A finished match or bye, from this entrant's side, with manual results' frames and caption. */
+/** A finished match or bye, from this entrant's side, with manual results' frames. */
 function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
   const t = useTranslator()
 
@@ -259,12 +243,9 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
 
   return (
     <li className="flex flex-col gap-1 border-b border-divider py-3 first:border-t">
+      <LabelRow slot={slot} context={context} />
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
         <span className="min-w-0">
-          <span className="text-muted-foreground">
-            <SlotLabel slot={slot} context={context} />
-          </span>
-          <br />
           {bye ? (
             <span className="text-muted-foreground italic">{t(keys.tournament.byeSide)}</span>
           ) : (
@@ -292,42 +273,32 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
           )}
         </span>
       </div>
-      {slot.resultSource === 'manual' ? (
-        <div className="text-muted-foreground">
-          {/* Long pyramid's one frame of points is the score above. */}
-          {!context.longPyramid && slot.manualFrames !== null && slot.manualFrames.length > 0 ? (
-            <p className="tabular-nums">
-              {t(keys.tournament.participant.frames, {
-                score: slot.manualFrames.map((frame) => `${frame[mine]}:${frame[theirs]}`).join(' · '),
-              })}
-            </p>
-          ) : null}
-          <p>{t(keys.tournament.manualCaption)}</p>
-        </div>
+      {/* Long pyramid's one frame of points is the score above. */}
+      {slot.resultSource === 'manual' &&
+      !context.longPyramid &&
+      slot.manualFrames !== null &&
+      slot.manualFrames.length > 0 ? (
+        <p className="text-muted-foreground tabular-nums">
+          {t(keys.tournament.participant.frames, {
+            score: slot.manualFrames.map((frame) => `${frame[mine]}:${frame[theirs]}`).join(' · '),
+          })}
+        </p>
       ) : null}
     </li>
   )
 }
 
-/** Round and slot number; the number opens the Live Match when there is one. */
-function SlotLabel({ slot, context }: { slot: TournamentSlot; context: Context }) {
+/** Round and slot number, and the pill that opens the Live Match when there is one. */
+function LabelRow({ slot, context }: { slot: TournamentSlot; context: Context }) {
   const t = useTranslator()
-  const locale = useRootLocale()
-  const round = t(keys.tournament.rounds[slot.roundKey])
-
-  if (slot.liveMatchId === null || (slotPhase(slot) !== 'live' && slot.resultSource !== 'live'))
-    return `${round} · #${slot.slotNumber}`
 
   return (
-    <>
-      {round} ·{' '}
-      <Link
-        to={matchUrl(context.gameKey, slot.liveMatchId, locale)}
-        className="underline underline-offset-4 outline-none hover:text-foreground focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        #{slot.slotNumber}
-      </Link>
-    </>
+    <p className="flex items-center justify-between gap-3 text-muted-foreground">
+      <span className="min-w-0">
+        {t(keys.tournament.rounds[slot.roundKey])} · #{slot.slotNumber}
+      </span>
+      <MatchLink slot={slot} phase={slotPhase(slot)} gameKey={context.gameKey} className="py-0.5" />
+    </p>
   )
 }
 
@@ -414,11 +385,7 @@ function SourceState({ side, context }: { side: Extract<SlotSide, { kind: 'pendi
 
   if (phase !== 'live')
     return (
-      <p className="text-muted-foreground">
-        {phase === 'ready'
-          ? t(keys.tournament.participant.sourceReady, { source: name })
-          : t(keys.tournament.participant.sourceWaiting, { source: name })}
-      </p>
+      <p className="text-muted-foreground">{t(keys.tournament.participant.sourceWaiting, { source: name })}</p>
     )
 
   const table = source.tableLabel === null ? null : t(keys.tournament.table, { table: source.tableLabel })

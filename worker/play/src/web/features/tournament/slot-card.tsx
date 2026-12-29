@@ -190,7 +190,7 @@ function MatchLabel({ slot, phase }: { slot: TournamentSlot; phase: SlotPhase })
  * Opens the slot's Live Match: its score while played, its result once the match finished there.
  * Console play and manual results have no match to open.
  */
-function MatchLink({
+export function MatchLink({
   slot,
   phase,
   gameKey,
