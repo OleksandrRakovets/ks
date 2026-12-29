@@ -15,7 +15,12 @@ export async function discardMatch(
   if (!record || record.gameKey !== expectedGameKey || record.status === 'creating')
     return { ok: false, reason: 'unknown-match' }
 
-  if (record.status === 'discarded') return { ok: true }
+  if (record.status === 'discarded') {
+    // A finish that failed after discarding the room leaves its tournament slot linked.
+    await deps.onMatchDiscarded?.(matchId)
+
+    return { ok: true }
+  }
 
   if (record.status === 'finished') return { ok: false, reason: 'match-locked' }
 

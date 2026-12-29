@@ -2,6 +2,7 @@ import { BracketFormatKey, BracketRoundKey } from '@ks/competition/definitions'
 import {
   BySeatNumber,
   GameConfiguration,
+  Integer,
   MatchId,
   NonNegativeInteger,
   PositiveInteger,
@@ -215,21 +216,38 @@ export const ManualFrames = v.pipe(v.array(BySeatNumber), v.maxLength(50), v.rea
 
 export type ManualFrames = v.InferOutput<typeof ManualFrames>
 
-export const RecordManualSlotResultInput = v.pipe(
+/** -1 marks a forfeit; competition bounds the score by the match's frame target. */
+const FramesWon = v.pipe(Integer, v.minValue(-1))
+
+const scoreFields = {
+  framesWonA: FramesWon,
+  framesWonB: FramesWon,
+  manualFrames: v.exactOptional(ManualFrames),
+}
+
+/** Names the play the organizer saw: the Live Match, or the start time of a console-scored slot. */
+const seenPlayFields = {
+  liveMatchId: v.exactOptional(MatchId),
+  consoleStartedAt: v.exactOptional(UnixEpochMilliseconds),
+}
+
+export const SaveSlotScoreInput = v.pipe(v.strictObject({ ...scoreFields, ...seenPlayFields }), v.readonly())
+
+export type SaveSlotScoreInput = v.InferOutput<typeof SaveSlotScoreInput>
+
+export const FinishSlotInput = v.pipe(
   v.strictObject({
-    winnerSide: Seat,
-    framesWonA: NonNegativeInteger,
-    framesWonB: NonNegativeInteger,
-    manualFrames: v.exactOptional(ManualFrames),
-    liveMatchId: v.exactOptional(MatchId),
-    consoleStartedAt: v.exactOptional(UnixEpochMilliseconds),
-    tableLabel: v.exactOptional(v.nullable(TableLabel)),
+    ...seenPlayFields,
+    /** The saved score the organizer was shown; Finish records only that one. */
+    seenScore: v.exactOptional(v.pipe(v.strictObject(scoreFields), v.readonly())),
   }),
-  v.check(
-    (input) =>
-      (input.winnerSide === 'A' ? input.framesWonA > input.framesWonB : input.framesWonB > input.framesWonA) &&
-      (input.liveMatchId === undefined || input.consoleStartedAt === undefined),
-  ),
+  v.readonly(),
+)
+
+export type FinishSlotInput = v.InferOutput<typeof FinishSlotInput>
+
+export const RecordManualSlotResultInput = v.pipe(
+  v.strictObject({ ...scoreFields, tableLabel: v.exactOptional(v.nullable(TableLabel)) }),
   v.readonly(),
 )
 

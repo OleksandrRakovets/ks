@@ -7,6 +7,23 @@ import { cn } from '@/components/ui/utils'
 import { formatLabel } from '@/features/tournament/presentation'
 import { translators } from '@/root'
 
+export type FinishRefusal = Extract<
+  NonNullable<TournamentView['slots'][number]['finish']>,
+  { ok: false }
+>['reason']
+
+/** Why the server refuses to finish a slot: shown beside the button and as the command's failure. */
+export const FINISH_REFUSALS: Readonly<Record<FinishRefusal, string>> = {
+  'no-score': 'Спершу збережіть рахунок.',
+  'score-changed': 'Рахунок змінився, оновіть сторінку.',
+  'score-out-of-range': 'Рахунок партій: від -1 (технічна поразка) до дистанції матчу.',
+  'target-not-reached': 'Жодна сторона ще не набрала потрібну кількість партій.',
+  'both-at-target': 'Обидві сторони не можуть набрати дистанцію матчу. Виправте рахунок.',
+  'both-forfeited': 'Технічна поразка (-1) не може бути в обох сторін.',
+  'slot-changed': 'Матч щойно змінили в іншій вкладці. Оновіть сторінку й повторіть.',
+  'no-live-match': 'Цей матч зараз не грають.',
+}
+
 export function RoundLabel({ roundKey }: { roundKey: keyof typeof keys.tournament.rounds }) {
   const t = translators.uk
 

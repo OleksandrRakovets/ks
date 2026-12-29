@@ -6,11 +6,11 @@ import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
-import { presentMatchCard } from '@/features/sparring/matches/match-card-presentation'
 import { matchUrl } from '@/features/sparring/urls'
 import {
   fromTournament,
   placeLabel,
+  scoreFor,
   SHEET,
   type SlotPhase,
   slotPhase,
@@ -95,22 +95,6 @@ export function SheetCard({
       </p>
     </article>
   )
-}
-
-/** A slot's scores as cards show them: frames won, and the current frame's points while live. */
-export function scoreFor(slot: TournamentSlot, phase: SlotPhase, gameKey: GameKey) {
-  if (phase === 'live' && slot.liveScore) {
-    const card = presentMatchCard({
-      gameKey,
-      status: 'active',
-      score: slot.liveScore,
-      hasCustomFrameTarget: false,
-    })
-
-    return { score: card.score, frame: card.activeFrameScore }
-  }
-
-  return slot.framesWonBySeat && phase === 'completed' ? { score: slot.framesWonBySeat, frame: null } : null
 }
 
 /** The slot number, and the table while it is played. */

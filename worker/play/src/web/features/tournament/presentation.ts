@@ -1,6 +1,9 @@
 import type { PublicDrawnView, PublicTournamentView } from '@ks/application'
 import type { Seat, TournamentParticipantId } from '@ks/core'
+import type { GameKey } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
+
+import { presentMatchCard } from '@/features/sparring/matches/match-card-presentation'
 
 export type TournamentSlot = PublicDrawnView['slots'][number]
 
@@ -17,6 +20,41 @@ export function slotPhase(slot: Pick<TournamentSlot, 'status' | 'startedAt' | 'r
   if (slot.startedAt !== null && slot.resultSource === null) return 'live'
 
   return slot.status
+}
+
+/** A slot's scores as cards show them: frames won, and the current frame's points while live. */
+export function scoreFor(
+  slot: Pick<TournamentSlot, 'liveScore' | 'framesWonBySeat' | 'manualFrames'>,
+  phase: SlotPhase,
+  gameKey: GameKey,
+) {
+  if (phase === 'live' && slot.liveScore) {
+    const card = presentMatchCard({
+      gameKey,
+      status: 'active',
+      score: slot.liveScore,
+      hasCustomFrameTarget: false,
+    })
+
+    return { score: card.score, frame: card.activeFrameScore }
+  }
+
+  // While live without a Live Match score, this is the score the console saved. Long pyramid shows its
+  // one frame's points then, unless a side forfeited.
+  if (phase === 'live' && gameKey === 'free-pyramid-long' && !isForfeit(slot)) {
+    const points = slot.manualFrames?.[0]
+
+    return points ? { score: points, frame: null } : null
+  }
+
+  return slot.framesWonBySeat && (phase === 'completed' || phase === 'live')
+    ? { score: slot.framesWonBySeat, frame: null }
+    : null
+}
+
+/** A side forfeited: its -1 is a frame score, even in long pyramid, and never reads as points. */
+export function isForfeit({ framesWonBySeat }: Pick<TournamentSlot, 'framesWonBySeat'>) {
+  return framesWonBySeat?.A === -1 || framesWonBySeat?.B === -1
 }
 
 /** A public tournament's status badge. Drafts never reach public pages. */

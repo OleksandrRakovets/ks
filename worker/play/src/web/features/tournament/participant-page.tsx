@@ -10,15 +10,17 @@ import { cn } from '@/components/ui/utils'
 import { useLiveRegistration, useLiveSlots } from '@/features/tournament/live-scores'
 import {
   bracketPath,
+  isForfeit,
   participantPath,
   placeLabel,
+  scoreFor,
   seatOf,
   sideCandidates,
   slotPhase,
   type SlotSide,
   type TournamentSlot,
 } from '@/features/tournament/presentation'
-import { MatchLink, type Participant, scoreFor } from '@/features/tournament/slot-card'
+import { MatchLink, type Participant } from '@/features/tournament/slot-card'
 import { localizedPath } from '@/i18n'
 import { useRootLocale, useTranslator } from '@/root'
 
@@ -221,7 +223,11 @@ function Current({ slot, seat, context }: { slot: TournamentSlot; seat: Seat; co
       {scores ? (
         <p className="flex items-baseline gap-3 tabular-nums">
           <span className="text-muted-foreground">
-            {t(context.longPyramid ? keys.tournament.pointDetails : keys.tournament.frameDetails)}
+            {t(
+              context.longPyramid && !isForfeit(slot)
+                ? keys.tournament.pointDetails
+                : keys.tournament.frameDetails,
+            )}
           </span>
           <span className="text-2xl font-semibold text-[var(--bone)]">
             {scores.score[mine]}:{scores.score[theirs]}
@@ -315,7 +321,7 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
         <span className={cn('font-semibold tabular-nums', won ? 'text-primary' : 'text-muted-foreground')}>
           {bye ? (
             t(keys.tournament.participant.walkover)
-          ) : context.longPyramid ? (
+          ) : context.longPyramid && !isForfeit(slot) ? (
             points ? (
               <>
                 <span className="font-normal text-muted-foreground">{t(keys.tournament.pointDetails)}</span>{' '}
@@ -471,7 +477,7 @@ function SourceState({ side, context }: { side: Extract<SlotSide, { kind: 'pendi
 
   return (
     <p className="text-muted-foreground tabular-nums">
-      {context.longPyramid
+      {context.longPyramid && !isForfeit(source)
         ? table === null
           ? t(keys.tournament.participant.sourcePoints, score)
           : t(keys.tournament.participant.sourcePointsAt, { ...score, table })

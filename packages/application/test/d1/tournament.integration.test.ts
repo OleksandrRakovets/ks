@@ -115,10 +115,10 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     lifecycle: 'finished',
   })
   const restored = createApplication(bindings, clock, ignore).tournaments
-  const score = { winnerSide: 'B', framesWonA: 0, framesWonB: 1 } as const
-  expect(await restored.recordManualSlotResult(tournamentId, 1, { ...score, liveMatchId: matchId })).toEqual({
+  const score = { framesWonA: 0, framesWonB: 1 } as const
+  expect(await restored.finishSlot(tournamentId, 1, { liveMatchId: matchId })).toEqual({
     ok: false,
-    reason: 'slot-changed',
+    reason: 'no-live-match',
   })
   const read = await restored.readPublicTournament(tournamentId, 'en')
 
@@ -128,10 +128,9 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     resultSource: 'live',
     framesWonBySeat: { A: 1, B: 0 },
   })
-  expect(
-    (await restored.recordManualSlotResult(tournamentId, 1, { winnerSide: 'A', framesWonA: 2, framesWonB: 1 }))
-      .ok,
-  ).toBe(true)
+  expect((await restored.recordManualSlotResult(tournamentId, 1, { framesWonA: 1, framesWonB: 0 })).ok).toBe(
+    true,
+  )
   expect((await sparring.listFinishedMatches('en', '2026-10-12')).matches).toMatchObject([{ tournament }])
 
   const start = { firstBreakerSeat: 'A', tableLabel: '1' } as const
@@ -162,8 +161,15 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
 
     if (!room.ok) throw new Error(room.reason)
     clock.fixedDate.setTime(startedAt + 60_000)
+    // Round targets default to three frames; a forfeit ends play without them.
+    const seen = { liveMatchId: room.matchId }
+    const forfeit = { framesWonA: -1, framesWonB: 0, ...seen }
+    expect(await restored.saveSlotScore(tournamentId, slotNumber, forfeit)).toEqual({ ok: true })
     expect(
-      await restored.recordManualSlotResult(tournamentId, slotNumber, { ...score, liveMatchId: room.matchId }),
+      await restored.finishSlot(tournamentId, slotNumber, {
+        ...seen,
+        seenScore: { framesWonA: -1, framesWonB: 0 },
+      }),
     ).toEqual({ ok: true })
     const after = await restored.readAdminTournament(tournamentId, 'en')
 
@@ -185,14 +191,12 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     this: TournamentStorage,
     ...args
   ) {
+    const seen = { liveMatchId: final.matchId }
     expect(
-      (
-        await restored.recordManualSlotResult(tournamentId, 7, {
-          ...score,
-          liveMatchId: final.matchId,
-        })
-      ).ok,
+      (await restored.saveSlotScore(tournamentId, 7, { framesWonA: -1, framesWonB: 0, ...seen })).ok,
     ).toBe(true)
+    const seenScore = { framesWonA: -1, framesWonB: 0 }
+    expect((await restored.finishSlot(tournamentId, 7, { ...seen, seenScore })).ok).toBe(true)
 
     return this.updateSettings(...args)
   })

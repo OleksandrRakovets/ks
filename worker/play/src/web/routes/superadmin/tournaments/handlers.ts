@@ -1,12 +1,14 @@
 import {
   type Application,
   BracketFormatKey,
+  type FinishSlotInput,
   type RecordManualSlotResultInput,
   RoundTargets,
   type StartSlotConsoleMatchInput,
   type StartSlotLiveMatchInput,
 } from '@ks/application'
 import {
+  Integer,
   MatchId,
   NonNegativeInteger,
   PositiveInteger,
@@ -18,7 +20,7 @@ import {
 import { redirect } from 'react-router'
 import * as v from 'valibot'
 
-import type { ActionResult } from '@/features/superadmin/ui'
+import { type ActionResult, FINISH_REFUSALS } from '@/features/superadmin/ui'
 
 type Tournaments = Application['tournaments']
 
@@ -45,6 +47,9 @@ const FormText = v.pipe(
 const Count = v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), NonNegativeInteger)
 
 const Instant = v.pipe(v.string(), v.regex(/^\d+$/), v.transform(Number), UnixEpochMilliseconds)
+
+/** -1 marks a forfeit. */
+const Frames = v.pipe(v.string(), v.regex(/^(-1|\d+)$/), v.transform(Number), Integer)
 
 const Positive = v.pipe(v.string(), v.regex(/^[1-9]\d*$/), v.transform(Number), PositiveInteger)
 
@@ -81,6 +86,16 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
   const optional = (name: string) => text(name) || undefined
   const slot = () => parse(Positive, text('slot'))
 
+  const seenPlay = () => {
+    const input: Mutable<FinishSlotInput> = {}
+
+    if (form.has('liveMatchId')) input.liveMatchId = parse(MatchId, text('liveMatchId'))
+
+    if (form.has('consoleStartedAt')) input.consoleStartedAt = parse(Instant, text('consoleStartedAt'))
+
+    return input
+  }
+
   const memberNames = () => {
     const names = [text('member1'), text('member2')].filter(Boolean)
 
@@ -93,6 +108,23 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
     return displayName === undefined
       ? { memberNames: memberNames() }
       : { memberNames: memberNames(), displayName }
+  }
+
+  /** The frames won and frame details of a form; null when a frame has no points on either side. */
+  const frameScore = () => {
+    const framesWonA = parse(Frames, text('framesWonA'))
+    const framesWonB = parse(Frames, text('framesWonB'))
+    const a = form.getAll('frameA').map(formText)
+    const b = form.getAll('frameB').map(formText)
+
+    if (a.length !== b.length) throw new InvalidFormError('Invalid frames')
+
+    if (a.some((points, i) => !points && !b[i])) return null
+
+    // An empty side scored nothing.
+    const manualFrames = a.map((A, i) => ({ A: parse(Count, A || '0'), B: parse(Count, b[i] || '0') }))
+
+    return manualFrames.length > 0 ? { framesWonA, framesWonB, manualFrames } : { framesWonA, framesWonB }
   }
 
   const intent = text('intent')
@@ -220,33 +252,34 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
           ? await tournaments.cancelSlotConsoleMatch(id, slot(), parse(Instant, text('consoleStartedAt')))
           : await tournaments.discardSlotLiveMatch(id, slot(), parse(MatchId, text('liveMatchId'))),
       )
+    // `score` saves the score of play still going; `manual` edits a recorded result.
+    case 'score':
     case 'manual': {
-      const framesWonA = parse(Count, text('framesWonA'))
-      const framesWonB = parse(Count, text('framesWonB'))
+      const score = frameScore()
 
-      if (framesWonA === framesWonB)
-        return { ok: false, error: 'Рахунок партій не може бути нічийним.' } satisfies ActionResult
-      const a = form.getAll('frameA').map((x) => parse(Count, formText(x)))
-      const b = form.getAll('frameB').map((x) => parse(Count, formText(x)))
+      if (!score)
+        return {
+          ok: false,
+          error: 'У партії без очок заповніть хоча б одну сторону або приберіть партію.',
+        } satisfies ActionResult
 
-      if (a.length !== b.length) throw new InvalidFormError('Invalid frames')
+      if (intent === 'score')
+        return outcome(await tournaments.saveSlotScore(id, slot(), { ...score, ...seenPlay() }))
 
-      const input: Mutable<RecordManualSlotResultInput> = {
-        winnerSide: framesWonA > framesWonB ? 'A' : 'B',
-        framesWonA,
-        framesWonB,
-      }
+      const input: Mutable<RecordManualSlotResultInput> = { ...score }
 
-      if (form.has('liveMatchId')) input.liveMatchId = parse(MatchId, text('liveMatchId'))
-
-      if (form.has('consoleStartedAt')) input.consoleStartedAt = parse(Instant, text('consoleStartedAt'))
-
-      // Only the edit form carries the table; ending play keeps it.
       if (form.has('tableLabel')) input.tableLabel = optional('tableLabel') ?? null
 
-      if (a.length > 0) input.manualFrames = a.map((A, i) => ({ A, B: b[i] }))
-
       return outcome(await tournaments.recordManualSlotResult(id, slot(), input))
+    }
+
+    case 'finish': {
+      const input: Mutable<FinishSlotInput> = seenPlay()
+      const seenScore = form.has('framesWonA') ? frameScore() : null
+
+      if (seenScore) input.seenScore = seenScore
+
+      return outcome(await tournaments.finishSlot(id, slot(), input))
     }
 
     case 'clear':
@@ -285,19 +318,18 @@ const FAILURES: Readonly<Record<Reason, string>> = {
   'invalid-status': 'Ця дія недоступна на поточному етапі турніру.',
   'round-started': 'Тур уже розпочався. Його дистанцію змінити не можна.',
   'tournament-changed': 'Турнір щойно змінили в іншій вкладці. Оновіть сторінку й повторіть.',
-  'slot-changed': 'Матч щойно змінили в іншій вкладці. Оновіть сторінку й повторіть.',
   'unknown-participant': 'Учасника не знайдено.',
   'duplicate-display-name': 'Учасник з такою назвою вже є.',
   'participants-present': 'Спершу приберіть учасників.',
   'invalid-draw': 'Для цього формату замало або забагато учасників.',
   'slot-not-ready': 'Матч ще не готовий: чекає на суперників.',
   'live-match-active': 'Матч уже грають.',
-  'no-live-match': 'Цей матч зараз не грають.',
   'no-result': 'У матчу немає результату.',
   'downstream-locked': 'Наступні матчі вже почались або завершились.',
   'initialization-conflict': 'Не вдалося створити матч. Спробуйте ще раз.',
   'unknown-match': 'Матч уже не існує.',
   'match-locked': 'Матч уже завершується, його не скасувати.',
+  ...FINISH_REFUSALS,
 }
 
 function failureCopy(reason: Reason): string {

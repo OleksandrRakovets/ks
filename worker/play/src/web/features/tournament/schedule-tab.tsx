@@ -5,18 +5,14 @@ import { Link } from 'react-router'
 import { cn } from '@/components/ui/utils'
 import {
   fromTournament,
+  isForfeit,
+  scoreFor,
   sideCandidates,
   type SlotPhase,
   slotPhase,
   type TournamentSlot,
 } from '@/features/tournament/presentation'
-import {
-  ManualFrames,
-  MatchLabel,
-  MatchLink,
-  scoreFor,
-  type SlotCardContext,
-} from '@/features/tournament/slot-card'
+import { ManualFrames, MatchLabel, MatchLink, type SlotCardContext } from '@/features/tournament/slot-card'
 import { useRootLocale, useTranslator } from '@/root'
 
 /** An open side names who can arrive only while this few can. */
@@ -96,9 +92,11 @@ function ScheduleRow({
   const t = useTranslator()
   const phase = slotPhase(slot)
   const longPyramid = context.gameKey === 'free-pyramid-long'
-  // A finished long pyramid keeps only its 1:0 frame; only a manual result records the points.
-  const points = longPyramid && phase === 'completed' ? (slot.manualFrames?.[0] ?? null) : null
-  const scores = longPyramid && phase === 'completed' ? null : scoreFor(slot, phase, context.gameKey)
+  // A finished long pyramid keeps only its 1:0 frame; only a manual result records the points. A
+  // forfeit shows its frames instead.
+  const pointsOnly = longPyramid && phase === 'completed' && !isForfeit(slot)
+  const points = pointsOnly ? (slot.manualFrames?.[0] ?? null) : null
+  const scores = pointsOnly ? null : scoreFor(slot, phase, context.gameKey)
 
   return (
     <li className="flex flex-col gap-1 border-b border-divider py-3 first:border-t">

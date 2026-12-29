@@ -1,5 +1,6 @@
 import type { TournamentView } from '@ks/application'
-import { useCallback, useState } from 'react'
+import { registry } from '@ks/gameplay/definitions'
+import { Fragment, useCallback, useState } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
@@ -20,6 +21,7 @@ import {
   buttonClass,
   Chip,
   CopyLinkButton,
+  FINISH_REFUSALS,
   FormError,
   inputClass,
   Panel,
@@ -40,6 +42,7 @@ export function ActiveWorkspace({
   origin: string
 }) {
   const names = participantNames(tournament)
+  const maxPoints = registry[tournament.gameKey].meta.maxFrameTargetPoints
   const live = tournament.slots.filter((s) => slotPhase(s) === 'live')
   const active = tournament.status === 'active'
 
@@ -63,6 +66,7 @@ export function ActiveWorkspace({
                   tournament={tournament}
                   slot={slot}
                   names={names}
+                  maxPoints={maxPoints}
                   now={now}
                   origin={origin}
                 />
@@ -85,7 +89,7 @@ export function ActiveWorkspace({
           </Panel>
         </div>
       ) : null}
-      <AllMatchesPanel tournament={tournament} names={names} />
+      <AllMatchesPanel tournament={tournament} names={names} maxPoints={maxPoints} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Panel title="Учасники">
           <ParticipantsTable tournament={tournament} removable={false} />
@@ -146,12 +150,14 @@ function LiveSlotRow({
   tournament,
   slot,
   names,
+  maxPoints,
   now,
   origin,
 }: {
   tournament: TournamentView
   slot: OrganizerSlot
   names: ParticipantNames
+  maxPoints: number
   now: number
   origin: string
 }) {
@@ -203,7 +209,7 @@ function LiveSlotRow({
           onSubmit={(event) => {
             if (
               !window.confirm(
-                path === null
+                path === null && slot.savedScore === null
                   ? `Скасувати матч #${slot.slotNumber}? Матч повернеться в чергу.`
                   : `Скасувати матч #${slot.slotNumber}? Рахунок буде втрачено, матч повернеться в чергу.`,
               )
@@ -220,8 +226,55 @@ function LiveSlotRow({
         </discard.fetcher.Form>
       </div>
       <FormError error={discard.error} />
-      {manual ? <ManualResultForm slot={slot} names={names} onDone={() => setManual(false)} /> : null}
+      {manual ? (
+        <ManualResultForm slot={slot} names={names} maxPoints={maxPoints} onDone={() => setManual(false)} />
+      ) : null}
+      <FinishForm slot={slot} />
     </article>
+  )
+}
+
+/** Ends play with the saved score. The server decides whether it can; this only shows its answer. */
+function FinishForm({ slot }: { slot: OrganizerSlot }) {
+  const { fetcher, error, busy } = useConsoleAction()
+  const finish = slot.finish
+  const saved = slot.savedScore?.framesWonBySeat
+
+  if (!finish) return null
+
+  return (
+    <fetcher.Form method="post" className="flex flex-col gap-2 border-t border-emerald-200 pt-3">
+      <input type="hidden" name="intent" value="finish" />
+      <input type="hidden" name="slot" value={slot.slotNumber} />
+      <PlayFields slot={slot} />
+      {/* The server finishes only with the score this page shows. */}
+      {saved ? (
+        <>
+          <input type="hidden" name="framesWonA" value={saved.A} />
+          <input type="hidden" name="framesWonB" value={saved.B} />
+          {slot.savedScore.manualFrames?.map((frame, index) => (
+            <Fragment key={index}>
+              <input type="hidden" name="frameA" value={frame.A} />
+              <input type="hidden" name="frameB" value={frame.B} />
+            </Fragment>
+          ))}
+        </>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Button type="submit" size="sm" tone="primary" disabled={!finish.ok || busy}>
+          {busy ? 'Завершуємо…' : 'Завершити матч'}
+        </Button>
+        <span className="text-slate-600">
+          {saved ? (
+            <span className="font-semibold text-slate-900 tabular-nums">
+              Збережений рахунок {saved.A}:{saved.B}.{' '}
+            </span>
+          ) : null}
+          {finish.ok ? null : FINISH_REFUSALS[finish.reason]}
+        </span>
+      </div>
+      <FormError error={error} />
+    </fetcher.Form>
   )
 }
 
@@ -291,7 +344,15 @@ const PHASE_LABEL: Record<SlotPhase, string> = {
   bye: 'Автопрохід',
 }
 
-function AllMatchesPanel({ tournament, names }: { tournament: TournamentView; names: ParticipantNames }) {
+function AllMatchesPanel({
+  tournament,
+  names,
+  maxPoints,
+}: {
+  tournament: TournamentView
+  names: ParticipantNames
+  maxPoints: number
+}) {
   const [filter, setFilter] = useState<Filter>('all')
   const [editing, setEditing] = useState<number | null>(null)
   const close = useCallback(() => setEditing(null), [])
@@ -347,6 +408,7 @@ function AllMatchesPanel({ tournament, names }: { tournament: TournamentView; na
               key={slot.slotNumber}
               slot={slot}
               names={names}
+              maxPoints={maxPoints}
               editing={editing === slot.slotNumber}
               onEdit={() => setEditing(slot.slotNumber)}
               onDone={close}
@@ -361,12 +423,14 @@ function AllMatchesPanel({ tournament, names }: { tournament: TournamentView; na
 function SlotTableRow({
   slot,
   names,
+  maxPoints,
   editing,
   onEdit,
   onDone,
 }: {
   slot: OrganizerSlot
   names: ParticipantNames
+  maxPoints: number
   editing: boolean
   onEdit: () => void
   onDone: () => void
@@ -452,7 +516,7 @@ function SlotTableRow({
       {phase === 'completed' && editing ? (
         <tr className="border-b border-slate-100">
           <td colSpan={6} className="py-3">
-            <ManualResultForm slot={slot} names={names} onDone={onDone} />
+            <ManualResultForm slot={slot} names={names} maxPoints={maxPoints} onDone={onDone} />
           </td>
         </tr>
       ) : null}

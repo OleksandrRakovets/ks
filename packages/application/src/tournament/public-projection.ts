@@ -50,6 +50,8 @@ export function projectPublicTournament(
     const liveMatchId = row?.liveMatchId ?? null
     const live = liveMatchId !== null ? scores.get(liveMatchId) : undefined
     const liveScore = live?.score ?? null
+    // A console score saved during play is public only where no Live Match shows one.
+    const saved = row && (row.winnerSide !== null || liveMatchId === null) ? row : undefined
 
     return {
       slotNumber,
@@ -65,10 +67,11 @@ export function projectPublicTournament(
       liveMatchId: row?.liveMatchId ?? null,
       tableLabel: row?.tableLabel ?? null,
       resultSource: row?.resultSource ?? null,
-      framesWonBySeat: row?.winnerSide
-        ? ({ A: row.framesWonA!, B: row.framesWonB! } as const)
-        : (liveScore?.framesWonBySeat ?? null),
-      manualFrames: row?.manualFrames ?? null,
+      framesWonBySeat:
+        saved && saved.framesWonA !== null
+          ? ({ A: saved.framesWonA, B: saved.framesWonB! } as const)
+          : (liveScore?.framesWonBySeat ?? null),
+      manualFrames: saved?.manualFrames ?? null,
       // With no result, a start time alone means play scored only in the console.
       startedAt: row?.startedAt ?? null,
       // Orders finished slots in the schedule, newest first.

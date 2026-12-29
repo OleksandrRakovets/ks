@@ -24,7 +24,16 @@ An Active Match soft-deleted without a competitive result or Protocol archive. P
 A two-player match scored by the players themselves, without a dedicated referee or secretary. It deliberately supports less officiating detail and fewer statistics than a tournament match may require.
 
 **Console-scored Match**:
-A tournament match in play on a table that only the organizer scores, by entering its result in the console. It has a table and a start time but no Match record, so no scoring Commands, live score or Protocol.
+A tournament match in play on a table that only the organizer scores, in the console. It has a table and a start time but no Match record, so no scoring Commands or Protocol; the score the organizer saves is its current score.
+
+**Enter a Score**:
+The organizer saves the current frame score of a match in play. It can repeat and never ends the match.
+
+**Finish (a tournament match)**:
+The organizer records the saved score as the result. Exactly one side must have reached the frame target or forfeited.
+
+**Forfeit**:
+A side that loses without reaching a result by play, such as a no-show, recorded in the console as -1 frames.
 
 **Frame**:
 One scoring contest within a match. Winning a frame advances a player toward the match's target number of frames.
