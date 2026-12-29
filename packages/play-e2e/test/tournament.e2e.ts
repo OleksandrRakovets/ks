@@ -58,12 +58,4 @@ test.fixme('mobile bracket camera survives refresh, revalidation and Back', asyn
   await page.goBack()
   await expect(page).toHaveURL(path)
   await expect.poll(camera).toBe(moved)
-  const round = await request.get(`${path}round/LB1/`, { maxRedirects: 0 })
-  expect(round.status()).toBe(301)
-  // LB1 of 16-8 starts at slot 13.
-  expect(round.headers().location).toBe(`${path}#slot-13`)
-  const live = await request.get(`${path}live/`, { maxRedirects: 0 })
-  expect(live.status()).toBe(301)
-  expect(live.headers().location).toBe(`${path}schedule/`)
-  expect((await request.get(`${path}round/LB4/`)).status()).toBe(404)
 })

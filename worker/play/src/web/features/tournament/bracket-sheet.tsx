@@ -33,7 +33,7 @@ const HISTORY_FIELD = 'ksBracketCamera'
 
 /**
  * The bracket as one zoomable sheet that fills the space it is given. It opens on the round being
- * played; `#slot-N` flies to a slot, which is where old round links redirect. Live updates re-render
+ * played; `#slot-N` flies to a slot. Live updates re-render
  * cards in place and never move the camera. The camera survives Back and reload, such as after
  * opening a match.
  */
