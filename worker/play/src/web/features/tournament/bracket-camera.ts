@@ -418,7 +418,9 @@ export class BracketCamera {
 
   #fling() {
     const first = this.#samples[0]
-    const last = this.#samples.at(-1)!
+    const last = this.#samples.at(-1)
+
+    if (!last) throw new Error('Fling without a pointer sample')
     const dt = Math.max(1, last.t - first.t)
     const stale = performance.now() - last.t > 60
     let vx = stale ? 0 : (last.x - first.x) / dt

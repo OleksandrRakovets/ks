@@ -48,7 +48,7 @@ import {
 } from './contract'
 import { projectTournament, savedScore, targets } from './projections'
 import { type LiveScore, projectPublicRegistration, projectPublicTournament } from './public-projection'
-import type { SlotRecord, TournamentSnapshot } from './storage/records'
+import { participantRecord, type SlotRecord, type TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
 
 type Storage = Pick<TournamentStorage, keyof TournamentStorage>
@@ -425,9 +425,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       if (!definition.success) return invalid
 
       const name = (participantId: TournamentParticipantId) => {
-        const { displayName } = tournament.participants.find(
-          (participant) => participant.participantId === participantId,
-        )!
+        const { displayName } = participantRecord(tournament, participantId)
 
         return tournament.participantMode === 'singles'
           ? splitGuestDisplayName(displayName)

@@ -255,17 +255,21 @@ export function deriveLifecycleState(snapshot: MatchSnapshot): MatchLifecycleSta
         nextFrameIndex: context.nextFrameIndex,
       }
     case 'frame-in-progress':
+      if (!context.activeFrame) throw new Error('Frame in progress without an active frame')
+
       return {
         ...base,
         phase,
         nextFrameIndex: context.nextFrameIndex,
-        activeFrame: context.activeFrame!,
+        activeFrame: context.activeFrame,
       }
     case 'finished':
+      if (context.winnerSeat === null) throw new Error('Finished match without a winner')
+
       return {
         ...base,
         phase,
-        winnerSeat: context.winnerSeat!,
+        winnerSeat: context.winnerSeat,
       }
   }
 

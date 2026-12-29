@@ -80,7 +80,12 @@ function slotLifecycle(
   { slotNumber, status, winnerSide, sides: { A, B } }: EvaluatedBracketSlot,
   match: TournamentFacts['matches'][number] | undefined,
 ): SlotLifecycle {
-  if (status === 'completed') return { phase: 'completed', winnerSide: winnerSide! }
+  if (status === 'completed') {
+    if (winnerSide === null) throw new InvalidBracketError(`Completed slot ${slotNumber} without a winner`)
+
+    return { phase: 'completed', winnerSide }
+  }
+
   const liveMatchId = match?.liveMatchId ?? null
   const startedAt = match?.startedAt ?? null
 

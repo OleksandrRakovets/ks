@@ -87,7 +87,7 @@ export type ParticipantDisplayName = v.InferOutput<typeof ParticipantDisplayName
 
 /** The label a participant gets without a display name: each member's surname (last word), as in `Раковець + Ткаченко`. */
 export function defaultParticipantDisplayName(memberNames: ReadonlyArray<string>) {
-  return memberNames.map((name) => name.trim().split(/\s+/).at(-1)!).join(' + ')
+  return memberNames.map((name) => name.trim().split(/\s+/).at(-1) ?? '').join(' + ')
 }
 
 export const ParticipantMemberName = label(40)

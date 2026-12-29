@@ -47,6 +47,7 @@ export function createBracketDraw(
         const j = start + Math.floor(random() * (i - start + 1))
 
         if (!(j >= start && j <= i)) throw new InvalidBracketError('Random sample must be in [0, 1)')
+        // oxlint-disable-next-line typescript/no-non-null-assertion -- Both i and j, just checked, index the draw.
         ;[draw[i], draw[j]] = [draw[j]!, draw[i]!]
       }
 
@@ -101,10 +102,18 @@ export function evaluateBracket(
     return participantId !== null ? { kind: 'participant', participantId, seed } : { kind: 'bye' }
   }
 
+  function fed(side: Seat, slotNumber: number): ResolvedSlotSide {
+    const feed = feeds[side].get(slotNumber)
+
+    if (!feed) throw new InvalidBracketError(`Nothing feeds side ${side} of slot ${slotNumber} in ${format}`)
+
+    return feed
+  }
+
   const slots = template.slots.map(({ initialSeeds, winnerTo, loserTo, ...slot }): EvaluatedBracketSlot => {
     const { slotNumber } = slot
-    const A = initialSeeds ? seeded(initialSeeds[0]) : feeds.A.get(slotNumber)!
-    const B = initialSeeds ? seeded(initialSeeds[1]) : feeds.B.get(slotNumber)!
+    const A = initialSeeds ? seeded(initialSeeds[0]) : fed('A', slotNumber)
+    const B = initialSeeds ? seeded(initialSeeds[1]) : fed('B', slotNumber)
     const sides = { A, B }
     let winnerSide = recorded.get(slotNumber) ?? null
 

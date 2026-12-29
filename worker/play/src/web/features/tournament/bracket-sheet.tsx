@@ -13,14 +13,13 @@ import {
   type BracketTemplateView,
   currentRound,
   SHEET,
+  sheetBox,
   sheetLayout,
   slotPhase,
   type TournamentSlot,
 } from '@/features/tournament/presentation'
 import { SheetCard, type SlotCardContext } from '@/features/tournament/slot-card'
 import { useTranslator } from '@/root'
-
-type Round = BracketTemplateView['rounds'][number]
 
 /** Height of the round rail that overlays the top of the sheet. */
 const RAIL_HEIGHT = 44
@@ -69,7 +68,7 @@ export function BracketSheet({
   const [placement] = useState<CameraPlacement>(() => {
     const target = currentRound(template, slots)
     const playing = target.slotNumbers.find((n) => ['live', 'ready'].includes(slotPhase(slots[n - 1])))
-    const box = layout.boxes.get(playing ?? target.slotNumbers[0])!
+    const box = sheetBox(layout, playing ?? target.slotNumbers[0])
 
     return {
       width: layout.width,
@@ -108,8 +107,11 @@ export function BracketSheet({
       frame.style.opacity = '1'
     }
 
-    const element = host.current!
-    const instance = new BracketCamera(element, world.current!, placement, onChange, saveView)
+    const element = host.current
+    const sheet = world.current
+
+    if (!element || !sheet) throw new Error('Bracket sheet mounted without its elements')
+    const instance = new BracketCamera(element, sheet, placement, onChange, saveView)
     camera.current = instance
 
     // Keyboard focus on a card off screen brings it into view. Pointer focus does not, or a press on a
@@ -181,33 +183,29 @@ export function BracketSheet({
             {layout.edges.map(({ from, to }) => (
               <path
                 key={`${from}-${to}`}
-                d={edgePath(layout.boxes.get(from)!, layout.boxes.get(to)!)}
+                d={edgePath(sheetBox(layout, from), sheetBox(layout, to))}
                 fill="none"
                 strokeWidth={1.5}
                 className="stroke-connector"
               />
             ))}
           </svg>
-          {layout.columns.map((column) => {
-            const r = template.rounds.find((x) => x.roundKey === column.roundKey)!
-
-            return (
-              <h3
-                key={column.roundKey}
-                className="absolute top-1 flex h-[22px] items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground"
-                style={{ left: column.x, width: SHEET.cardWidth }}
-              >
-                {t(keys.tournament.sheet.column[column.roundKey])}
-                {isLive(r, slots) ? (
-                  <span className="size-1.5 rounded-full bg-primary">
-                    <span className="sr-only">{t(keys.tournament.liveInRound)}</span>
-                  </span>
-                ) : null}
-              </h3>
-            )
-          })}
+          {layout.columns.map((column) => (
+            <h3
+              key={column.roundKey}
+              className="absolute top-1 flex h-[22px] items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap text-muted-foreground"
+              style={{ left: column.x, width: SHEET.cardWidth }}
+            >
+              {t(keys.tournament.sheet.column[column.roundKey])}
+              {isLive(column, slots) ? (
+                <span className="size-1.5 rounded-full bg-primary">
+                  <span className="sr-only">{t(keys.tournament.liveInRound)}</span>
+                </span>
+              ) : null}
+            </h3>
+          ))}
           {slots.map((slot) => {
-            const box = layout.boxes.get(slot.slotNumber)!
+            const box = sheetBox(layout, slot.slotNumber)
 
             return (
               <SheetCard
@@ -236,26 +234,24 @@ export function BracketSheet({
             aria-hidden
             className="absolute inset-y-0 rounded-lg bg-overlay opacity-0 inset-ring-[1.5px] inset-ring-muted-foreground"
           />
-          {columns.map((column) => {
-            const r = template.rounds.find((x) => x.roundKey === column.roundKey)!
+          {columns.map((column) => (
+            <button
+              key={column.roundKey}
+              type="button"
+              aria-label={t(keys.tournament.rounds[column.roundKey])}
+              onClick={() => {
+                const centre = camera.current?.centre
 
-            return (
-              <button
-                key={column.roundKey}
-                type="button"
-                aria-label={t(keys.tournament.rounds[column.roundKey])}
-                onClick={() => {
-                  const centre = camera.current?.centre
-
-                  if (centre) camera.current?.flyTo(column.x + SHEET.cardWidth / 2, centre.y)
-                }}
-                className="relative flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg text-[13px] font-semibold whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {t(keys.tournament.sheet.rail[column.roundKey])}
-                {isLive(r, slots) ? <span aria-hidden className="size-1.5 rounded-full bg-primary" /> : null}
-              </button>
-            )
-          })}
+                if (centre) camera.current?.flyTo(column.x + SHEET.cardWidth / 2, centre.y)
+              }}
+              className="relative flex min-w-0 flex-1 items-center justify-center gap-1 rounded-lg text-[13px] font-semibold whitespace-nowrap text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t(keys.tournament.sheet.rail[column.roundKey])}
+              {isLive(column, slots) ? (
+                <span aria-hidden className="size-1.5 rounded-full bg-primary" />
+              ) : null}
+            </button>
+          ))}
         </div>
       </nav>
     </div>
@@ -266,7 +262,7 @@ function noSubscription() {
   return () => {}
 }
 
-function isLive(round: Round, slots: ReadonlyArray<TournamentSlot>) {
+function isLive(round: { slotNumbers: ReadonlyArray<number> }, slots: ReadonlyArray<TournamentSlot>) {
   return round.slotNumbers.some((n) => slotPhase(slots[n - 1]) === 'live')
 }
 

@@ -58,7 +58,7 @@ function RegistrationParticipant({
   const t = useTranslator()
   useLiveRegistration(tournament.tournamentId, tournament.revision)
   // The loader only renders participants of this tournament.
-  const participant = tournament.participants.find((e) => e.participantId === participantId)!
+  const participant = participantIn(tournament.participants, participantId)
 
   return (
     <ParticipantShell
@@ -87,7 +87,7 @@ function DrawnParticipant({
   const participants = new Map(tournament.participants.map((e) => [e.participantId, e]))
 
   // The loader only renders participants of this tournament.
-  const participant = participants.get(participantId)!
+  const participant = participantIn(tournament.participants, participantId)
   const path = bracketPath(slots, participantId)
   const standing = tournament.standings.find((s) => s.participantId === participantId)
 
@@ -135,6 +135,17 @@ function DrawnParticipant({
       </section>
     </ParticipantShell>
   )
+}
+
+function participantIn<Entry extends { participantId: TournamentParticipantId }>(
+  entries: ReadonlyArray<Entry>,
+  participantId: TournamentParticipantId,
+): Entry {
+  const entry = entries.find((candidate) => candidate.participantId === participantId)
+
+  if (!entry) throw new Error(`Missing participant ${participantId} in the tournament`)
+
+  return entry
 }
 
 /** The page with a back link to the tournament and the participant's members and seed under its name. */
@@ -295,7 +306,9 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
   const t = useTranslator()
 
   // Played slots come from this participant's path, so it holds a seat in each.
-  const mine = seatOf(slot, context.participantId)!
+  const mine = seatOf(slot, context.participantId)
+
+  if (mine === null) throw new Error(`${context.participantId} has no seat in slot ${slot.slotNumber}`)
   const theirs = opponentOf(mine)
   const bye = slotPhase(slot) === 'bye'
   const won = bye || slot.winnerSide === mine
