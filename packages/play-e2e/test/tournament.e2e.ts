@@ -2,10 +2,7 @@ import { expect, test } from './browser'
 
 // The built Worker requires a real Cloudflare Access token for /superadmin/, so HTTP fixtures cannot
 // create a tournament here until E2E has an Access-compatible fixture path.
-test.fixme('mobile tournament navigation survives refresh, revalidation and Back', async ({
-  page,
-  request,
-}) => {
+test.fixme('mobile bracket camera survives refresh, revalidation and Back', async ({ page, request }) => {
   const created = await request.post('/superadmin/tournaments/new/', {
     form: {
       title: 'Navigation Cup',
@@ -28,11 +25,16 @@ test.fixme('mobile tournament navigation survives refresh, revalidation and Back
   await request.post(admin, { form: { intent: 'start' } })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(path)
-  await expect(page.getByRole('article')).toHaveCount(8)
-  await page.getByRole('link', { name: 'Lower' }).click()
-  await expect(page).toHaveURL(`${path}round/LB1/`)
+  const sheet = page.getByRole('region', { name: 'Tournament bracket' })
+  await expect(sheet.getByRole('article', { name: '#2 Round 1' })).toBeVisible()
+  const camera = () => sheet.locator(':scope > div').evaluate((e) => e.style.transform)
+  const opened = await camera()
+  await page.getByRole('navigation', { name: 'Rounds' }).getByRole('button', { name: 'LB1' }).click()
+  await expect.poll(() => page.evaluate(() => history.state?.ksBracketCamera !== undefined)).toBe(true)
+  const moved = await camera()
+  expect(moved).not.toBe(opened)
   await page.reload()
-  await expect(page.getByRole('link', { name: 'Lower' })).toHaveAttribute('aria-current', 'page')
+  await expect.poll(camera).toBe(moved)
   const trigger = page.getByRole('button', { name: 'Bracket' })
   await trigger.press('Enter')
   await expect(page.getByRole('menu')).toBeVisible()
@@ -57,6 +59,8 @@ test.fixme('mobile tournament navigation survives refresh, revalidation and Back
   await expect(page.getByRole('article', { name: '#9 WB1' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'On tables' })).toBeVisible()
   await page.goBack()
-  await expect(page).toHaveURL(`${path}round/LB1/`)
+  await expect(page).toHaveURL(path)
+  await expect.poll(camera).toBe(moved)
+  expect((await request.get(`${path}round/LB1/`)).status()).toBe(200)
   expect((await request.get(`${path}round/LB4/`)).status()).toBe(404)
 })

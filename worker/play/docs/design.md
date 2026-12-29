@@ -21,6 +21,9 @@ The app has two chrome types. Do not add a third.
 - Control uses a fixed viewport layout. Result and both active and finished Protocol pages share a
   reading layout: the window scrolls the Board, page content, and any page action together under a
   sticky header and above sticky bottom tabs, like App Shell pages. Do not add an inner scroll region.
+- The public tournament bracket (Сітка) is the other fixed viewport page: one zoomable sheet fills the
+  height below the header and handles its own pan and pinch, so the page itself never zooms or
+  scrolls. Its camera moves only on the person's input, never on a live update.
 - App Shell list and form pages compose `Page`. The page owns its title from its own loader data.
   `Page` has no subtitle slot: a line under a heading either restates it or makes claims the data
   cannot back.
@@ -117,5 +120,7 @@ must be independently editable; Setup uses registry names. Play guidance identif
 - Dark is the reference theme. Light must stay legible but is not a separate visual design.
 - The minimum font size is 16px. 14px is allowed only for a numeral or unit beside larger text and
   for the named control-screen annotations (spine label, selector hint, Takeover effect, Last Command
-  score). Headings do not use small uppercase labels.
+  score). Headings do not use small uppercase labels. The zoomable bracket sheet and its round rail
+  are exempt, by the owner's decision: they are drawn at world size and read by zooming, so their
+  labels may go below 16px.
 - Use the system font stack. No webfont, for club connections.

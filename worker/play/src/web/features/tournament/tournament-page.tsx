@@ -2,20 +2,14 @@ import { Menu } from '@base-ui/react/menu'
 import type { PublicTournamentView } from '@ks/application'
 import type { TournamentEntrantId } from '@ks/core'
 import { keys } from '@ks/i18n'
-import { useEffect, useMemo } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useMemo } from 'react'
+import { Link, useNavigate } from 'react-router'
 
 import { Badge, SegmentedNavigation, SegmentedNavigationLink } from '@/components/ui'
 import { cn } from '@/components/ui/utils'
-import { BracketTree } from '@/features/tournament/bracket-tree'
+import { BracketSheet } from '@/features/tournament/bracket-sheet'
 import { useLiveSlots } from '@/features/tournament/live-scores'
-import {
-  currentRound,
-  formatLabel,
-  placeLabel,
-  slotPhase,
-  type TournamentSlot,
-} from '@/features/tournament/presentation'
+import { formatLabel, placeLabel, slotPhase, type TournamentSlot } from '@/features/tournament/presentation'
 import { type Entrant, SlotCard, type SlotCardContext } from '@/features/tournament/slot-card'
 import { localizedPath } from '@/i18n'
 import { useRootLocale, useTranslator } from '@/root'
@@ -42,8 +36,7 @@ export function TournamentPage({
 
   const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
   const navigate = useNavigate()
-  const location = useLocation()
-  const selected = round ?? currentRound(template, slots)
+  const bracket = tab === 'bracket'
 
   const tabs = [
     { id: 'bracket', to: base, label: t(keys.tournament.tabs.bracket) },
@@ -66,44 +59,20 @@ export function TournamentPage({
     gameKey: tournament.gameKey,
     entrants,
     onJump: (n) => {
-      void navigate(`${base}round/${slots[n - 1].roundKey}/#slot-${n}`, { preventScrollReset: true })
+      void navigate(`${base}#slot-${n}`)
     },
   }
 
-  useEffect(() => {
-    const number = /^#slot-(\d+)$/.exec(location.hash)?.[1]
-
-    if (number === undefined) return undefined
-
-    const target = ['tree', 'list']
-      .map((view) => document.getElementById(`slot-${view}-${number}`))
-      .find((el) => el !== null && el.offsetParent !== null)
-
-    target?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' })
-
-    const flash = target?.animate(
-      [{ boxShadow: 'inset 0 0 0 3px var(--a-amber)' }, { boxShadow: 'none' }],
-      1600,
-    )
-
-    // A lingering hash re-anchors the viewport on live score updates, so drop it once the flash ends.
-    const clearHash = () => {
-      if (window.location.hash === location.hash)
-        void navigate(
-          { pathname: location.pathname, search: location.search },
-          { replace: true, preventScrollReset: true },
-        )
-    }
-
-    if (flash) flash.finished.then(clearHash, () => undefined)
-    else clearHash()
-
-    return () => flash?.cancel()
-  }, [location, navigate])
-
   return (
-    <main className="mx-auto flex w-full max-w-app flex-1 flex-col gap-4 px-4 pt-2 lg:max-w-[1440px] lg:px-8 lg:pb-4">
-      <TournamentHeader tournament={tournament} />
+    <main
+      // The sheet fills the viewport and handles its own gestures; the other tabs scroll the window.
+      data-fixed-viewport={bracket ? '' : undefined}
+      className={cn(
+        'mx-auto flex w-full max-w-app flex-1 flex-col gap-4 px-4 pt-2 lg:max-w-[1440px] lg:px-8 lg:pb-4',
+        bracket && 'min-h-0 gap-2 max-lg:px-0 max-lg:pt-0 lg:gap-4',
+      )}
+    >
+      <TournamentHeader tournament={tournament} compact={bracket} />
       <SegmentedNavigation aria-label={t(keys.tournament.tabs.label)} className="hidden grid-cols-3 lg:grid">
         {tabs.map((item) => (
           <SegmentedNavigationLink
@@ -116,24 +85,19 @@ export function TournamentPage({
           </SegmentedNavigationLink>
         ))}
       </SegmentedNavigation>
-      {tab === 'bracket' ? (
-        <>
-          <div className="max-lg:hidden">
-            <BracketTree template={template} slots={slots} context={context} />
-          </div>
-          <RoundNavigation rounds={template.rounds} selected={selected} slots={slots} base={base} />
-          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:hidden">
-            {selected.slotNumbers.map((n) => (
-              <SlotCard key={n} slot={slots[n - 1]} context={context} variant="list" />
-            ))}
-          </div>
-        </>
+      {bracket ? (
+        <BracketSheet template={template} slots={slots} context={context} round={round} />
       ) : tab === 'live' ? (
         <LiveTab tournament={tournament} slots={slots} context={context} />
       ) : (
         <StandingsTab tournament={tournament} entrants={entrants} />
       )}
-      <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-background px-4 pt-4 pb-[env(safe-area-inset-bottom,0px)] lg:hidden">
+      <div
+        className={cn(
+          'sticky bottom-0 z-20 -mx-4 mt-auto bg-background px-4 pt-4 pb-[env(safe-area-inset-bottom,0px)] lg:hidden',
+          bracket && 'mx-0 pt-2',
+        )}
+      >
         <Menu.Root>
           <Menu.Trigger className="flex min-h-12 w-full items-center gap-2 rounded-xl border border-muted-foreground bg-card px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring">
             {tabs.find((item) => item.id === tab)?.label}
@@ -179,75 +143,27 @@ export function TournamentPage({
   )
 }
 
-function RoundNavigation({
-  rounds,
-  selected,
-  slots,
-  base,
-}: {
-  rounds: ReadonlyArray<Round>
-  selected: Round
-  slots: ReadonlyArray<TournamentSlot>
-  base: string
-}) {
-  const t = useTranslator()
-
-  const firstRounds = (['upper', 'lower', 'playoff'] as const).flatMap((section) =>
-    rounds.filter((r) => r.section === section).slice(0, 1),
-  )
-
-  return (
-    <div className="flex flex-col gap-3 lg:hidden">
-      {firstRounds.length > 1 ? (
-        <SegmentedNavigation
-          aria-label={t(keys.tournament.sections.label)}
-          className="grid w-full grid-cols-3"
-        >
-          {firstRounds.map((r) => (
-            <SegmentedNavigationLink
-              key={r.section}
-              active={selected.section === r.section}
-              render={<Link to={`${base}round/${r.roundKey}/`} />}
-              className="h-11 px-1"
-            >
-              {t(keys.tournament.sections[r.section])}
-            </SegmentedNavigationLink>
-          ))}
-        </SegmentedNavigation>
-      ) : null}
-      <nav aria-label={t(keys.tournament.roundsLabel)} className="flex flex-wrap gap-2">
-        {rounds
-          .filter((r) => r.section === selected.section)
-          .map((r) => (
-            <Link
-              key={r.roundKey}
-              to={`${base}round/${r.roundKey}/`}
-              aria-current={selected.roundKey === r.roundKey ? 'page' : undefined}
-              className="flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3 font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background"
-            >
-              {r.slotNumbers.some((n) => slotPhase(slots[n - 1]) === 'live') ? (
-                <span className="size-2 rounded-full bg-primary">
-                  <span className="sr-only">{t(keys.tournament.liveInRound)}</span>
-                </span>
-              ) : null}
-              {t(keys.tournament.rounds[r.roundKey])}
-            </Link>
-          ))}
-      </nav>
-    </div>
-  )
-}
-
-function TournamentHeader({ tournament }: { tournament: PublicTournamentView }) {
+/** On a phone the bracket keeps only the title, so the sheet gets the height. */
+function TournamentHeader({ tournament, compact }: { tournament: PublicTournamentView; compact: boolean }) {
   const t = useTranslator()
   const count = tournament.entrants.length
 
   return (
-    <header className="flex flex-col gap-2">
-      <h1 className="text-[28px] leading-tight font-bold tracking-[-0.02em] text-balance lg:text-[32px]">
+    <header className={cn('flex flex-col gap-2', compact && 'max-lg:px-4')}>
+      <h1
+        className={cn(
+          'text-[28px] leading-tight font-bold tracking-[-0.02em] text-balance lg:text-[32px]',
+          compact && 'max-lg:truncate max-lg:text-xl max-lg:text-nowrap',
+        )}
+      >
         {tournament.title}
       </h1>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-muted-foreground">
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-x-2 gap-y-1.5 text-muted-foreground',
+          compact && 'max-lg:hidden',
+        )}
+      >
         <Badge variant={tournament.status === 'active' ? 'live' : 'neutral'}>
           {t(tournament.status === 'active' ? keys.tournament.status.active : keys.tournament.status.finished)}
         </Badge>
@@ -291,7 +207,7 @@ function LiveTab({
         {live.length ? (
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
             {live.map((slot) => (
-              <SlotCard key={slot.slotNumber} slot={slot} context={context} variant="list" />
+              <SlotCard key={slot.slotNumber} slot={slot} context={context} />
             ))}
           </div>
         ) : (
@@ -303,7 +219,7 @@ function LiveTab({
         {ready.length ? (
           <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
             {ready.map((slot) => (
-              <SlotCard key={slot.slotNumber} slot={slot} context={context} variant="list" />
+              <SlotCard key={slot.slotNumber} slot={slot} context={context} />
             ))}
           </div>
         ) : (
