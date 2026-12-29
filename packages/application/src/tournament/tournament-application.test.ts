@@ -33,9 +33,9 @@ test('the public read carries no organizer-only fields', async () => {
   if (!result.ok) throw new Error(result.reason)
   const { tournament } = result
   expect(tournament.slots[1]?.liveScore).not.toBeNull()
-  expect(tournament.readySlotNumbers).toEqual([3, 4])
 
-  for (const field of ['dispatchQueue', 'drawSeeds']) expect(tournament).not.toHaveProperty(field)
+  for (const field of ['dispatchQueue', 'readySlotNumbers', 'drawSeeds'])
+    expect(tournament).not.toHaveProperty(field)
 
   for (const slot of tournament.slots)
     for (const field of [

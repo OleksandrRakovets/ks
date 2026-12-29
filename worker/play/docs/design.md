@@ -23,7 +23,8 @@ The app has two chrome types. Do not add a third.
   sticky header and above sticky bottom tabs, like App Shell pages. Do not add an inner scroll region.
 - The public tournament bracket (Сітка) is the other fixed viewport page: one zoomable sheet fills the
   height below the header and handles its own pan and pinch, so the page itself never zooms or
-  scrolls. Its camera moves only on the person's input, never on a live update.
+  scrolls. Its camera moves only on the person's input, never on a live update. Its Розклад and
+  Учасники tabs use the reading layout, and on phones all three share the Match Shell's bottom tabs.
 - App Shell list and form pages compose `Page`. The page owns its title from its own loader data.
   `Page` has no subtitle slot: a line under a heading either restates it or makes claims the data
   cannot back.

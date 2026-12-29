@@ -24,7 +24,7 @@ type Projected<Projection> = {
     : Projection[K]
 }
 
-/** The organizer's read; it includes everything the public one does except `readySlotNumbers`. */
+/** The organizer's read: the public one plus targets, undo eligibility and the dispatch queue. */
 export type TournamentView = Projected<ReturnType<typeof projectTournament>>
 
 export type PublicTournamentView = Projected<ReturnType<typeof projectPublicTournament>>

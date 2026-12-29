@@ -3,7 +3,6 @@ import {
   type EvaluatedTournament,
   getBracketTemplate,
   type MatchScoreProjection,
-  sortReadySlotsForDispatch,
 } from '@ks/competition/definitions'
 import type { MatchId, NonNegativeInteger } from '@ks/core'
 import { registry } from '@ks/gameplay/definitions'
@@ -49,16 +48,10 @@ export function projectPublicTournament(
       manualFrames: row?.manualFrames ?? null,
       // With no result, a start time alone means play scored only in the console.
       startedAt: row?.startedAt ?? null,
+      // Orders finished slots in the schedule, newest first.
+      endedAt: row?.endedAt ?? null,
     } as const
   })
-
-  // Slots waiting for a table, in the order they should get one.
-  const readySlotNumbers =
-    evaluated.bracket && status === 'active'
-      ? sortReadySlotsForDispatch(bracketFormat, evaluated.bracket).flatMap(({ slotNumber }) =>
-          evaluated.slots[slotNumber - 1]?.phase === 'ready' ? [slotNumber] : [],
-        )
-      : []
 
   return {
     tournamentId,
@@ -80,7 +73,6 @@ export function projectPublicTournament(
         }) as const,
     ),
     slots,
-    readySlotNumbers,
     standings: evaluated.bracket?.standings ?? [],
   } as const
 }

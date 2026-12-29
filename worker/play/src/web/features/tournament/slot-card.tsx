@@ -29,59 +29,6 @@ export type SlotCardContext = Readonly<{
 }>
 
 /**
- * One bracket slot in a list. State reads from the card itself: a table badge while live, bold
- * and muted scores when finished, source hints while waiting; the phase word is only for screen
- * readers. Names take one line and truncate, with the full label in `title`.
- */
-export function SlotCard({ slot, context }: { slot: TournamentSlot; context: SlotCardContext }) {
-  const t = useTranslator()
-  const phase = slotPhase(slot)
-  const scores = scoreFor(slot, phase, context.gameKey)
-
-  const chips = [
-    { to: slot.winnerTo, loser: false },
-    { to: slot.loserTo, loser: true },
-  ].filter(({ loser }) => !(phase === 'bye' && loser))
-
-  return (
-    <article
-      aria-label={`#${slot.slotNumber} ${t(keys.tournament.rounds[slot.roundKey])}`}
-      className={cn(
-        'flex flex-col gap-1.5 rounded-[0.75em] border border-border bg-card px-3.5 py-2.5 text-base leading-6',
-        phase === 'bye' && 'bg-transparent',
-      )}
-    >
-      <header className="flex h-6 shrink-0 items-center gap-[0.5em] text-muted-foreground">
-        <MatchLabel slot={slot} phase={phase} />
-        <span className="sr-only">{t(keys.tournament.slotStatus[phase])}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-1">
-          <MatchLink slot={slot} phase={phase} gameKey={context.gameKey} />
-          {chips.map(({ to, loser }) => (
-            <DestinationChip key={loser ? 'loser' : 'winner'} to={to} loser={loser} onJump={context.onJump} />
-          ))}
-        </span>
-      </header>
-
-      <div className="grid grid-cols-[1.25em_minmax(0,1fr)_auto] grid-rows-[auto_auto] items-baseline gap-x-[0.375em] gap-y-1">
-        {(['A', 'B'] as const).map((seat) => (
-          <SideRow
-            key={seat}
-            slot={slot}
-            seat={seat}
-            phase={phase}
-            score={scores?.score[seat]}
-            frame={scores?.frame?.[seat]}
-            context={context}
-          />
-        ))}
-      </div>
-
-      {slot.resultSource === 'manual' ? <ManualResult slot={slot} gameKey={context.gameKey} /> : null}
-    </article>
-  )
-}
-
-/**
  * One slot on the bracket sheet, at the sheet's fixed size so connectors meet card centres: a number
  * line, the card, and a line with the routes no connector draws. The sheet zooms, so its text may be
  * smaller than 16px.
@@ -167,7 +114,7 @@ export function scoreFor(slot: TournamentSlot, phase: SlotPhase, gameKey: GameKe
 }
 
 /** The slot number, and the table while it is played. */
-function MatchLabel({ slot, phase }: { slot: TournamentSlot; phase: SlotPhase }) {
+export function MatchLabel({ slot, phase }: { slot: TournamentSlot; phase: SlotPhase }) {
   const t = useTranslator()
 
   return (
@@ -265,80 +212,24 @@ function Route({
   )
 }
 
-function ManualResult({ slot, gameKey }: { slot: TournamentSlot; gameKey: GameKey }) {
+/** A manual result's per-frame scores, folded; long pyramid's one frame is in points. */
+export function ManualFrames({ slot, gameKey }: { slot: TournamentSlot; gameKey: GameKey }) {
   const t = useTranslator()
 
-  return (
-    <div className="text-muted-foreground">
-      {slot.manualFrames !== null && slot.manualFrames.length > 0 ? (
-        <details className="group">
-          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40">
-            <span className="transition-transform group-open:rotate-90" aria-hidden>
-              ›
-            </span>
-            {/* Long pyramid is one frame scored in points. */}
-            {t(gameKey === 'free-pyramid-long' ? keys.tournament.pointDetails : keys.tournament.frameDetails)}
-          </summary>
-          <p className="text-foreground tabular-nums">
-            {slot.manualFrames.map((frame) => `${frame.A}:${frame.B}`).join(' · ')}
-          </p>
-        </details>
-      ) : null}
-      <p>{t(keys.tournament.manualCaption)}</p>
-    </div>
-  )
-}
-
-function DestinationChip({
-  to,
-  loser,
-  onJump,
-}: {
-  to: TournamentSlot['winnerTo']
-  loser: boolean
-  onJump: (slotNumber: number) => void
-}) {
-  const t = useTranslator()
-  const arrow = loser ? '↓' : '→'
-
-  if (to.kind === 'place') {
-    const place = placeLabel(to.place)
-
-    return (
-      <span
-        title={t(loser ? keys.tournament.destination.loserPlace : keys.tournament.destination.winnerPlace, {
-          place,
-        })}
-        className="rounded-md bg-muted px-[0.375em] tabular-nums"
-      >
-        {loser ? `${arrow} ${place}` : `🏆 ${place}`}
-      </span>
-    )
-  }
-
-  const label = t(loser ? keys.tournament.destination.loser : keys.tournament.destination.winner, {
-    slot: to.slot,
-  })
+  if (slot.manualFrames === null || slot.manualFrames.length === 0) return null
 
   return (
-    <button
-      type="button"
-      onClick={() => onJump(to.slot)}
-      aria-label={label}
-      title={label}
-      className="group h-6 rounded-md font-medium tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span
-        className={cn(
-          'block rounded-md px-[0.375em]',
-          loser
-            ? 'bg-info-dim text-info group-hover:bg-info/20'
-            : 'bg-secondary text-foreground group-hover:bg-muted',
-        )}
-      >
-        {arrow} #{to.slot}
-      </span>
-    </button>
+    <details className="group text-muted-foreground">
+      <summary className="flex min-h-10 w-fit cursor-pointer list-none items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
+        <span className="transition-transform group-open:rotate-90" aria-hidden>
+          ›
+        </span>
+        {t(gameKey === 'free-pyramid-long' ? keys.tournament.pointDetails : keys.tournament.frameDetails)}
+      </summary>
+      <p className="text-foreground tabular-nums">
+        {slot.manualFrames.map((frame) => `${frame.A}:${frame.B}`).join(' · ')}
+      </p>
+    </details>
   )
 }
 

@@ -33,19 +33,18 @@ const HISTORY_FIELD = 'ksBracketCamera'
 
 /**
  * The bracket as one zoomable sheet that fills the space it is given. It opens on the round being
- * played, or on `round`; `#slot-N` flies to a slot. Live updates re-render cards in place and never
- * move the camera. The camera survives Back and reload, such as after opening a match.
+ * played; `#slot-N` flies to a slot. Live updates re-render
+ * cards in place and never move the camera. The camera survives Back and reload, such as after
+ * opening a match.
  */
 export function BracketSheet({
   template,
   slots,
   context,
-  round,
 }: {
   template: BracketTemplateView
   slots: ReadonlyArray<TournamentSlot>
   context: SlotCardContext
-  round: Round | null
 }) {
   const t = useTranslator()
   const layout = useMemo(() => sheetLayout(template), [template])
@@ -68,7 +67,7 @@ export function BracketSheet({
 
   // Fixed at the first render, so revalidation never changes where the camera starts.
   const [placement] = useState<CameraPlacement>(() => {
-    const target = round ?? currentRound(template, slots)
+    const target = currentRound(template, slots)
     const playing = target.slotNumbers.find((n) => ['live', 'ready'].includes(slotPhase(slots[n - 1])))
     const box = layout.boxes.get(playing ?? target.slotNumbers[0])!
 

@@ -21,7 +21,7 @@ export default [
   ]),
   route('en?', 'routes/layout-locale.tsx', [
     layout('routes/layout-wide.tsx', [
-      route('tournaments/:tournamentId/:tab?/:roundKey?/', 'routes/tournaments/detail.tsx'),
+      route('tournaments/:tournamentId/:tab?/', 'routes/tournaments/detail.tsx'),
     ]),
     layout('routes/layout-base.tsx', [
       index('routes/index.tsx'),

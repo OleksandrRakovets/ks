@@ -1,9 +1,10 @@
-import type { TournamentStatus } from '@ks/application'
+import type { TournamentStatus, TournamentView } from '@ks/application'
 import { keys } from '@ks/i18n'
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react'
 import { useFetcher } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
+import { formatLabel } from '@/features/tournament/presentation'
 import { translators } from '@/root'
 
 export function RoundLabel({ roundKey }: { roundKey: keyof typeof keys.tournament.rounds }) {
@@ -168,6 +169,6 @@ export function CopyLinkButton({ url, size = 'sm' }: { url: string; size?: 'sm' 
   )
 }
 
-export function formatName(format: string) {
-  return format.startsWith('s') ? `${format.slice(1)} (олімпійка)` : format
+export function formatName(format: TournamentView['bracketFormat']) {
+  return format.startsWith('s') ? `${formatLabel(format)} (олімпійка)` : formatLabel(format)
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { AppShell } from '@/components/app-shell'
+import { BottomTabs } from '@/components/bottom-tabs'
 import { cn } from '@/components/ui/utils'
 
 export type ShellNavigation = {
@@ -57,20 +58,14 @@ export function Shell(props: {
         {props.footer}
       </div>
 
-      <nav
-        className={cn(
-          'grid h-14 shrink-0 grid-cols-2 gap-1 bg-background px-2 py-1.5',
-          isReadingLayout && 'sticky bottom-0 z-40',
-        )}
-        aria-label={props.navigation.label}
-      >
-        <Tab active={props.active === 'primary'} to={props.navigation.primary.to}>
-          {props.navigation.primary.label}
-        </Tab>
-        <Tab active={props.active === 'protocol'} to={props.navigation.protocol.to}>
-          {props.navigation.protocol.label}
-        </Tab>
-      </nav>
+      <BottomTabs
+        label={props.navigation.label}
+        className={isReadingLayout ? 'sticky bottom-0 z-40' : undefined}
+        tabs={[
+          { ...props.navigation.primary, active: props.active === 'primary' },
+          { ...props.navigation.protocol, active: props.active === 'protocol' },
+        ]}
+      />
     </main>
   )
 
@@ -102,21 +97,6 @@ function MatchHeader(props: Extract<ShellHeader, { kind: 'match' }>) {
       </div>
       {props.control ?? <span aria-hidden className="size-11 shrink-0" />}
     </header>
-  )
-}
-
-function Tab(props: { active: boolean; to: string; children: ReactNode }) {
-  return (
-    <Link
-      to={props.to}
-      aria-current={props.active ? 'page' : undefined}
-      className={cn(
-        'grid place-items-center rounded-lg text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-        props.active ? 'bg-overlay text-foreground' : 'text-muted-foreground hover:text-foreground',
-      )}
-    >
-      {props.children}
-    </Link>
   )
 }
 

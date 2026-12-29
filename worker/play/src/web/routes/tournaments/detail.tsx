@@ -7,20 +7,12 @@ import type { Route } from './+types/detail'
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const tournament = await readPublicTournament(context, params.tournamentId)
-  const { tab, roundKey } = params
+  const { tab } = params
 
-  if (tab === 'round') {
-    const round = tournament.template.rounds.find((r) => r.roundKey === roundKey)
-
-    if (!round) throw new Response('Unknown round', { status: 404 })
-
-    return { tournament, tab: 'bracket' as const, round }
-  }
-
-  if (roundKey !== undefined || (tab !== undefined && tab !== 'live' && tab !== 'participants'))
+  if (tab !== undefined && tab !== 'schedule' && tab !== 'participants')
     throw new Response('Unknown tournament page', { status: 404 })
 
-  return { tournament, tab: tab ?? 'bracket', round: null } as const
+  return { tournament, tab: tab ?? 'bracket' } as const
 }
 
 export default function TournamentRoute() {
