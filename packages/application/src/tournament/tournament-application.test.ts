@@ -11,7 +11,7 @@ import {
   sparringDependencies,
   transfer,
 } from '../sparring/sparring.fixtures'
-import { defaultEntrantDisplayName } from './contract'
+import { defaultParticipantDisplayName } from './contract'
 import type { TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
 import { createTournamentApplication, tournamentHooks } from './tournament-application'
@@ -21,7 +21,7 @@ const win = { winnerSide: 'A', framesWonA: 3, framesWonB: 1 } as const
 const flip = { winnerSide: 'B', framesWonA: 2, framesWonB: 3 } as const
 
 test('pair labels join surnames in registration order', () => {
-  expect(defaultEntrantDisplayName(['Олександр Раковець', 'Ігор Ткаченко'])).toBe('Раковець + Ткаченко')
+  expect(defaultParticipantDisplayName(['Олександр Раковець', 'Ігор Ткаченко'])).toBe('Раковець + Ткаченко')
 })
 
 test('the public read carries no organizer-only fields', async () => {
@@ -48,7 +48,7 @@ test('the public read carries no organizer-only fields', async () => {
       expect(slot).not.toHaveProperty(field)
 })
 
-test('a published registration shows only its entrants and keeps draft edits until play starts', async () => {
+test('a published registration shows only its participants and keeps draft edits until play starts', async () => {
   const { read } = await setup(undefined, async (app, tournamentId) => {
     expect(await app.readPublicTournament(tournamentId, 'en')).toEqual({
       ok: false,
@@ -57,8 +57,8 @@ test('a published registration shows only its entrants and keeps draft edits unt
     expect((await app.publishRegistration(tournamentId)).ok).toBe(true)
     expect(await app.publishRegistration(tournamentId)).toEqual({ ok: false, reason: 'invalid-status' })
 
-    // Entrants and the provisional format stay editable.
-    expect((await app.addEntrant(tournamentId, { memberNames: ['Petro Newcomer'] })).ok).toBe(true)
+    // Participants and the provisional format stay editable.
+    expect((await app.addParticipant(tournamentId, { memberNames: ['Petro Newcomer'] })).ok).toBe(true)
     expect((await app.updateTournamentSettings(tournamentId, { bracketFormat: '16-8' })).ok).toBe(true)
 
     // Neither the provisional format nor a prepared draw leaves the server.
@@ -72,9 +72,9 @@ test('a published registration shows only its entrants and keeps draft edits unt
         ...view,
         status: 'registration',
         revision: 0,
-        entrantMode: 'singles',
-        entrants: names.map((displayName, i) => ({
-          entrantId: expect.any(String),
+        participantMode: 'singles',
+        participants: names.map((displayName, i) => ({
+          participantId: expect.any(String),
           displayName,
           memberNames: [i < 8 ? `Ivan ${displayName}` : `Petro ${displayName}`],
         })),
@@ -84,11 +84,11 @@ test('a published registration shows only its entrants and keeps draft edits unt
       {
         ...view,
         status: 'registration',
-        entrantMode: 'singles',
+        participantMode: 'singles',
         createdAt: expect.any(Number),
         startedAt: null,
         endedAt: null,
-        entrantCount: 9,
+        participantCount: 9,
       },
     ])
     expect(await app.recordManualSlotResult(tournamentId, 1, win)).toEqual({
@@ -326,7 +326,7 @@ type RoomState = { status: 'active' | 'finalizing' | 'discarded' }
 
 type App = ReturnType<typeof createTournamentApplication>
 
-/** `beforeDraw` runs once the eight entrants are in, before the draw starts play. */
+/** `beforeDraw` runs once the eight participants are in, before the draw starts play. */
 async function setup(
   clock: Clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv'),
   beforeDraw?: (app: App, tournamentId: TournamentId) => Promise<void>,
@@ -340,7 +340,7 @@ async function setup(
   const store: Pick<TournamentStorage, keyof TournamentStorage> = {
     readHead: unused,
     create: async (record) => {
-      snapshot = { ...record, entrants: [], matches: [] }
+      snapshot = { ...record, participants: [], matches: [] }
     },
     find: async () => snapshot,
     publish: async (record) => {
@@ -358,15 +358,15 @@ async function setup(
 
       return true
     },
-    saveEntrant: async (_, entrant) => {
-      snapshot = { ...snapshot, entrants: [...snapshot.entrants, entrant], drawSeeds: null }
+    saveParticipant: async (_, participant) => {
+      snapshot = { ...snapshot, participants: [...snapshot.participants, participant], drawSeeds: null }
 
       return true
     },
-    removeEntrant: unused,
+    removeParticipant: unused,
     list: async (includeDrafts) =>
       includeDrafts || snapshot.status !== 'draft'
-        ? [{ ...snapshot, entrantCount: snapshot.entrants.length }]
+        ? [{ ...snapshot, participantCount: snapshot.participants.length }]
         : [],
     delete: unused,
     saveSlot: async (before, row, status, endedAt) => {
@@ -425,7 +425,7 @@ async function setup(
     title: 'Cup',
     bracketFormat: 's8',
     gameKey: 'free-pyramid',
-    entrantMode: 'singles',
+    participantMode: 'singles',
   })
 
   if (!created.ok) throw new Error(created.reason)
@@ -433,9 +433,9 @@ async function setup(
   expect((await app.startTournament(tournamentId)).ok).toBe(false)
 
   for (let playerNumber = 1; playerNumber <= 8; playerNumber++)
-    await app.addEntrant(tournamentId, { memberNames: [`Ivan Player${playerNumber}`] })
+    await app.addParticipant(tournamentId, { memberNames: [`Ivan Player${playerNumber}`] })
   // The default label is the surname, so a different first name still collides.
-  expect((await app.addEntrant(tournamentId, { memberNames: [' Petro  player1 '] })).ok).toBe(false)
+  expect((await app.addParticipant(tournamentId, { memberNames: [' Petro  player1 '] })).ok).toBe(false)
   await beforeDraw?.(app, tournamentId)
   expect((await app.generateDraw(tournamentId, { mode: 'manual' })).ok).toBe(true)
   expect((await app.startTournament(tournamentId)).ok).toBe(true)

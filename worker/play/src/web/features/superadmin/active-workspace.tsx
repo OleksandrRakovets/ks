@@ -4,12 +4,12 @@ import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
 import { matchUrl } from '@/features/sparring/urls'
-import { EntrantsTable, RoundTargetsForm, StandingsTable } from '@/features/superadmin/shared-panels'
+import { ParticipantsTable, RoundTargetsForm, StandingsTable } from '@/features/superadmin/shared-panels'
 import {
-  type EntrantNames,
-  entrantNames,
   ManualResultForm,
   type OrganizerSlot,
+  type ParticipantNames,
+  participantNames,
   PlayFields,
   sideName,
   StartSlotForm,
@@ -39,7 +39,7 @@ export function ActiveWorkspace({
   now: number
   origin: string
 }) {
-  const names = entrantNames(tournament)
+  const names = participantNames(tournament)
   const live = tournament.slots.filter((s) => slotPhase(s) === 'live')
   const active = tournament.status === 'active'
 
@@ -88,7 +88,7 @@ export function ActiveWorkspace({
       <AllMatchesPanel tournament={tournament} names={names} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Panel title="Учасники">
-          <EntrantsTable tournament={tournament} removable={false} />
+          <ParticipantsTable tournament={tournament} removable={false} />
         </Panel>
         <Panel title="Місця">
           <StandingsTable tournament={tournament} />
@@ -98,7 +98,7 @@ export function ActiveWorkspace({
   )
 }
 
-function Pairing({ slot, names }: { slot: OrganizerSlot; names: EntrantNames }) {
+function Pairing({ slot, names }: { slot: OrganizerSlot; names: ParticipantNames }) {
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5">
       {(['A', 'B'] as const).map((seat) => {
@@ -111,11 +111,11 @@ function Pairing({ slot, names }: { slot: OrganizerSlot; names: EntrantNames }) 
             <span
               className={cn(
                 'break-words',
-                side.kind !== 'entrant' && 'text-slate-500 italic',
+                side.kind !== 'participant' && 'text-slate-500 italic',
                 slot.winnerSide === seat && 'font-bold',
               )}
             >
-              {side.kind === 'entrant' ? (
+              {side.kind === 'participant' ? (
                 <span className="mr-2 text-slate-500 tabular-nums">{side.seed}</span>
               ) : null}
               {sideName(side, names)}
@@ -151,7 +151,7 @@ function LiveSlotRow({
 }: {
   tournament: TournamentView
   slot: OrganizerSlot
-  names: EntrantNames
+  names: ParticipantNames
   now: number
   origin: string
 }) {
@@ -255,7 +255,7 @@ function QueueRow({
   singleFrame,
 }: {
   entry: TournamentView['dispatchQueue'][number]
-  names: EntrantNames
+  names: ParticipantNames
   singleFrame: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -291,7 +291,7 @@ const PHASE_LABEL: Record<SlotPhase, string> = {
   bye: 'Автопрохід',
 }
 
-function AllMatchesPanel({ tournament, names }: { tournament: TournamentView; names: EntrantNames }) {
+function AllMatchesPanel({ tournament, names }: { tournament: TournamentView; names: ParticipantNames }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [editing, setEditing] = useState<number | null>(null)
   const close = useCallback(() => setEditing(null), [])
@@ -366,7 +366,7 @@ function SlotTableRow({
   onDone,
 }: {
   slot: OrganizerSlot
-  names: EntrantNames
+  names: ParticipantNames
   editing: boolean
   onEdit: () => void
   onDone: () => void

@@ -2,7 +2,7 @@
 import type { MatchId, Seat, UnixEpochMilliseconds } from '@ks/core'
 
 import { findDownstreamSlots } from './bracket'
-import type { EvaluatedTournament, SlotEntrants, SlotLifecycle, TournamentFacts } from './lifecycle'
+import type { EvaluatedTournament, SlotLifecycle, SlotParticipants, TournamentFacts } from './lifecycle'
 import { getBracketTemplate } from './templates'
 
 type Slot = Readonly<{ slotNumber: number }>
@@ -32,7 +32,7 @@ type Decision<Reason extends string, Accepted = unknown> =
 type Decisions = {
   start: Decision<
     'invalid-status' | 'slot-not-ready' | 'live-match-active',
-    Readonly<{ entrants: SlotEntrants }>
+    Readonly<{ participants: SlotParticipants }>
   >
   'edit-table': Decision<'invalid-status' | 'invalid-input'>
   'manual-result': Decision<
@@ -63,7 +63,7 @@ const decisions: Deciders = {
 
     if (slot?.phase !== 'ready') return reject('slot-not-ready')
 
-    return { ok: true, entrants: slot.entrants }
+    return { ok: true, participants: slot.participants }
   },
 
   'edit-table'({ status, bracketFormat }, { slotNumber }) {

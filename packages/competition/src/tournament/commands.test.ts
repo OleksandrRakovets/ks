@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test'
 
-import { type MatchId, newMatchId, newTournamentEntrantId, type Seat, UnixEpochMilliseconds } from '@ks/core'
+import {
+  type MatchId,
+  newMatchId,
+  newTournamentParticipantId,
+  type Seat,
+  UnixEpochMilliseconds,
+} from '@ks/core'
 import * as v from 'valibot'
 
 import { createBracketDraw, evaluateBracket } from './bracket'
@@ -8,7 +14,7 @@ import { canChangeSlotOutcome, completesTournament, decideTournamentCommand } fr
 import { evaluateTournament, type TournamentFacts } from './lifecycle'
 import { InvalidBracketError, listBracketTemplates } from './templates'
 
-const entrants = Array.from({ length: 32 }, () => newTournamentEntrantId())
+const participants = Array.from({ length: 32 }, () => newTournamentParticipantId())
 
 const liveMatchId = newMatchId()
 
@@ -16,7 +22,7 @@ const startedAt = v.parse(UnixEpochMilliseconds, 1000)
 
 const restartedAt = v.parse(UnixEpochMilliseconds, 2000)
 
-// Nine entrants leave BYEs in the lower bracket, so results advance through automatic slots.
+// Nine participants leave BYEs in the lower bracket, so results advance through automatic slots.
 function facts(
   won: ReadonlyArray<number>,
   live: Readonly<Record<number, MatchId>> = {},
@@ -26,7 +32,7 @@ function facts(
   return {
     status,
     bracketFormat: '16-4',
-    drawSeeds: createBracketDraw('16-4', entrants.slice(0, 9), { mode: 'manual' }),
+    drawSeeds: createBracketDraw('16-4', participants.slice(0, 9), { mode: 'manual' }),
     roundTargets: { R1: 3, WB1: 3, LB2: 3 },
     matches: [
       ...won.map((slotNumber) => ({ slotNumber, winnerSide: 'A' as const, liveMatchId: null, startedAt })),
@@ -52,7 +58,7 @@ test('each slot is waiting, a bye, ready, playing or completed', () => {
   expect(slots[23]).toEqual({ phase: 'waiting' })
   expect(evaluate([2]).slots[8]).toEqual({
     phase: 'ready',
-    entrants: { A: entrants[0]!, B: entrants[8]! },
+    participants: { A: participants[0]!, B: participants[8]! },
   })
   expect(() => evaluate([], { 9: liveMatchId })).toThrow(InvalidBracketError)
   expect(evaluate([2], {}, 'active', [9]).slots[8]).toEqual({ phase: 'playing', mode: 'console', startedAt })
@@ -208,7 +214,7 @@ test('a round keeps its target once one of its slots has started', () => {
 test('completion predicted from the state before a result matches the evaluator', () => {
   for (const { key, size } of listBracketTemplates())
     for (let count = size / 2 + 1; count <= size; count++) {
-      const drawSeeds = createBracketDraw(key, entrants.slice(0, count), { mode: 'manual' })
+      const drawSeeds = createBracketDraw(key, participants.slice(0, count), { mode: 'manual' })
 
       const matches: Array<{
         slotNumber: number

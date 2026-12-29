@@ -1,4 +1,4 @@
-import { opponentOf, type Seat, TournamentEntrantId } from '@ks/core'
+import { opponentOf, type Seat, TournamentParticipantId } from '@ks/core'
 import * as v from 'valibot'
 
 import {
@@ -22,14 +22,15 @@ export type BracketDrawOptions =
 /** Manual draws preserve input order. Seeded draws shuffle only the unranked suffix. */
 export function createBracketDraw(
   format: BracketFormatKey,
-  entrantIds: ReadonlyArray<TournamentEntrantId>,
+  participantIds: ReadonlyArray<TournamentParticipantId>,
   options: BracketDrawOptions,
 ): BracketSeedAssignments {
   const template = getBracketTemplate(format)
 
-  if (!v.is(v.array(TournamentEntrantId), entrantIds)) throw new InvalidBracketError('Invalid entrant ID')
-  validateEntrants(template, entrantIds)
-  const draw = [...entrantIds]
+  if (!v.is(v.array(TournamentParticipantId), participantIds))
+    throw new InvalidBracketError('Invalid participant ID')
+  validateParticipants(template, participantIds)
+  const draw = [...participantIds]
 
   switch (options.mode) {
     case 'manual':
@@ -71,7 +72,7 @@ export function evaluateBracket(
 
   if (!v.is(BracketSeedAssignments, seeds) || seeds.length !== template.size)
     throw new InvalidBracketError(`Invalid seeds for ${format}`)
-  validateEntrants(
+  validateParticipants(
     template,
     seeds.filter((id) => id !== null),
   )
@@ -90,14 +91,14 @@ export function evaluateBracket(
 
   function route(destination: SlotDestination, side: ResolvedSlotSide) {
     if (destination.kind === 'slot') feeds[destination.side].set(destination.slot, side)
-    else if (side.kind === 'entrant')
-      standings.push({ entrantId: side.entrantId, seed: side.seed, place: destination.place })
+    else if (side.kind === 'participant')
+      standings.push({ participantId: side.participantId, seed: side.seed, place: destination.place })
   }
 
   function seeded(seed: number): ResolvedSlotSide {
-    const entrantId = seeds[seed - 1] ?? null
+    const participantId = seeds[seed - 1] ?? null
 
-    return entrantId !== null ? { kind: 'entrant', entrantId, seed } : { kind: 'bye' }
+    return participantId !== null ? { kind: 'participant', participantId, seed } : { kind: 'bye' }
   }
 
   const slots = template.slots.map(({ initialSeeds, winnerTo, loserTo, ...slot }): EvaluatedBracketSlot => {
@@ -107,14 +108,14 @@ export function evaluateBracket(
     const sides = { A, B }
     let winnerSide = recorded.get(slotNumber) ?? null
 
-    if (winnerSide !== null && (A.kind !== 'entrant' || B.kind !== 'entrant'))
+    if (winnerSide !== null && (A.kind !== 'participant' || B.kind !== 'participant'))
       throw new InvalidBracketError(`Unplayable slot ${slotNumber}`)
     let status: EvaluatedBracketSlot['status']
 
     if (A.kind === 'pending' || B.kind === 'pending') status = 'waiting'
     else if (A.kind === 'bye' || B.kind === 'bye') {
       status = 'bye'
-      winnerSide = A.kind === 'entrant' ? 'A' : B.kind === 'entrant' ? 'B' : null
+      winnerSide = A.kind === 'participant' ? 'A' : B.kind === 'participant' ? 'B' : null
     } else status = winnerSide === null ? 'ready' : 'completed'
 
     const winner: ResolvedSlotSide = winnerSide
@@ -137,8 +138,8 @@ export function evaluateBracket(
       sides,
       status,
       winnerSide,
-      winnerEntrantId: winner.kind === 'entrant' ? winner.entrantId : null,
-      loserEntrantId: loser.kind === 'entrant' ? loser.entrantId : null,
+      winnerParticipantId: winner.kind === 'participant' ? winner.participantId : null,
+      loserParticipantId: loser.kind === 'participant' ? loser.participantId : null,
     }
   })
 
@@ -193,13 +194,13 @@ export function sortReadySlotsForDispatch(
     )
 }
 
-function validateEntrants(template: BracketTemplate, ids: ReadonlyArray<TournamentEntrantId>) {
+function validateParticipants(template: BracketTemplate, ids: ReadonlyArray<TournamentParticipantId>) {
   if (
-    ids.length < template.minEntrants ||
-    ids.length > template.maxEntrants ||
+    ids.length < template.minParticipants ||
+    ids.length > template.maxParticipants ||
     new Set(ids).size !== ids.length
   )
     throw new InvalidBracketError(
-      `Expected ${template.minEntrants}–${template.maxEntrants} unique entrants for ${template.key}`,
+      `Expected ${template.minParticipants}–${template.maxParticipants} unique participants for ${template.key}`,
     )
 }

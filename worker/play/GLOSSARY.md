@@ -44,6 +44,15 @@ A subdivision of a frame used by games whose play resets or continues across suc
 In old Combined Pyramid, the number of balls a player must legally pot to repay penalties before accumulating a positive score.
 _Avoid_: Negative pots
 
+## Tournament
+
+**Tournament Participant**:
+A player in a singles tournament or a pair in a pairs tournament. A Tournament Participant differs from a Match's participants: one pair is a single Tournament Participant made of two match participants. Code keeps the Tournament prefix, as in `TournamentParticipantId`.
+_Avoid_: Entrant, which is reserved for a future application and approval flow; Contestant
+
+**Slot Side**:
+One of a slot's two positions, keyed by Seat A or B. It holds a Tournament Participant, a pending source (the winner or loser of another slot) or a bye. In code, its kind is `'participant'`, `'pending'` or `'bye'`.
+
 ## Presentation
 
 **Projection**:

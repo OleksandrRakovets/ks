@@ -1,5 +1,5 @@
-import { defaultEntrantDisplayName, type TournamentView } from '@ks/application'
-import type { TournamentEntrantId } from '@ks/core'
+import { defaultParticipantDisplayName, type TournamentView } from '@ks/application'
+import type { TournamentParticipantId } from '@ks/core'
 import { useState } from 'react'
 
 import { useCloseOnSuccess } from '@/features/superadmin/slot-forms'
@@ -52,12 +52,18 @@ export function RoundTargetsForm({
   )
 }
 
-export function EntrantsTable({ tournament, removable }: { tournament: TournamentView; removable: boolean }) {
-  const [editing, setEditing] = useState<TournamentEntrantId | null>(null)
-  const pairs = tournament.entrantMode === 'pairs'
+export function ParticipantsTable({
+  tournament,
+  removable,
+}: {
+  tournament: TournamentView
+  removable: boolean
+}) {
+  const [editing, setEditing] = useState<TournamentParticipantId | null>(null)
+  const pairs = tournament.participantMode === 'pairs'
   const close = () => setEditing(null)
 
-  if (tournament.entrants.length === 0) return <p className="text-slate-600">Учасників ще немає.</p>
+  if (tournament.participants.length === 0) return <p className="text-slate-600">Учасників ще немає.</p>
 
   return (
     <table className="w-full border-collapse text-left">
@@ -71,29 +77,32 @@ export function EntrantsTable({ tournament, removable }: { tournament: Tournamen
         </tr>
       </thead>
       <tbody>
-        {tournament.entrants.map((entrant, index) =>
-          editing === entrant.entrantId ? (
-            <tr key={entrant.entrantId} className="border-b border-slate-100">
+        {tournament.participants.map((participant, index) =>
+          editing === participant.participantId ? (
+            <tr key={participant.participantId} className="border-b border-slate-100">
               <td colSpan={3} className="py-2">
-                <EditEntrantForm entrant={entrant} pairs={pairs} onDone={close} />
+                <EditParticipantForm participant={participant} pairs={pairs} onDone={close} />
               </td>
             </tr>
           ) : (
-            <tr key={entrant.entrantId} className="border-b border-slate-100">
-              <td className="py-2 text-slate-500 tabular-nums">{entrant.seed ?? index + 1}</td>
+            <tr key={participant.participantId} className="border-b border-slate-100">
+              <td className="py-2 text-slate-500 tabular-nums">{participant.seed ?? index + 1}</td>
               <td className="py-2">
-                <span className="font-medium break-words">{entrant.displayName}</span>
-                {pairs && entrant.displayName !== entrant.memberNames.join(' / ') ? (
-                  <span className="block text-slate-500">{entrant.memberNames.join(' · ')}</span>
+                <span className="font-medium break-words">{participant.displayName}</span>
+                {pairs && participant.displayName !== participant.memberNames.join(' / ') ? (
+                  <span className="block text-slate-500">{participant.memberNames.join(' · ')}</span>
                 ) : null}
               </td>
               <td className="py-2 text-right">
                 <div className="flex justify-end gap-1">
-                  <Button size="sm" tone="ghost" onClick={() => setEditing(entrant.entrantId)}>
+                  <Button size="sm" tone="ghost" onClick={() => setEditing(participant.participantId)}>
                     Змінити
                   </Button>
                   {removable ? (
-                    <RemoveEntrant entrantId={entrant.entrantId} name={entrant.displayName} />
+                    <RemoveParticipant
+                      participantId={participant.participantId}
+                      name={participant.displayName}
+                    />
                   ) : null}
                 </div>
               </td>
@@ -105,28 +114,28 @@ export function EntrantsTable({ tournament, removable }: { tournament: Tournamen
   )
 }
 
-function EditEntrantForm({
-  entrant,
+function EditParticipantForm({
+  participant,
   pairs,
   onDone,
 }: {
-  entrant: TournamentView['entrants'][number]
+  participant: TournamentView['participants'][number]
   pairs: boolean
   onDone: () => void
 }) {
   const { fetcher, error, busy } = useConsoleAction()
   useCloseOnSuccess(fetcher.state, fetcher.data, onDone)
-  const generated = entrant.displayName === defaultEntrantDisplayName(entrant.memberNames)
+  const generated = participant.displayName === defaultParticipantDisplayName(participant.memberNames)
 
   return (
     <fetcher.Form method="post" className="flex flex-col gap-2">
-      <input type="hidden" name="intent" value="update-entrant" />
-      <input type="hidden" name="entrantId" value={entrant.entrantId} />
+      <input type="hidden" name="intent" value="update-participant" />
+      <input type="hidden" name="participantId" value={participant.participantId} />
       <div className={pairs ? 'grid grid-cols-3 gap-2' : 'grid grid-cols-2 gap-2'}>
         <input
           name="member1"
           required
-          defaultValue={entrant.memberNames[0]}
+          defaultValue={participant.memberNames[0]}
           aria-label="Гравець 1"
           className={inputClass}
         />
@@ -134,15 +143,15 @@ function EditEntrantForm({
           <input
             name="member2"
             required
-            defaultValue={entrant.memberNames[1]}
+            defaultValue={participant.memberNames[1]}
             aria-label="Гравець 2"
             className={inputClass}
           />
         ) : null}
         <input
           name="displayName"
-          defaultValue={generated ? '' : entrant.displayName}
-          placeholder={defaultEntrantDisplayName(entrant.memberNames)}
+          defaultValue={generated ? '' : participant.displayName}
+          placeholder={defaultParticipantDisplayName(participant.memberNames)}
           aria-label="Назва (необов’язково)"
           className={inputClass}
         />
@@ -160,7 +169,7 @@ function EditEntrantForm({
   )
 }
 
-function RemoveEntrant({ entrantId, name }: { entrantId: TournamentEntrantId; name: string }) {
+function RemoveParticipant({ participantId, name }: { participantId: TournamentParticipantId; name: string }) {
   const { fetcher, busy } = useConsoleAction()
 
   return (
@@ -170,8 +179,8 @@ function RemoveEntrant({ entrantId, name }: { entrantId: TournamentEntrantId; na
         if (!window.confirm(`Прибрати «${name}»? Жеребкування буде скинуто.`)) event.preventDefault()
       }}
     >
-      <input type="hidden" name="intent" value="remove-entrant" />
-      <input type="hidden" name="entrantId" value={entrantId} />
+      <input type="hidden" name="intent" value="remove-participant" />
+      <input type="hidden" name="participantId" value={participantId} />
       <Button type="submit" size="sm" tone="danger" disabled={busy}>
         Прибрати
       </Button>
@@ -194,7 +203,7 @@ export function StandingsTable({ tournament }: { tournament: TournamentView }) {
       </thead>
       <tbody>
         {tournament.standings.map((s) => (
-          <tr key={s.entrantId} className="border-b border-slate-100">
+          <tr key={s.participantId} className="border-b border-slate-100">
             <td className="py-2 font-semibold tabular-nums">{placeLabel(s.place)}</td>
             <td className="py-2 break-words">{s.displayName}</td>
             <td className="py-2 text-slate-500 tabular-nums">{s.seed}</td>

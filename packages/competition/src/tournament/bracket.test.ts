@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { newTournamentEntrantId } from '@ks/core'
+import { newTournamentParticipantId } from '@ks/core'
 import * as v from 'valibot'
 
 import {
@@ -19,7 +19,7 @@ import {
   sortReadySlotsForDispatch,
 } from '../definitions'
 
-const entrants = Array.from({ length: 32 }, () => newTournamentEntrantId())
+const participants = Array.from({ length: 32 }, () => newTournamentParticipantId())
 
 const manualDraw = { mode: 'manual' } as const
 
@@ -136,8 +136,8 @@ for (const template of listBracketTemplates()) {
   })
 
   for (let count = size / 2 + 1; count <= size; count++) {
-    const ids = entrants.slice(0, count)
-    test(`${key}: ${count} entrants finish without self matches or phantom placements`, () => {
+    const ids = participants.slice(0, count)
+    test(`${key}: ${count} participants finish without self matches or phantom placements`, () => {
       const seeds = createBracketDraw(key, ids, manualDraw)
       const outcomes: Array<RecordedSlotOutcome> = []
       let bracket = evaluateBracket(key, seeds, outcomes)
@@ -150,8 +150,8 @@ for (const template of listBracketTemplates()) {
           slotNumber,
           sides: { A, B },
         } of ready) {
-          if (A.kind !== 'entrant' || B.kind !== 'entrant') throw new Error('Missing participant')
-          expect(A.entrantId).not.toBe(B.entrantId)
+          if (A.kind !== 'participant' || B.kind !== 'participant') throw new Error('Missing participant')
+          expect(A.participantId).not.toBe(B.participantId)
           outcomes.unshift({ slotNumber, winnerSide: A.seed < B.seed ? 'A' : 'B' })
         }
 
@@ -160,8 +160,8 @@ for (const template of listBracketTemplates()) {
 
       expect(v.is(EvaluatedBracket, bracket)).toBe(true)
       expect(bracket.standings).toHaveLength(ids.length)
-      expect(new Set(bracket.standings.map((s) => s.entrantId))).toEqual(new Set(ids))
-      expect(bracket.standings[0]).toEqual({ entrantId: ids[0]!, seed: 1, place: { from: 1, to: 1 } })
+      expect(new Set(bracket.standings.map((s) => s.participantId))).toEqual(new Set(ids))
+      expect(bracket.standings[0]).toEqual({ participantId: ids[0]!, seed: 1, place: { from: 1, to: 1 } })
       expect(bracket.standings).toEqual(
         [...bracket.standings].sort((a, b) => a.place.from - b.place.from || a.seed - b.seed),
       )
@@ -169,8 +169,8 @@ for (const template of listBracketTemplates()) {
   }
 }
 
-test('shuffle only unseeded entrants, leaving BYEs last', () => {
-  const ids = entrants.slice(0, 5)
+test('shuffle only unseeded participants, leaving BYEs last', () => {
+  const ids = participants.slice(0, 5)
   const tail = [null, null, null]
   expect(createBracketDraw('s8', ids, { mode: 'random', random: () => 0 })).toEqual([
     ...ids.slice(1),
@@ -191,12 +191,12 @@ test('shuffle only unseeded entrants, leaving BYEs last', () => {
   const manual = [...ids].reverse()
   expect(createBracketDraw('s8', manual, { mode: 'manual' })).toEqual([...manual, ...tail])
 
-  for (const invalid of [ids.slice(1), [...ids, ids[0]!], entrants.slice(0, 9)])
+  for (const invalid of [ids.slice(1), [...ids, ids[0]!], participants.slice(0, 9)])
     expect(() => createBracketDraw('s8', invalid, manualDraw)).toThrow(InvalidBracketError)
 })
 
 test('rejects corrupt assignments and duplicate, unknown, waiting or automatic outcomes', () => {
-  const seeds = createBracketDraw('s8', entrants.slice(0, 5), manualDraw)
+  const seeds = createBracketDraw('s8', participants.slice(0, 5), manualDraw)
 
   for (const invalid of [seeds.slice(1), [null, ...seeds.slice(1)], [seeds[1]!, ...seeds.slice(1)]])
     expect(() => evaluateBracket('s8', invalid, [])).toThrow(InvalidBracketError)
@@ -212,7 +212,7 @@ test('rejects corrupt assignments and duplicate, unknown, waiting or automatic o
 })
 
 test('LB1 double BYE waits for WB1 loser in LB2; downstream follows both paths through automatic advances', () => {
-  const seeds = createBracketDraw('16-4', entrants.slice(0, 9), manualDraw)
+  const seeds = createBracketDraw('16-4', participants.slice(0, 9), manualDraw)
   const initial = evaluateBracket('16-4', seeds, [])
   expect(initial.slots[15]).toMatchObject({
     status: 'bye',
@@ -225,24 +225,24 @@ test('LB1 double BYE waits for WB1 loser in LB2; downstream follows both paths t
   })
   const results: Array<RecordedSlotOutcome> = [2, 9, 10].map((slotNumber) => ({ slotNumber, winnerSide: 'A' }))
   const bracket = evaluateBracket('16-4', seeds, results)
-  expect(bracket.slots[19]).toMatchObject({ status: 'bye', winnerEntrantId: seeds[8] })
+  expect(bracket.slots[19]).toMatchObject({ status: 'bye', winnerParticipantId: seeds[8] })
   expect(bracket.slots[23]?.status).toBe('ready')
   expect(findDownstreamSlots('16-4', 9)).toEqual([20, 21, 24, 25, 26, 27, 28, 29])
 })
 
 test('manual BYEs at seeds 4 and 5 meet in R1 and feed both branches', () => {
-  const seeds = [...entrants.slice(0, 3), null, null, ...entrants.slice(3, 6)]
+  const seeds = [...participants.slice(0, 3), null, null, ...participants.slice(3, 6)]
   const bracket = evaluateBracket('8-4', seeds, [{ slotNumber: 1, winnerSide: 'B' }])
   expect(bracket.slots[1]).toMatchObject({ status: 'bye', winnerSide: null })
-  expect(bracket.slots[4]).toMatchObject({ status: 'bye', winnerEntrantId: seeds[7] })
-  expect(bracket.slots[6]).toMatchObject({ status: 'bye', winnerEntrantId: seeds[0] })
+  expect(bracket.slots[4]).toMatchObject({ status: 'bye', winnerParticipantId: seeds[7] })
+  expect(bracket.slots[6]).toMatchObject({ status: 'bye', winnerParticipantId: seeds[0] })
   expect(bracket.standings).toEqual([])
 })
 
 test('16-4 dispatch prioritizes R1 over WB1 and LB2 over WB2, breaking ties lower first', () => {
   function dispatch(numbers: Array<number>) {
     const results: Array<RecordedSlotOutcome> = numbers.map((slotNumber) => ({ slotNumber, winnerSide: 'A' }))
-    const bracket = evaluateBracket('16-4', entrants.slice(0, 16), results)
+    const bracket = evaluateBracket('16-4', participants.slice(0, 16), results)
 
     return sortReadySlotsForDispatch('16-4', bracket).map((s) => s.slotNumber)
   }

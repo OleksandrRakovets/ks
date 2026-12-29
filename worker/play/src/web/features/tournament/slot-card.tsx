@@ -1,5 +1,5 @@
 import type { PublicDrawnView } from '@ks/application'
-import type { Seat, TournamentEntrantId } from '@ks/core'
+import type { Seat, TournamentParticipantId } from '@ks/core'
 import type { GameKey } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import type { CSSProperties } from 'react'
@@ -18,14 +18,14 @@ import {
 } from '@/features/tournament/presentation'
 import { useRootLocale, useTranslator } from '@/root'
 
-export type Entrant = PublicDrawnView['entrants'][number]
+export type Participant = PublicDrawnView['participants'][number]
 
 export type SlotCardContext = Readonly<{
   gameKey: GameKey
-  entrants: ReadonlyMap<TournamentEntrantId, Entrant>
+  participants: ReadonlyMap<TournamentParticipantId, Participant>
   onJump: (slotNumber: number) => void
-  /** The entrant's own page in this tournament. */
-  participantUrl: (entrantId: TournamentEntrantId) => string
+  /** The participant's own page in this tournament. */
+  participantUrl: (participantId: TournamentParticipantId) => string
 }>
 
 /**
@@ -254,7 +254,7 @@ function SideRow({
   const won = decided && slot.winnerSide === seat
   const lost = decided && slot.winnerSide !== seat
 
-  if (side.kind !== 'entrant')
+  if (side.kind !== 'participant')
     return (
       <>
         <span />
@@ -275,7 +275,7 @@ function SideRow({
       </>
     )
 
-  const entrant = context.entrants.get(side.entrantId)
+  const participant = context.participants.get(side.participantId)
 
   return (
     <>
@@ -286,16 +286,16 @@ function SideRow({
         {side.seed}
       </span>
       <Link
-        to={context.participantUrl(side.entrantId)}
+        to={context.participantUrl(side.participantId)}
         state={fromTournament}
-        title={entrant?.displayName}
+        title={participant?.displayName}
         className={cn(
           'min-w-0 truncate rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring',
           won && 'font-bold text-[var(--bone)]',
           lost && 'text-muted-foreground',
         )}
       >
-        {entrant?.displayName}
+        {participant?.displayName}
       </Link>
       <span className="flex items-baseline justify-end gap-[0.5em] tabular-nums">
         {frame === undefined ? null : <span className="text-[1.0625em] text-amber">{frame}</span>}

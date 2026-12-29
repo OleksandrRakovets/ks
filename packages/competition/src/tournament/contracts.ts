@@ -1,4 +1,4 @@
-import { PositiveInteger, Seat, TournamentEntrantId } from '@ks/core'
+import { PositiveInteger, Seat, TournamentParticipantId } from '@ks/core'
 import * as v from 'valibot'
 
 export const BracketFormatKey = v.picklist(['s8', 's16', 's32', '8-4', '16-4', '16-8', '32-8', '32-16'])
@@ -74,8 +74,8 @@ export const BracketTemplate = v.pipe(
     size,
     elimination: v.picklist(['single', 'double']),
     playoffSize: v.nullable(v.picklist([4, 8, 16])),
-    minEntrants: PositiveInteger,
-    maxEntrants: size,
+    minParticipants: PositiveInteger,
+    maxParticipants: size,
     slots: v.pipe(v.array(BracketSlotTemplate), v.readonly()),
     rounds: v.pipe(v.array(BracketRoundTemplate), v.readonly()),
   }),
@@ -85,7 +85,7 @@ export const BracketTemplate = v.pipe(
 export type BracketTemplate = v.InferOutput<typeof BracketTemplate>
 
 /** Index i holds seed i + 1; null represents a BYE. */
-export const BracketSeedAssignments = v.pipe(v.array(v.nullable(TournamentEntrantId)), v.readonly())
+export const BracketSeedAssignments = v.pipe(v.array(v.nullable(TournamentParticipantId)), v.readonly())
 
 export type BracketSeedAssignments = v.InferOutput<typeof BracketSeedAssignments>
 
@@ -96,11 +96,11 @@ export const RecordedSlotOutcome = v.pipe(
 
 export type RecordedSlotOutcome = v.InferOutput<typeof RecordedSlotOutcome>
 
-const entrantFields = { entrantId: TournamentEntrantId, seed: PositiveInteger }
+const participantFields = { participantId: TournamentParticipantId, seed: PositiveInteger }
 
 export const ResolvedSlotSide = v.pipe(
   v.variant('kind', [
-    v.strictObject({ kind: v.literal('entrant'), ...entrantFields }),
+    v.strictObject({ kind: v.literal('participant'), ...participantFields }),
     v.strictObject({ kind: v.literal('bye') }),
     v.strictObject({
       kind: v.literal('pending'),
@@ -119,15 +119,18 @@ export const EvaluatedBracketSlot = v.pipe(
     sides: v.pipe(v.strictObject({ A: ResolvedSlotSide, B: ResolvedSlotSide }), v.readonly()),
     status: v.picklist(['waiting', 'ready', 'bye', 'completed']),
     winnerSide: v.nullable(Seat),
-    winnerEntrantId: v.nullable(TournamentEntrantId),
-    loserEntrantId: v.nullable(TournamentEntrantId),
+    winnerParticipantId: v.nullable(TournamentParticipantId),
+    loserParticipantId: v.nullable(TournamentParticipantId),
   }),
   v.readonly(),
 )
 
 export type EvaluatedBracketSlot = v.InferOutput<typeof EvaluatedBracketSlot>
 
-export const TournamentStanding = v.pipe(v.strictObject({ ...entrantFields, place: PlaceRange }), v.readonly())
+export const TournamentStanding = v.pipe(
+  v.strictObject({ ...participantFields, place: PlaceRange }),
+  v.readonly(),
+)
 
 export type TournamentStanding = v.InferOutput<typeof TournamentStanding>
 

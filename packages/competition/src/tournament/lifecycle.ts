@@ -1,4 +1,4 @@
-import type { MatchId, Seat, TournamentEntrantId, UnixEpochMilliseconds } from '@ks/core'
+import type { MatchId, Seat, TournamentParticipantId, UnixEpochMilliseconds } from '@ks/core'
 
 import { evaluateBracket } from './bracket'
 import type {
@@ -10,20 +10,20 @@ import type {
 } from './contracts'
 import { InvalidBracketError } from './templates'
 
-export type SlotEntrants = Readonly<Record<Seat, TournamentEntrantId>>
+export type SlotParticipants = Readonly<Record<Seat, TournamentParticipantId>>
 
 /** Where one slot stands. `playing` is scored either in a Live Match or only in the organizer console. */
 export type SlotLifecycle =
   | Readonly<{ phase: 'waiting' }>
   | Readonly<{ phase: 'bye' }>
-  | Readonly<{ phase: 'ready'; entrants: SlotEntrants }>
+  | Readonly<{ phase: 'ready'; participants: SlotParticipants }>
   | Readonly<{ phase: 'playing'; mode: 'live'; liveMatchId: MatchId }>
   | Readonly<{ phase: 'playing'; mode: 'console'; startedAt: UnixEpochMilliseconds }>
   | Readonly<{ phase: 'completed'; winnerSide: Seat }>
 
 /** The stored tournament state that decides every slot's lifecycle. */
 export type TournamentFacts = Readonly<{
-  /** `draft` is private; `registration` is public and takes entrants; both end when play starts. */
+  /** `draft` is private; `registration` is public and takes participants; both end when play starts. */
   status: 'draft' | 'registration' | 'active' | 'finished'
   bracketFormat: BracketFormatKey
   drawSeeds: BracketSeedAssignments | null
@@ -84,12 +84,12 @@ function slotLifecycle(
   const liveMatchId = match?.liveMatchId ?? null
   const startedAt = match?.startedAt ?? null
 
-  if (status === 'ready' && A.kind === 'entrant' && B.kind === 'entrant') {
+  if (status === 'ready' && A.kind === 'participant' && B.kind === 'participant') {
     if (liveMatchId !== null) return { phase: 'playing', mode: 'live', liveMatchId }
 
     if (startedAt !== null) return { phase: 'playing', mode: 'console', startedAt }
 
-    return { phase: 'ready', entrants: { A: A.entrantId, B: B.entrantId } }
+    return { phase: 'ready', participants: { A: A.participantId, B: B.participantId } }
   }
 
   if (liveMatchId !== null || startedAt !== null)

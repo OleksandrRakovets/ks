@@ -11,7 +11,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const { tab } = params
   const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, localeFromContext(context))
 
-  // Until the draw only the entrant list is public, and no other URL may hint at the provisional
+  // Until the draw only the participant list is public, and no other URL may hint at the provisional
   // format. Temporary, since Сітка opens once play starts.
   if (tournament.status === 'registration' && tab !== 'participants') return redirect(`${base}participants/`)
 

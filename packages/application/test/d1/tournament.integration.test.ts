@@ -24,7 +24,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     title: 'Cup',
     gameKey: 'free-pyramid',
     bracketFormat: 's8',
-    entrantMode: 'pairs',
+    participantMode: 'pairs',
     defaultMatchTargetFrames: 1,
   })
 
@@ -33,7 +33,8 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
 
   for (let teamNumber = 1; teamNumber <= 8; teamNumber++)
     expect(
-      (await app.addEntrant(tournamentId, { memberNames: [`Ivan Team${teamNumber}`, 'Petro Partner'] })).ok,
+      (await app.addParticipant(tournamentId, { memberNames: [`Ivan Team${teamNumber}`, 'Petro Partner'] }))
+        .ok,
     ).toBe(true)
   expect(await app.listPublicTournaments('en')).toEqual([])
   expect(await app.readPublicTournament(tournamentId, 'en')).toEqual({
@@ -60,7 +61,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   })
   expect((await app.generateDraw(tournamentId, { mode: 'manual' })).ok).toBe(true)
   expect((await app.startTournament(tournamentId)).ok).toBe(true)
-  expect(await app.listPublicTournaments('en')).toMatchObject([{ entrantCount: 8, status: 'active' }])
+  expect(await app.listPublicTournaments('en')).toMatchObject([{ participantCount: 8, status: 'active' }])
 
   const starts = await Promise.all([
     app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'B', tableLabel: '1' }),
@@ -238,7 +239,7 @@ test('a tournament feed hears each commit once, and losing it fails no write', a
     title: 'Cup',
     gameKey: 'free-pyramid',
     bracketFormat: 's8',
-    entrantMode: 'singles',
+    participantMode: 'singles',
     defaultMatchTargetFrames: 1,
   })
 
@@ -246,7 +247,7 @@ test('a tournament feed hears each commit once, and losing it fails no write', a
   const { tournamentId } = created
 
   for (let player = 1; player <= 8; player++)
-    await app.addEntrant(tournamentId, { memberNames: [`Ivan Player${player}`] })
+    await app.addParticipant(tournamentId, { memberNames: [`Ivan Player${player}`] })
   await app.generateDraw(tournamentId, { mode: 'manual' })
 
   const upgrade = await exports.TournamentLive.getByName(tournamentId).fetch('https://tournament-live/', {

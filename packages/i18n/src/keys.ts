@@ -110,7 +110,7 @@ export const keys = {
     },
     standings: {
       places: 'tournament.standings.places',
-      entrants: 'tournament.standings.entrants',
+      participants: 'tournament.standings.participants',
       playing: 'tournament.standings.playing',
       playingSingle: 'tournament.standings.playingSingle',
       playingAt: 'tournament.standings.playingAt',
@@ -119,7 +119,7 @@ export const keys = {
       waiting: 'tournament.standings.waiting',
       out: 'tournament.standings.out',
       outSingle: 'tournament.standings.outSingle',
-      noEntrants: 'tournament.standings.noEntrants',
+      noParticipants: 'tournament.standings.noParticipants',
     },
     bracketLink: 'tournament.bracketLink',
     participant: {

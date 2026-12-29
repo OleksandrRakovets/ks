@@ -7,7 +7,7 @@ test.fixme('mobile bracket camera survives refresh, revalidation and Back', asyn
     form: {
       title: 'Navigation Cup',
       gameKey: 'combined-pyramid-old',
-      entrantMode: 'singles',
+      participantMode: 'singles',
       bracketFormat: '16-8',
       defaultMatchTargetFrames: 3,
       defaultFrameTargetPoints: 8,
@@ -18,7 +18,7 @@ test.fixme('mobile bracket camera survives refresh, revalidation and Back', asyn
   const path = admin.replace('/superadmin/', '/en/')
 
   for (let i = 1; i <= 9; i++) {
-    await request.post(admin, { form: { intent: 'add-entrant', member1: `Player ${i}` } })
+    await request.post(admin, { form: { intent: 'add-participant', member1: `Player ${i}` } })
   }
 
   await request.post(admin, { form: { intent: 'draw', mode: 'seeded', seededCount: 4 } })

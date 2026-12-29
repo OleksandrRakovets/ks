@@ -1,5 +1,5 @@
 import type { TournamentView } from '@ks/application'
-import type { TournamentEntrantId } from '@ks/core'
+import type { TournamentParticipantId } from '@ks/core'
 import { useEffect, useState } from 'react'
 
 import { Button, FormError, inputClass, useConsoleAction } from '@/features/superadmin/ui'
@@ -7,16 +7,16 @@ import type { SlotSide } from '@/features/tournament/presentation'
 
 export type OrganizerSlot = TournamentView['slots'][number]
 
-export type EntrantNames = ReadonlyMap<TournamentEntrantId, string>
+export type ParticipantNames = ReadonlyMap<TournamentParticipantId, string>
 
-export function entrantNames(tournament: Pick<TournamentView, 'entrants'>): EntrantNames {
-  return new Map(tournament.entrants.map((e) => [e.entrantId, e.displayName]))
+export function participantNames(tournament: Pick<TournamentView, 'participants'>): ParticipantNames {
+  return new Map(tournament.participants.map((e) => [e.participantId, e.displayName]))
 }
 
-export function sideName(side: SlotSide, names: EntrantNames): string {
+export function sideName(side: SlotSide, names: ParticipantNames): string {
   switch (side.kind) {
-    case 'entrant':
-      return names.get(side.entrantId) ?? '—'
+    case 'participant':
+      return names.get(side.participantId) ?? '—'
     case 'bye':
       return 'Без суперника'
     case 'pending':
@@ -181,7 +181,7 @@ export function ManualResultForm({
   onDone,
 }: {
   slot: OrganizerSlot
-  names: EntrantNames
+  names: ParticipantNames
   onDone: () => void
 }) {
   const { fetcher, error, busy } = useConsoleAction()

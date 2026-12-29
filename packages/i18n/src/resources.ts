@@ -103,7 +103,7 @@ export const resources = {
         },
         standings: {
           places: 'Місця',
-          entrants: 'Учасники',
+          participants: 'Учасники',
           playing: 'Грають · {{round}}',
           playingSingle: 'Грає · {{round}}',
           playingAt: 'Грають · {{table}}, {{round}}',
@@ -112,7 +112,7 @@ export const resources = {
           waiting: 'Наступний матч #{{slot}}, {{round}} · суперник із #{{source}}',
           out: 'Вибули · місце {{place}}',
           outSingle: 'Вибуває · місце {{place}}',
-          noEntrants: 'Учасників ще немає.',
+          noParticipants: 'Учасників ще немає.',
         },
         bracketLink: 'Сітка турніру',
         participant: {
@@ -547,7 +547,7 @@ export const resources = {
         },
         standings: {
           places: 'Places',
-          entrants: 'Entrants',
+          participants: 'Participants',
           playing: 'Playing · {{round}}',
           playingSingle: 'Playing · {{round}}',
           playingAt: 'Playing · {{table}}, {{round}}',
@@ -556,7 +556,7 @@ export const resources = {
           waiting: 'Next match #{{slot}}, {{round}} · opponent from #{{source}}',
           out: 'Out · place {{place}}',
           outSingle: 'Out · place {{place}}',
-          noEntrants: 'No entrants yet.',
+          noParticipants: 'No participants yet.',
         },
         bracketLink: 'Tournament bracket',
         participant: {

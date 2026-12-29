@@ -125,7 +125,7 @@ export function useLiveSlots<Slot extends TournamentSlot>(
 
 const noSlots: ReadonlyArray<TournamentSlot> = []
 
-/** Follows a published registration's revision, so entrant changes appear without a reload. */
+/** Follows a published registration's revision, so participant changes appear without a reload. */
 export function useLiveRegistration(tournamentId: TournamentId, revision: number) {
   useLiveSlots({ tournamentId, revision, status: 'registration', slots: noSlots }, 'revision')
 }

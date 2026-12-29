@@ -52,7 +52,9 @@ export function ScheduleTab({
       list: [
         ...slots.filter((s) => slotPhase(s) === 'ready'),
         ...slots.filter(
-          (s) => slotPhase(s) === 'waiting' && (s.sides.A.kind === 'entrant' || s.sides.B.kind === 'entrant'),
+          (s) =>
+            slotPhase(s) === 'waiting' &&
+            (s.sides.A.kind === 'participant' || s.sides.B.kind === 'participant'),
         ),
       ],
     },
@@ -141,7 +143,7 @@ function ScheduleRow({
   )
 }
 
-/** One side of a row: the entrant with its seed, a bye, or the match it comes from. */
+/** One side of a row: the participant with its seed, a bye, or the match it comes from. */
 function Side({
   slot,
   seat,
@@ -176,7 +178,7 @@ function Side({
 
     const names =
       candidates.length > 0 && candidates.length <= NAMED_CANDIDATES
-        ? ` (${candidates.map((id) => context.entrants.get(id)?.displayName).join(` ${t(keys.tournament.participant.or)} `)})`
+        ? ` (${candidates.map((id) => context.participants.get(id)?.displayName).join(` ${t(keys.tournament.participant.or)} `)})`
         : ''
 
     return (
@@ -199,7 +201,7 @@ function Side({
       {/* The seed stays on the name's first line. */}
       {'\u00a0'}
       <Link
-        to={context.participantUrl(side.entrantId)}
+        to={context.participantUrl(side.participantId)}
         state={fromTournament}
         className={cn(
           'rounded-sm underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-current focus-visible:decoration-current focus-visible:ring-2 focus-visible:ring-ring',
@@ -207,7 +209,7 @@ function Side({
           decided && !won && 'text-muted-foreground',
         )}
       >
-        {context.entrants.get(side.entrantId)?.displayName}
+        {context.participants.get(side.participantId)?.displayName}
       </Link>
       <span className="sr-only">
         {' '}

@@ -1,12 +1,12 @@
 import type { PublicDrawnView, PublicTournamentView } from '@ks/application'
-import { opponentOf, type TournamentEntrantId } from '@ks/core'
+import { opponentOf, type TournamentParticipantId } from '@ks/core'
 import { keys } from '@ks/i18n'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
 import {
-  entrantPath,
+  bracketPath,
   fromTournament,
   participantPath,
   placeLabel,
@@ -16,8 +16,8 @@ import {
 import { useTranslator } from '@/root'
 
 /**
- * Учасники: every entrant by seed with where it stands now, so a player finds their own pair without
- * reading the bracket. Each row opens the entrant's page. Final places lead once the tournament has
+ * Учасники: every participant by seed with where it stands now, so a player finds their own pair without
+ * reading the bracket. Each row opens the participant's page. Final places lead once the tournament has
  * finished.
  */
 export function ParticipantsTab({
@@ -30,15 +30,15 @@ export function ParticipantsTab({
   base: string
 }) {
   const t = useTranslator()
-  // Before the draw entrants have no seed and keep their registration order.
+  // Before the draw participants have no seed and keep their registration order.
   const drawn = tournament.status === 'registration' ? null : tournament
-  const seeds = new Map(drawn?.entrants.map((e) => [e.entrantId, e.seed]))
+  const seeds = new Map(drawn?.participants.map((e) => [e.participantId, e.seed]))
 
-  const bySeed = [...tournament.entrants].sort(
-    (a, b) => (seeds.get(a.entrantId) ?? 0) - (seeds.get(b.entrantId) ?? 0),
+  const bySeed = [...tournament.participants].sort(
+    (a, b) => (seeds.get(a.participantId) ?? 0) - (seeds.get(b.participantId) ?? 0),
   )
 
-  const names = new Map(tournament.entrants.map((e) => [e.entrantId, e.displayName]))
+  const names = new Map(tournament.participants.map((e) => [e.participantId, e.displayName]))
   const standings = drawn?.status === 'finished' ? drawn.standings : []
 
   return (
@@ -49,8 +49,8 @@ export function ParticipantsTab({
           <ol className="flex flex-col">
             {standings.map((s) => (
               <RowLink
-                key={s.entrantId}
-                to={participantPath(base, s.entrantId)}
+                key={s.participantId}
+                to={participantPath(base, s.participantId)}
                 leadWidth="w-14"
                 lead={
                   <span
@@ -60,27 +60,29 @@ export function ParticipantsTab({
                   </span>
                 }
               >
-                <span className="break-words">{names.get(s.entrantId)}</span>
+                <span className="break-words">{names.get(s.participantId)}</span>
               </RowLink>
             ))}
           </ol>
         </section>
       ) : null}
       <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">{t(keys.tournament.standings.entrants)}</h2>
+        <h2 className="text-xl font-semibold">{t(keys.tournament.standings.participants)}</h2>
         {bySeed.length ? (
           <ol className="flex flex-col">
             {bySeed.map((e) => {
-              const seed = seeds.get(e.entrantId) ?? null
-              const state = drawn?.status === 'active' ? entrantState(t, drawn, slots, e.entrantId) : null
+              const seed = seeds.get(e.participantId) ?? null
+
+              const state =
+                drawn?.status === 'active' ? participantState(t, drawn, slots, e.participantId) : null
 
               return (
                 <RowLink
-                  key={e.entrantId}
-                  to={participantPath(base, e.entrantId)}
+                  key={e.participantId}
+                  to={participantPath(base, e.participantId)}
                   leadWidth="w-10"
                   lead={
-                    // Entrants have no seed before the draw.
+                    // Participants have no seed before the draw.
                     seed === null ? null : (
                       <span className="text-muted-foreground tabular-nums">
                         <span aria-hidden>{seed}</span>
@@ -91,7 +93,7 @@ export function ParticipantsTab({
                 >
                   <span className="flex min-w-0 flex-col">
                     <span className="font-semibold break-words">{e.displayName}</span>
-                    {tournament.entrantMode === 'pairs' ? (
+                    {tournament.participantMode === 'pairs' ? (
                       <span className="break-words text-muted-foreground">{e.memberNames.join(' · ')}</span>
                     ) : null}
                     {state ? (
@@ -105,7 +107,7 @@ export function ParticipantsTab({
             })}
           </ol>
         ) : (
-          <p className="text-muted-foreground">{t(keys.tournament.standings.noEntrants)}</p>
+          <p className="text-muted-foreground">{t(keys.tournament.standings.noParticipants)}</p>
         )}
       </section>
     </div>
@@ -141,18 +143,18 @@ function RowLink({
   )
 }
 
-/** One line on where an entrant stands: its live, queued or open match, or its place once out. */
-function entrantState(
+/** One line on where a participant stands: its live, queued or open match, or its place once out. */
+function participantState(
   t: ReturnType<typeof useTranslator>,
   tournament: PublicDrawnView,
   slots: ReadonlyArray<TournamentSlot>,
-  entrantId: TournamentEntrantId,
+  participantId: TournamentParticipantId,
 ): { text: string; live: boolean } | null {
-  const { open, seat } = entrantPath(slots, entrantId)
-  const single = tournament.entrantMode === 'singles'
+  const { open, seat } = bracketPath(slots, participantId)
+  const single = tournament.participantMode === 'singles'
 
   if (!open || !seat) {
-    const standing = tournament.standings.find((s) => s.entrantId === entrantId)
+    const standing = tournament.standings.find((s) => s.participantId === participantId)
 
     return standing
       ? {

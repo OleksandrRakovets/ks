@@ -1,4 +1,4 @@
-import { TournamentEntrantId } from '@ks/core'
+import { TournamentParticipantId } from '@ks/core'
 import { useLoaderData } from 'react-router'
 import * as v from 'valibot'
 
@@ -9,16 +9,16 @@ import type { Route } from './+types/participant'
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const tournament = await readPublicTournament(context, params.tournamentId)
-  const entrantId = v.safeParse(TournamentEntrantId, params.entrantId)
+  const participantId = v.safeParse(TournamentParticipantId, params.participantId)
 
-  if (!entrantId.success || !tournament.entrants.some((e) => e.entrantId === entrantId.output))
+  if (!participantId.success || !tournament.participants.some((e) => e.participantId === participantId.output))
     throw new Response('Unknown participant', { status: 404 })
 
-  return { tournament, entrantId: entrantId.output }
+  return { tournament, participantId: participantId.output }
 }
 
 export default function ParticipantRoute() {
-  const { tournament, entrantId } = useLoaderData<typeof loader>()
+  const { tournament, participantId } = useLoaderData<typeof loader>()
 
-  return <ParticipantPage key={entrantId} tournament={tournament} entrantId={entrantId} />
+  return <ParticipantPage key={participantId} tournament={tournament} participantId={participantId} />
 }

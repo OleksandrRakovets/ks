@@ -5,23 +5,23 @@ import {
   NonNegativeInteger,
   PositiveInteger,
   Seat,
-  TournamentEntrantId,
   TournamentId,
+  TournamentParticipantId,
   UnixEpochMilliseconds,
 } from '@ks/core'
 import { GameKey } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
-import type { tournamentEntrants, tournamentMatches, tournaments } from '../../d1/schema'
+import type { tournamentMatches, tournamentParticipants, tournaments } from '../../d1/schema'
 import {
   beforePlay,
-  EntrantDisplayName,
   FrameTargets,
   ManualFrames,
   MemberNames,
+  ParticipantDisplayName,
   RoundTargets,
   TableLabel,
-  TournamentEntrantMode,
+  TournamentParticipantMode,
   TournamentStatus,
   TournamentTitle,
 } from '../contract'
@@ -48,7 +48,7 @@ export const TournamentRecord = v.pipe(
     title: TournamentTitle,
     gameKey: GameKey,
     bracketFormat: BracketFormatKey,
-    entrantMode: TournamentEntrantMode,
+    participantMode: TournamentParticipantMode,
     status: TournamentStatus,
     defaultFrameTargetPoints: PositiveInteger,
     roundTargets: RoundTargets,
@@ -74,11 +74,11 @@ export const TournamentRecord = v.pipe(
 
 export type TournamentRecord = v.InferOutput<typeof TournamentRecord>
 
-export const EntrantRecord = v.pipe(
+export const ParticipantRecord = v.pipe(
   v.strictObject({
     tournamentId: TournamentId,
-    entrantId: TournamentEntrantId,
-    displayName: EntrantDisplayName,
+    participantId: TournamentParticipantId,
+    displayName: ParticipantDisplayName,
     memberNames: MemberNames,
     seedOrder: PositiveInteger,
     createdAt: UnixEpochMilliseconds,
@@ -86,7 +86,7 @@ export const EntrantRecord = v.pipe(
   v.readonly(),
 )
 
-export type EntrantRecord = v.InferOutput<typeof EntrantRecord>
+export type ParticipantRecord = v.InferOutput<typeof ParticipantRecord>
 
 export const SlotRecord = v.pipe(
   v.strictObject({
@@ -131,7 +131,7 @@ export const SlotRecord = v.pipe(
 export type SlotRecord = v.InferOutput<typeof SlotRecord>
 
 export type TournamentSnapshot = TournamentRecord &
-  Readonly<{ entrants: ReadonlyArray<EntrantRecord>; matches: ReadonlyArray<SlotRecord> }>
+  Readonly<{ participants: ReadonlyArray<ParticipantRecord>; matches: ReadonlyArray<SlotRecord> }>
 
 const json = v.parser(v.nullable(v.pipe(v.string(), v.parseJson())))
 
@@ -149,8 +149,8 @@ export function tournamentFromRow({
   })
 }
 
-export function entrantFromRow({ memberNamesJson, ...row }: typeof tournamentEntrants.$inferSelect) {
-  return v.parse(EntrantRecord, { ...row, memberNames: json(memberNamesJson) })
+export function participantFromRow({ memberNamesJson, ...row }: typeof tournamentParticipants.$inferSelect) {
+  return v.parse(ParticipantRecord, { ...row, memberNames: json(memberNamesJson) })
 }
 
 export function slotFromRow({

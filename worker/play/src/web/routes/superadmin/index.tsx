@@ -107,7 +107,7 @@ function Row({ tournament }: { tournament: TournamentListEntry }) {
         ) : null}
       </td>
       <td className="py-2.5 tabular-nums">
-        {tournament.entrantCount} {tournament.entrantMode === 'pairs' ? 'пар' : 'гравців'}
+        {tournament.participantCount} {tournament.participantMode === 'pairs' ? 'пар' : 'гравців'}
       </td>
       <td className="py-2.5">
         <StatusBadge status={tournament.status} />

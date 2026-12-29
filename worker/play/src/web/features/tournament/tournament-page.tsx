@@ -59,9 +59,9 @@ function DrawnPage({
   const t = useTranslator()
   const slots = useLiveSlots(tournament, 'revision')
 
-  const entrants = useMemo(
-    () => new Map(tournament.entrants.map((e) => [e.entrantId, e])),
-    [tournament.entrants],
+  const participants = useMemo(
+    () => new Map(tournament.participants.map((e) => [e.participantId, e])),
+    [tournament.participants],
   )
 
   const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
@@ -87,11 +87,11 @@ function DrawnPage({
 
   const context: SlotCardContext = {
     gameKey: tournament.gameKey,
-    entrants,
+    participants,
     onJump: (n) => {
       void navigate(`${base}#slot-${n}`)
     },
-    participantUrl: (entrantId) => participantPath(base, entrantId),
+    participantUrl: (participantId) => participantPath(base, participantId),
   }
 
   return (
@@ -138,7 +138,7 @@ function DrawnPage({
 /** On a phone the bracket keeps only the title, so the sheet gets the height. */
 function TournamentHeader({ tournament, compact }: { tournament: PublicTournamentView; compact: boolean }) {
   const t = useTranslator()
-  const count = tournament.entrants.length
+  const count = tournament.participants.length
   const badge = statusBadge(tournament.status)
 
   return (
@@ -170,13 +170,18 @@ function TournamentHeader({ tournament, compact }: { tournament: PublicTournamen
         )}
         <span aria-hidden>·</span>
         <span>
-          {t(tournament.entrantMode === 'pairs' ? keys.tournament.mode.pairs : keys.tournament.mode.singles)}
+          {t(
+            tournament.participantMode === 'pairs' ? keys.tournament.mode.pairs : keys.tournament.mode.singles,
+          )}
         </span>
         <span aria-hidden>·</span>
         <span className="tabular-nums">
-          {t(tournament.entrantMode === 'pairs' ? keys.tournament.pairCount : keys.tournament.playerCount, {
-            count,
-          })}
+          {t(
+            tournament.participantMode === 'pairs' ? keys.tournament.pairCount : keys.tournament.playerCount,
+            {
+              count,
+            },
+          )}
         </span>
       </div>
     </header>

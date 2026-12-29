@@ -4,7 +4,7 @@ import * as v from 'valibot'
 
 import { matchUrl } from '@/features/sparring/urls'
 import { QrCapacityError, qrSvg } from '@/features/superadmin/qr-svg'
-import { entrantNames, sideName } from '@/features/superadmin/slot-forms'
+import { participantNames, sideName } from '@/features/superadmin/slot-forms'
 import { CopyLinkButton, RoundLabel } from '@/features/superadmin/ui'
 import { requireApplication } from '@/server/context.server'
 
@@ -24,7 +24,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   // A finished live match keeps its ID, but its URL now shows the Result, not scoring.
   if (!result.ok || slot === undefined || liveMatchId === null || slot.resultSource !== null)
     throw new Response('No live match for this slot', { status: 404 })
-  const names = entrantNames(result.tournament)
+  const names = participantNames(result.tournament)
   const url = new URL(matchUrl(result.tournament.gameKey, liveMatchId, 'uk'), request.url).href
 
   return {

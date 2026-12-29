@@ -6,7 +6,7 @@ import {
   slotCriticalDepth,
   sortReadySlotsForDispatch,
 } from '@ks/competition/definitions'
-import { type MatchId, opponentOf, type TournamentEntrantId } from '@ks/core'
+import { type MatchId, opponentOf, type TournamentParticipantId } from '@ks/core'
 import type { SupportedLocale } from '@ks/i18n'
 
 import { type LiveScore, projectPublicTournament } from './public-projection'
@@ -30,7 +30,7 @@ export function projectTournament(
   now: number,
   scores: ReadonlyMap<MatchId, LiveScore>,
 ) {
-  const { matches, entrants, ...metadata } = tournament
+  const { matches, participants, ...metadata } = tournament
   const evaluated = evaluateTournament(tournament)
   const view = projectPublicTournament(tournament, evaluated, locale, scores)
 
@@ -42,7 +42,7 @@ export function projectTournament(
         )
       : []
 
-  const lastFinishedAt = new Map<TournamentEntrantId, number>()
+  const lastFinishedAt = new Map<TournamentParticipantId, number>()
 
   const slots = view.slots.map((slot) => {
     const slotNumber = slot.slotNumber
@@ -50,9 +50,9 @@ export function projectTournament(
 
     if (row !== undefined && row.endedAt !== null) {
       for (const side of Object.values(slot.sides)) {
-        if (side.kind !== 'entrant') continue
-        const previous = lastFinishedAt.get(side.entrantId) ?? 0
-        lastFinishedAt.set(side.entrantId, Math.max(previous, row.endedAt))
+        if (side.kind !== 'participant') continue
+        const previous = lastFinishedAt.get(side.participantId) ?? 0
+        lastFinishedAt.set(side.participantId, Math.max(previous, row.endedAt))
       }
     }
 
@@ -78,8 +78,8 @@ export function projectTournament(
     const waitStarts: Array<number> = []
 
     for (const side of Object.values(slot.sides)) {
-      if (side.kind !== 'entrant') continue
-      const waitingSince = lastFinishedAt.get(side.entrantId) ?? tournament.startedAt
+      if (side.kind !== 'participant') continue
+      const waitingSince = lastFinishedAt.get(side.participantId) ?? tournament.startedAt
 
       if (waitingSince !== null) waitStarts.push(waitingSince)
     }
@@ -95,12 +95,14 @@ export function projectTournament(
   return {
     ...metadata,
     ...view,
-    entrants: view.entrants.map((entrant, index) => ({ ...entrants[index]!, ...entrant }) as const),
+    participants: view.participants.map(
+      (participant, index) => ({ ...participants[index]!, ...participant }) as const,
+    ),
     slots,
     dispatchQueue,
     standings: view.standings.map((standing) => {
-      const { displayName, memberNames } = entrants.find(
-        (entrant) => entrant.entrantId === standing.entrantId,
+      const { displayName, memberNames } = participants.find(
+        (participant) => participant.participantId === standing.participantId,
       )!
 
       return { ...standing, displayName, memberNames } as const

@@ -27,11 +27,11 @@ type Projected<Projection> = {
 /** The organizer's read: the public one plus targets, undo eligibility and the dispatch queue. */
 export type TournamentView = Projected<ReturnType<typeof projectTournament>>
 
-/** A drawn tournament's public read: its bracket, schedule, entrants by seed and standings. */
+/** A drawn tournament's public read: its bracket, schedule, participants by seed and standings. */
 export type PublicDrawnView = Omit<Projected<ReturnType<typeof projectPublicTournament>>, 'status'> &
   Readonly<{ status: 'active' | 'finished' }>
 
-/** A published registration's public read: its entrants and nothing that can change before the draw. */
+/** A published registration's public read: its participants and nothing that can change before the draw. */
 export type PublicRegistrationView = Projected<ReturnType<typeof projectPublicRegistration>>
 
 /** What anyone with the link reads; pages narrow on `status`. */
@@ -49,14 +49,14 @@ export type TournamentListEntry = Pick<
   | 'title'
   | 'gameKey'
   | 'gameTitle'
-  | 'entrantMode'
+  | 'participantMode'
   | 'bracketFormat'
   | 'status'
   | 'createdAt'
   | 'startedAt'
   | 'endedAt'
 > &
-  Readonly<{ entrantCount: NonNegativeInteger }>
+  Readonly<{ participantCount: NonNegativeInteger }>
 
 export type TournamentLink = Readonly<{
   tournamentId: TournamentId
@@ -80,34 +80,34 @@ export const TournamentTitle = label(80)
 
 export type TournamentTitle = v.InferOutput<typeof TournamentTitle>
 
-export const EntrantDisplayName = label(80)
+export const ParticipantDisplayName = label(80)
 
-export type EntrantDisplayName = v.InferOutput<typeof EntrantDisplayName>
+export type ParticipantDisplayName = v.InferOutput<typeof ParticipantDisplayName>
 
-/** The label an entrant gets without a display name: each member's surname (last word), as in `Раковець + Ткаченко`. */
-export function defaultEntrantDisplayName(memberNames: ReadonlyArray<string>) {
+/** The label a participant gets without a display name: each member's surname (last word), as in `Раковець + Ткаченко`. */
+export function defaultParticipantDisplayName(memberNames: ReadonlyArray<string>) {
   return memberNames.map((name) => name.trim().split(/\s+/).at(-1)!).join(' + ')
 }
 
-export const EntrantMemberName = label(40)
+export const ParticipantMemberName = label(40)
 
-export type EntrantMemberName = v.InferOutput<typeof EntrantMemberName>
+export type ParticipantMemberName = v.InferOutput<typeof ParticipantMemberName>
 
 /** Short table names such as `VIP1` or `3`, so badges stay one line on bracket cards. */
 export const TableLabel = label(6)
 
 export type TableLabel = v.InferOutput<typeof TableLabel>
 
-export const TournamentEntrantMode = v.picklist(['singles', 'pairs'])
+export const TournamentParticipantMode = v.picklist(['singles', 'pairs'])
 
-export type TournamentEntrantMode = v.InferOutput<typeof TournamentEntrantMode>
+export type TournamentParticipantMode = v.InferOutput<typeof TournamentParticipantMode>
 
-/** Draft is private; registration is published and takes entrants until play starts. */
+/** Draft is private; registration is published and takes participants until play starts. */
 export const TournamentStatus = v.picklist(['draft', 'registration', 'active', 'finished'])
 
 export type TournamentStatus = v.InferOutput<typeof TournamentStatus>
 
-/** Before play starts, the organizer may change entrants, settings and the draw. */
+/** Before play starts, the organizer may change participants, settings and the draw. */
 export function beforePlay(status: TournamentStatus): status is 'draft' | 'registration' {
   return status === 'draft' || status === 'registration'
 }
@@ -131,7 +131,7 @@ export type RoundTargets = v.InferOutput<typeof RoundTargets>
 
 const settings = v.strictObject({
   title: TournamentTitle,
-  entrantMode: TournamentEntrantMode,
+  participantMode: TournamentParticipantMode,
   bracketFormat: BracketFormatKey,
   defaultFrameTargetPoints: v.exactOptional(PositiveInteger),
   roundTargets: v.exactOptional(RoundTargets),
@@ -161,18 +161,21 @@ export const UpdateTournamentSettingsInput = v.pipe(v.partial(settings), v.reado
 export type UpdateTournamentSettingsInput = v.InferOutput<typeof UpdateTournamentSettingsInput>
 
 export const MemberNames = v.pipe(
-  v.union([v.strictTuple([EntrantMemberName]), v.strictTuple([EntrantMemberName, EntrantMemberName])]),
+  v.union([
+    v.strictTuple([ParticipantMemberName]),
+    v.strictTuple([ParticipantMemberName, ParticipantMemberName]),
+  ]),
   v.readonly(),
 )
 
 export type MemberNames = v.InferOutput<typeof MemberNames>
 
-export const AddTournamentEntrantInput = v.pipe(
-  v.strictObject({ memberNames: MemberNames, displayName: v.exactOptional(EntrantDisplayName) }),
+export const AddTournamentParticipantInput = v.pipe(
+  v.strictObject({ memberNames: MemberNames, displayName: v.exactOptional(ParticipantDisplayName) }),
   v.readonly(),
 )
 
-export type AddTournamentEntrantInput = v.InferOutput<typeof AddTournamentEntrantInput>
+export type AddTournamentParticipantInput = v.InferOutput<typeof AddTournamentParticipantInput>
 
 export const GenerateTournamentDrawInput = v.pipe(
   v.variant('mode', [
