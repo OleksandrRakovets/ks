@@ -1,4 +1,5 @@
 import type { TournamentView } from '@ks/application'
+import type { BySeatNumber } from '@ks/core'
 import { registry } from '@ks/gameplay/definitions'
 import { Fragment, useCallback, useState } from 'react'
 import { Link } from 'react-router'
@@ -102,7 +103,19 @@ export function ActiveWorkspace({
   )
 }
 
-function Pairing({ slot, names }: { slot: OrganizerSlot; names: ParticipantNames }) {
+function wholeMinutes(ms: number) {
+  return Math.floor(ms / 60_000)
+}
+
+function Pairing({
+  slot,
+  names,
+  waitMsBySeat,
+}: {
+  slot: OrganizerSlot
+  names: ParticipantNames
+  waitMsBySeat?: BySeatNumber
+}) {
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5">
       {(['A', 'B'] as const).map((seat) => {
@@ -127,6 +140,9 @@ function Pairing({ slot, names }: { slot: OrganizerSlot; names: ParticipantNames
             <span className="flex justify-end gap-2 tabular-nums">
               {frame === undefined ? null : <span className="text-amber-700">{frame}</span>}
               {score === undefined ? null : <span className="font-semibold">{score}</span>}
+              {waitMsBySeat === undefined ? null : (
+                <span className="text-slate-600">чекає {wholeMinutes(waitMsBySeat[seat])} хв</span>
+              )}
             </span>
           </div>
         )
@@ -164,7 +180,7 @@ function LiveSlotRow({
   const discard = useConsoleAction()
   const [manual, setManual] = useState(false)
   const path = slot.liveMatchId === null ? null : matchUrl(tournament.gameKey, slot.liveMatchId, 'uk')
-  const minutes = slot.startedAt === null ? null : Math.max(0, Math.floor((now - slot.startedAt) / 60_000))
+  const minutes = slot.startedAt === null ? null : Math.max(0, wholeMinutes(now - slot.startedAt))
 
   return (
     <article className="flex flex-col gap-3 rounded-lg border border-emerald-200 bg-emerald-50/40 p-4">
@@ -312,19 +328,17 @@ function QueueRow({
   singleFrame: boolean
 }) {
   const [open, setOpen] = useState(false)
-  const wait = entry.longestWaitMs === null ? null : Math.floor(entry.longestWaitMs / 60_000)
 
   return (
     <article className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4">
       <header className="flex flex-wrap items-center gap-2">
         <SlotTitle slot={entry} />
         {entry.unblocksWaitingSlot ? <Chip tone="amber">Розблокує матч</Chip> : null}
-        {wait === null ? null : <span className="text-slate-600 tabular-nums">чекають {wait} хв</span>}
         <span className="ml-auto text-slate-600 tabular-nums">
           до {entry.effectiveTargets.matchTargetFrames}
         </span>
       </header>
-      <Pairing slot={entry} names={names} />
+      <Pairing slot={entry} names={names} waitMsBySeat={entry.waitMsBySeat} />
       {open ? (
         <StartSlotForm slot={entry} singleFrame={singleFrame} onDone={() => setOpen(false)} />
       ) : (

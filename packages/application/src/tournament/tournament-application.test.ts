@@ -43,7 +43,7 @@ test('the public read carries no organizer-only fields', async () => {
       'effectiveTargets',
       'criticalDepth',
       'unblocksWaitingSlot',
-      'longestWaitMs',
+      'waitMsBySeat',
       'savedScore',
       'finish',
     ])
@@ -327,6 +327,39 @@ test('console play holds a table without a room until a result or a cancel ends 
   })
 })
 
+test('each pair waits from its own last match, or from the start when a bye was all it had', async () => {
+  const clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv')
+  const { app, tournamentId, read } = await setup(clock, undefined, 7)
+  const at = (minutes: number) => clock.fixedDate.setTime(createdAt + minutes * 60_000)
+
+  const play = async (slotNumber: number, endsAt: number, score: SaveSlotScoreInput = win) => {
+    await app.startSlotConsoleMatch(tournamentId, slotNumber, { tableLabel: '1' })
+    const consoleStartedAt = (await read()).slots[slotNumber - 1]!.startedAt!
+    at(endsAt)
+    expect((await end(app, tournamentId, slotNumber, score, { consoleStartedAt })).ok).toBe(true)
+  }
+
+  // Seven pairs in a bracket of eight: #1 is a bye, so its pair meets the winner of #2 in #5.
+  await play(2, 10)
+  await play(3, 12)
+  await play(4, 20)
+  at(25)
+
+  const waits = async () =>
+    (await read()).dispatchQueue.map(({ slotNumber, waitMsBySeat }) => ({ slotNumber, waitMsBySeat }))
+
+  expect(await waits()).toEqual([
+    { slotNumber: 5, waitMsBySeat: { A: 25 * 60_000, B: 15 * 60_000 } },
+    { slotNumber: 6, waitMsBySeat: { A: 13 * 60_000, B: 5 * 60_000 } },
+  ])
+
+  // Both finalists have now played twice; each waits from the later match.
+  await play(6, 32)
+  await play(5, 40, flip)
+  at(45)
+  expect(await waits()).toEqual([{ slotNumber: 7, waitMsBySeat: { A: 5 * 60_000, B: 13 * 60_000 } }])
+})
+
 test('a manual result survives concurrent edits that win the revision', async () => {
   const { app, tournamentId, read, start, store, roomState } = await setup()
   const liveMatchId = await start(1)
@@ -435,10 +468,11 @@ type RoomState = { status: 'active' | 'finalizing' | 'discarded' }
 
 type App = ReturnType<typeof createTournamentApplication>
 
-/** `beforeDraw` runs once the eight participants are in, before the draw starts play. */
+/** `beforeDraw` runs once the participants are in, before the draw starts play. */
 async function setup(
   clock: Clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv'),
   beforeDraw?: (app: App, tournamentId: TournamentId) => Promise<void>,
+  participantCount = 8,
 ) {
   let snapshot: TournamentSnapshot
 
@@ -541,7 +575,7 @@ async function setup(
   const tournamentId = created.tournamentId
   expect((await app.startTournament(tournamentId)).ok).toBe(false)
 
-  for (let playerNumber = 1; playerNumber <= 8; playerNumber++)
+  for (let playerNumber = 1; playerNumber <= participantCount; playerNumber++)
     await app.addParticipant(tournamentId, { memberNames: [`Ivan Player${playerNumber}`] })
   // The default label is the surname, so a different first name still collides.
   expect((await app.addParticipant(tournamentId, { memberNames: [' Petro  player1 '] })).ok).toBe(false)
