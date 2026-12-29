@@ -73,7 +73,7 @@ const decisions: Deciders = {
   },
 
   'manual-result'(tournament, command) {
-    if (tournament.status === 'draft') return reject('invalid-status')
+    if (tournament.status === 'draft' || tournament.status === 'registration') return reject('invalid-status')
     const { slotNumber, winnerSide } = command
     const slot = tournament.slots[slotNumber - 1]
 

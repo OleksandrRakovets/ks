@@ -22,7 +22,8 @@ export function useLiveSlots<Slot extends TournamentSlot>(
   periodicRead: 'revision' | 'full',
 ): ReadonlyArray<Slot> {
   const { tournamentId, revision, slots } = tournament
-  const enabled = tournament.status === 'active'
+  // Registration pages follow the feed too, so new entrants appear without a reload.
+  const enabled = tournament.status === 'active' || tournament.status === 'registration'
   const [scores, setScores] = useState<ReadonlyMap<MatchId, ScoreUpdate>>(() => new Map())
   const { revalidate } = useRevalidator()
   const live = useMemo(() => liveMatchIds(slots), [slots])

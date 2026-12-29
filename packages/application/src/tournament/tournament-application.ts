@@ -26,6 +26,7 @@ import { discardMatch } from '../sparring/discard-match'
 import type { SparringDependencies } from '../sparring/sparring-application'
 import {
   AddTournamentEntrantInput,
+  beforePlay,
   CreateTournamentInput,
   defaultEntrantDisplayName,
   EntrantDisplayName,
@@ -114,7 +115,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
     if (!tournament) return missing
 
-    if (tournament.status === 'finished' || (editedEntrantId === undefined && tournament.status !== 'draft'))
+    if (tournament.status === 'finished' || (editedEntrantId === undefined && !beforePlay(tournament.status)))
       return locked
     const existing = tournament.entrants.find((entrant) => entrant.entrantId === editedEntrantId)
 
@@ -165,7 +166,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
     if (!tournament) return missing
 
-    if (tournament.status !== 'draft') return locked
+    if (!beforePlay(tournament.status)) return locked
     let drawSeeds = tournament.drawSeeds
 
     if ('generate' in request) {
@@ -264,7 +265,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         return locked
 
       if (
-        tournament.status !== 'draft' &&
+        !beforePlay(tournament.status) &&
         (settings.bracketFormat || settings.entrantMode || settings.gameConfiguration)
       )
         return locked
@@ -318,6 +319,17 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       return saved ? ok : changed
     },
 
+    /** Publishes a draft's registration: its page lists entrants while the organizer keeps adding them. */
+    async publishRegistration(tournamentId: TournamentId) {
+      const tournament = await store.find(tournamentId)
+
+      if (!tournament) return missing
+
+      if (tournament.status !== 'draft') return locked
+
+      return (await store.publish({ ...tournament, status: 'registration' })) ? ok : changed
+    },
+
     async deleteTournament(tournamentId: TournamentId) {
       const tournament = await store.find(tournamentId)
 
@@ -342,7 +354,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!tournament) return missing
 
-      if (tournament.status !== 'draft') return locked
+      if (!beforePlay(tournament.status)) return locked
 
       if (!tournament.entrants.some((entrant) => entrant.entrantId === entrantId))
         return fail('unknown-entrant')
@@ -538,7 +550,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!tournament) return missing
 
-      if (tournament.status === 'draft') return locked
+      if (beforePlay(tournament.status)) return locked
       const now = clock.nowMs()
       const row = slotRecord(tournament, slotNumber, now)
 
@@ -634,11 +646,13 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const snapshot = await store.find(tournamentId)
 
       if (!snapshot || snapshot.status === 'draft') return missing
-      const scores = await liveScores(snapshot)
+      // A draw prepared during registration stays private until play starts.
+      const visible = snapshot.status === 'registration' ? { ...snapshot, drawSeeds: null } : snapshot
+      const scores = await liveScores(visible)
 
       const tournament: PublicTournamentView = projectPublicTournament(
-        snapshot,
-        evaluateTournament(snapshot),
+        visible,
+        evaluateTournament(visible),
         locale,
         scores,
       )

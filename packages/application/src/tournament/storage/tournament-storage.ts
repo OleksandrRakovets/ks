@@ -53,6 +53,13 @@ export class TournamentStorage {
     return this.#announce(record, saved.length === 1)
   }
 
+  /** Makes a draft public for registration; `record` carries the new status at the read revision. */
+  async publish(record: TournamentRecord) {
+    const saved = await this.#advance(record, { status: record.status })
+
+    return this.#announce(record, saved.length === 1)
+  }
+
   async saveDraw(record: TournamentRecord) {
     const { drawSeedsJson, status, startedAt } = tournamentValues(record)
     const saved = await this.#advance(record, { drawSeedsJson, status, startedAt })
@@ -144,7 +151,7 @@ export class TournamentStorage {
         ),
     ])
 
-    return saved.length === 1
+    return this.#announce(snapshot, saved.length === 1)
   }
 
   async saveSlot(

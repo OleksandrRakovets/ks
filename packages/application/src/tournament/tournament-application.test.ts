@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import { projectMatchScore } from '@ks/competition/definitions'
-import { type Clock, FixedClock, newCommandId, newMatchId } from '@ks/core'
+import { type Clock, FixedClock, newCommandId, newMatchId, type TournamentId } from '@ks/core'
 
 import { createSparringApplication } from '../sparring/sparring-application'
 import {
@@ -46,6 +46,39 @@ test('the public read carries no organizer-only fields', async () => {
       'longestWaitMs',
     ])
       expect(slot).not.toHaveProperty(field)
+})
+
+test('a published registration shows only its entrants and keeps draft edits until play starts', async () => {
+  const { read } = await setup(undefined, async (app, tournamentId) => {
+    expect(await app.readPublicTournament(tournamentId, 'en')).toEqual({
+      ok: false,
+      reason: 'unknown-tournament',
+    })
+    expect((await app.publishRegistration(tournamentId)).ok).toBe(true)
+    expect(await app.publishRegistration(tournamentId)).toEqual({ ok: false, reason: 'invalid-status' })
+
+    // Entrants and the provisional format stay editable: a duplicate name gets past the status check.
+    expect(await app.addEntrant(tournamentId, { memberNames: ['Petro Player1'] })).toEqual({
+      ok: false,
+      reason: 'duplicate-display-name',
+    })
+    expect((await app.updateTournamentSettings(tournamentId, { bracketFormat: '8-4' })).ok).toBe(true)
+    expect((await app.updateTournamentSettings(tournamentId, { bracketFormat: 's8' })).ok).toBe(true)
+
+    // A prepared draw stays private until play starts.
+    expect((await app.generateDraw(tournamentId, { mode: 'manual' })).ok).toBe(true)
+    const result = await app.readPublicTournament(tournamentId, 'en')
+
+    if (!result.ok) throw new Error(result.reason)
+    expect(result.tournament).toMatchObject({ status: 'registration', slots: [], readySlotNumbers: [] })
+    expect(result.tournament.entrants.map((e) => e.seed)).toEqual(Array.from({ length: 8 }, () => null))
+    expect(await app.recordManualSlotResult(tournamentId, 1, win)).toEqual({
+      ok: false,
+      reason: 'invalid-status',
+    })
+  })
+
+  expect((await read()).status).toBe('active')
 })
 
 test('a waiting opponent changes dispatch priority hints; downstream play locks only the outcome', async () => {
@@ -272,7 +305,13 @@ test('a failed slot write discards the newly activated room and preserves the D1
 
 type RoomState = { status: 'active' | 'finalizing' | 'discarded' }
 
-async function setup(clock: Clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv')) {
+type App = ReturnType<typeof createTournamentApplication>
+
+/** `beforeDraw` runs once the eight entrants are in, before the draw starts play. */
+async function setup(
+  clock: Clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv'),
+  beforeDraw?: (app: App, tournamentId: TournamentId) => Promise<void>,
+) {
   let snapshot: TournamentSnapshot
 
   const unused = async (): Promise<never> => {
@@ -285,6 +324,11 @@ async function setup(clock: Clock = new FixedClock(new Date(createdAt), 'Europe/
       snapshot = { ...record, entrants: [], matches: [] }
     },
     find: async () => snapshot,
+    publish: async (record) => {
+      snapshot = { ...snapshot, ...record }
+
+      return true
+    },
     saveDraw: async (record) => {
       snapshot = { ...snapshot, ...record }
 
@@ -370,6 +414,7 @@ async function setup(clock: Clock = new FixedClock(new Date(createdAt), 'Europe/
     await app.addEntrant(tournamentId, { memberNames: [`Ivan Player${playerNumber}`] })
   // The default label is the surname, so a different first name still collides.
   expect((await app.addEntrant(tournamentId, { memberNames: [' Petro  player1 '] })).ok).toBe(false)
+  await beforeDraw?.(app, tournamentId)
   expect((await app.generateDraw(tournamentId, { mode: 'manual' })).ok).toBe(true)
   expect((await app.startTournament(tournamentId)).ok).toBe(true)
 

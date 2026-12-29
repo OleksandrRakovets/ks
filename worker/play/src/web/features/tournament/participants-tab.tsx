@@ -62,6 +62,9 @@ export function ParticipantsTab({
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">{t(keys.tournament.standings.entrants)}</h2>
         <ol className="flex flex-col">
+          {bySeed.length ? null : (
+            <p className="text-muted-foreground">{t(keys.tournament.standings.noEntrants)}</p>
+          )}
           {bySeed.map((e) => {
             const state = finished ? null : entrantState(t, tournament, slots, e.entrantId)
 
@@ -71,16 +74,13 @@ export function ParticipantsTab({
                 to={participantPath(base, e.entrantId)}
                 leadWidth="w-10"
                 lead={
-                  <span className="text-muted-foreground tabular-nums">
-                    {e.seed === null ? (
-                      '—'
-                    ) : (
-                      <>
-                        <span aria-hidden>{e.seed}</span>
-                        <span className="sr-only">{t(keys.tournament.seed, { seed: e.seed })}</span>
-                      </>
-                    )}
-                  </span>
+                  // Entrants have no seed before the draw.
+                  e.seed === null ? null : (
+                    <span className="text-muted-foreground tabular-nums">
+                      <span aria-hidden>{e.seed}</span>
+                      <span className="sr-only">{t(keys.tournament.seed, { seed: e.seed })}</span>
+                    </span>
+                  )
                 }
               >
                 <span className="flex min-w-0 flex-col">
@@ -120,7 +120,7 @@ function RowLink({
         state={fromTournament}
         className="flex min-h-12 items-center gap-2 rounded-sm py-3 outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className={cn('flex shrink-0 self-start', leadWidth)}>{lead}</span>
+        {lead === null ? null : <span className={cn('flex shrink-0 self-start', leadWidth)}>{lead}</span>}
         <span className="min-w-0 flex-1">{children}</span>
         <span aria-hidden className="shrink-0 px-1 text-xl text-muted-foreground">
           ›

@@ -9,7 +9,7 @@ import { cn } from '@/components/ui/utils'
 import { BracketSheet } from '@/features/tournament/bracket-sheet'
 import { useLiveSlots } from '@/features/tournament/live-scores'
 import { ParticipantsTab } from '@/features/tournament/participants-tab'
-import { formatLabel, participantPath, slotPhase } from '@/features/tournament/presentation'
+import { formatLabel, participantPath, slotPhase, statusBadge } from '@/features/tournament/presentation'
 import { ScheduleTab } from '@/features/tournament/schedule-tab'
 import type { SlotCardContext } from '@/features/tournament/slot-card'
 import { localizedPath } from '@/i18n'
@@ -37,6 +37,9 @@ export function TournamentPage({
   const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
   const navigate = useNavigate()
   const bracket = tab === 'bracket'
+
+  // Until the draw only the entrant list is public, so a single tab needs no navigation.
+  const drawn = tournament.status !== 'registration'
 
   const tabs = [
     { id: 'bracket', to: base, label: t(keys.tournament.tabs.bracket) },
@@ -74,18 +77,20 @@ export function TournamentPage({
       )}
     >
       <TournamentHeader tournament={tournament} compact={bracket} />
-      <SegmentedNavigation aria-label={t(keys.tournament.tabs.label)} className="hidden grid-cols-3 lg:grid">
-        {tabs.map((item) => (
-          <SegmentedNavigationLink
-            key={item.id}
-            active={tab === item.id}
-            className="h-11 gap-2 px-5"
-            render={<Link to={item.to} />}
-          >
-            {item.label}
-          </SegmentedNavigationLink>
-        ))}
-      </SegmentedNavigation>
+      {drawn ? (
+        <SegmentedNavigation aria-label={t(keys.tournament.tabs.label)} className="hidden grid-cols-3 lg:grid">
+          {tabs.map((item) => (
+            <SegmentedNavigationLink
+              key={item.id}
+              active={tab === item.id}
+              className="h-11 gap-2 px-5"
+              render={<Link to={item.to} />}
+            >
+              {item.label}
+            </SegmentedNavigationLink>
+          ))}
+        </SegmentedNavigation>
+      ) : null}
       {bracket ? (
         <BracketSheet template={tournament.template} slots={slots} context={context} />
       ) : tab === 'schedule' ? (
@@ -93,17 +98,19 @@ export function TournamentPage({
       ) : (
         <ParticipantsTab tournament={tournament} slots={slots} base={base} />
       )}
-      <div
-        className={cn(
-          'sticky bottom-0 z-20 -mx-4 mt-auto bg-background pb-[env(safe-area-inset-bottom,0px)] lg:hidden',
-          bracket && 'mx-0',
-        )}
-      >
-        <BottomTabs
-          label={t(keys.tournament.tabs.label)}
-          tabs={tabs.map((item) => ({ to: item.to, label: item.label, active: item.id === tab }))}
-        />
-      </div>
+      {drawn ? (
+        <div
+          className={cn(
+            'sticky bottom-0 z-20 -mx-4 mt-auto bg-background pb-[env(safe-area-inset-bottom,0px)] lg:hidden',
+            bracket && 'mx-0',
+          )}
+        >
+          <BottomTabs
+            label={t(keys.tournament.tabs.label)}
+            tabs={tabs.map((item) => ({ to: item.to, label: item.label, active: item.id === tab }))}
+          />
+        </div>
+      ) : null}
     </main>
   )
 }
@@ -112,6 +119,7 @@ export function TournamentPage({
 function TournamentHeader({ tournament, compact }: { tournament: PublicTournamentView; compact: boolean }) {
   const t = useTranslator()
   const count = tournament.entrants.length
+  const badge = statusBadge(tournament.status)
 
   return (
     <header className={cn('flex flex-col gap-2', compact && 'max-lg:px-4')}>
@@ -129,14 +137,17 @@ function TournamentHeader({ tournament, compact }: { tournament: PublicTournamen
           compact && 'max-lg:hidden',
         )}
       >
-        <Badge variant={tournament.status === 'active' ? 'live' : 'neutral'}>
-          {t(tournament.status === 'active' ? keys.tournament.status.active : keys.tournament.status.finished)}
-        </Badge>
+        <Badge variant={badge.variant}>{t(badge.label)}</Badge>
         <span>{tournament.gameTitle}</span>
-        <span aria-hidden>·</span>
-        <span className="font-semibold text-foreground tabular-nums">
-          {formatLabel(tournament.bracketFormat)}
-        </span>
+        {/* The format can still change until the draw. */}
+        {tournament.status === 'registration' ? null : (
+          <>
+            <span aria-hidden>·</span>
+            <span className="font-semibold text-foreground tabular-nums">
+              {formatLabel(tournament.bracketFormat)}
+            </span>
+          </>
+        )}
         <span aria-hidden>·</span>
         <span>
           {t(tournament.entrantMode === 'pairs' ? keys.tournament.mode.pairs : keys.tournament.mode.singles)}

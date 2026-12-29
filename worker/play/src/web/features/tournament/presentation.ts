@@ -1,5 +1,6 @@
 import type { PublicTournamentView } from '@ks/application'
 import type { Seat, TournamentEntrantId } from '@ks/core'
+import { keys } from '@ks/i18n'
 
 export type TournamentSlot = PublicTournamentView['slots'][number]
 
@@ -16,6 +17,16 @@ export function slotPhase(slot: Pick<TournamentSlot, 'status' | 'startedAt' | 'r
   if (slot.startedAt !== null && slot.resultSource === null) return 'live'
 
   return slot.status
+}
+
+/** A public tournament's status badge. Drafts never reach public pages. */
+export function statusBadge(status: PublicTournamentView['status']) {
+  if (status === 'active') return { variant: 'live', label: keys.tournament.status.active } as const
+
+  return {
+    variant: 'neutral',
+    label: status === 'finished' ? keys.tournament.status.finished : keys.tournament.status.registration,
+  } as const
 }
 
 /**

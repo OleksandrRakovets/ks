@@ -14,6 +14,7 @@ import * as v from 'valibot'
 
 import type { tournamentEntrants, tournamentMatches, tournaments } from '../../d1/schema'
 import {
+  beforePlay,
   EntrantDisplayName,
   FrameTargets,
   ManualFrames,
@@ -48,8 +49,8 @@ export const TournamentRecord = v.pipe(
       getBracketTemplate(tournament.bracketFormat).rounds.every(
         (round) => tournament.roundTargets[round.roundKey] !== undefined,
       ) &&
-      (tournament.status === 'draft' || tournament.drawSeeds !== null) &&
-      (tournament.status === 'draft') === (tournament.startedAt === null) &&
+      (beforePlay(tournament.status) || tournament.drawSeeds !== null) &&
+      beforePlay(tournament.status) === (tournament.startedAt === null) &&
       (tournament.status === 'finished') === (tournament.endedAt !== null) &&
       (tournament.gameKey !== 'free-pyramid-long' ||
         (tournament.gameConfiguration?.rackRollover !== undefined &&

@@ -1,6 +1,7 @@
-import { useLoaderData } from 'react-router'
+import { redirect, useLoaderData } from 'react-router'
 
 import { TournamentPage } from '@/features/tournament/tournament-page'
+import { localeFromContext, localizedPath } from '@/i18n'
 import { readPublicTournament } from '@/routes/tournaments/public-tournament.server'
 
 import type { Route } from './+types/detail'
@@ -8,6 +9,11 @@ import type { Route } from './+types/detail'
 export async function loader({ params, context }: Route.LoaderArgs) {
   const tournament = await readPublicTournament(context, params.tournamentId)
   const { tab } = params
+  const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, localeFromContext(context))
+
+  // Until the draw only the entrant list is public; temporary, since Сітка opens once play starts.
+  if (tournament.status === 'registration' && tab !== 'participants')
+    return redirect(`${base}participants/`)
 
   if (tab !== undefined && tab !== 'schedule' && tab !== 'participants')
     throw new Response('Unknown tournament page', { status: 404 })

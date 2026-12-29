@@ -88,9 +88,15 @@ export const TournamentEntrantMode = v.picklist(['singles', 'pairs'])
 
 export type TournamentEntrantMode = v.InferOutput<typeof TournamentEntrantMode>
 
-export const TournamentStatus = v.picklist(['draft', 'active', 'finished'])
+/** Draft is private; registration is published and takes entrants until play starts. */
+export const TournamentStatus = v.picklist(['draft', 'registration', 'active', 'finished'])
 
 export type TournamentStatus = v.InferOutput<typeof TournamentStatus>
+
+/** Before play starts, the organizer may change entrants, settings and the draw. */
+export function beforePlay(status: TournamentStatus): status is 'draft' | 'registration' {
+  return status === 'draft' || status === 'registration'
+}
 
 /** The revision check's response: a live page reloads the tournament only when this moves. */
 export const TournamentRevision = v.pipe(v.object({ revision: NonNegativeInteger }), v.readonly())
@@ -99,7 +105,7 @@ export type TournamentRevision = v.InferOutput<typeof TournamentRevision>
 
 /** What the server needs to know without loading a published tournament: whether it changed or ended. */
 export const TournamentHead = v.pipe(
-  v.object({ status: v.picklist(['active', 'finished']), revision: NonNegativeInteger }),
+  v.object({ status: v.picklist(['registration', 'active', 'finished']), revision: NonNegativeInteger }),
   v.readonly(),
 )
 

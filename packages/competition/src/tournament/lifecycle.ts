@@ -23,7 +23,8 @@ export type SlotLifecycle =
 
 /** The stored tournament state that decides every slot's lifecycle. */
 export type TournamentFacts = Readonly<{
-  status: 'draft' | 'active' | 'finished'
+  /** `draft` is private; `registration` is public and takes entrants; both end when play starts. */
+  status: 'draft' | 'registration' | 'active' | 'finished'
   bracketFormat: BracketFormatKey
   drawSeeds: BracketSeedAssignments | null
   roundTargets: Readonly<Partial<Record<BracketRoundKey, number>>>

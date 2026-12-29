@@ -1,3 +1,4 @@
+import { beforePlay } from '@ks/application'
 import { TournamentId } from '@ks/core'
 import { Link, useLoaderData } from 'react-router'
 import * as v from 'valibot'
@@ -42,21 +43,24 @@ export default function SuperadminTournament() {
         <h1 className="w-full text-3xl font-bold tracking-tight">{tournament.title}</h1>
         <StatusBadge status={tournament.status} />
         <Chip>{tournament.gameTitle}</Chip>
-        <Chip>{formatName(tournament.bracketFormat)}</Chip>
+        <Chip>
+          {formatName(tournament.bracketFormat)}
+          {beforePlay(tournament.status) ? ', можна змінити до запуску' : null}
+        </Chip>
         <Chip>{tournament.entrantMode === 'pairs' ? 'Пари' : 'Одиночний'}</Chip>
         <span className="text-slate-600 tabular-nums">{tournament.entrants.length} учасників</span>
         {tournament.status === 'draft' ? null : (
           <a
-            href={`/tournaments/${tournament.tournamentId}/`}
+            href={`/tournaments/${tournament.tournamentId}/${tournament.status === 'registration' ? 'participants/' : ''}`}
             target="_blank"
             rel="noopener noreferrer"
             className={`${buttonClass('secondary', 'sm')} ml-auto`}
           >
-            Публічна сітка ↗
+            {tournament.status === 'registration' ? 'Публічна сторінка ↗' : 'Публічна сітка ↗'}
           </a>
         )}
       </header>
-      {tournament.status === 'draft' ? (
+      {beforePlay(tournament.status) ? (
         <DraftWorkspace tournament={tournament} />
       ) : (
         <ActiveWorkspace tournament={{ ...tournament, slots }} now={now} origin={origin} />

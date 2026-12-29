@@ -89,7 +89,11 @@ export function ParticipantPage({
     >
       {details.length ? <p className="-mt-4 text-muted-foreground">{details.join(' · ')}</p> : null}
 
-      {path.open && path.seat ? (
+      {tournament.status === 'registration' ? (
+        <p className="rounded-xl border border-border bg-card p-4 text-lg">
+          {t(keys.tournament.participant.beforeDraw)}
+        </p>
+      ) : path.open && path.seat ? (
         <section className="flex flex-col gap-3">
           {slotPhase(path.open) === 'live' ? null : (
             <h2 className="text-xl font-semibold">{t(keys.tournament.participant.nextMatch)}</h2>
@@ -103,18 +107,20 @@ export function ParticipantPage({
         </p>
       ) : null}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">{t(keys.tournament.participant.played)}</h2>
-        {path.played.length ? (
-          <ol className="flex flex-col">
-            {path.played.map((slot) => (
-              <Played key={slot.slotNumber} slot={slot} context={context} />
-            ))}
-          </ol>
-        ) : (
-          <p className="text-muted-foreground">{t(keys.tournament.participant.notPlayed)}</p>
-        )}
-      </section>
+      {tournament.status === 'registration' ? null : (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-xl font-semibold">{t(keys.tournament.participant.played)}</h2>
+          {path.played.length ? (
+            <ol className="flex flex-col">
+              {path.played.map((slot) => (
+                <Played key={slot.slotNumber} slot={slot} context={context} />
+              ))}
+            </ol>
+          ) : (
+            <p className="text-muted-foreground">{t(keys.tournament.participant.notPlayed)}</p>
+          )}
+        </section>
+      )}
     </Page>
   )
 }

@@ -1,4 +1,4 @@
-import type { TournamentListEntry } from '@ks/application'
+import { beforePlay, type TournamentListEntry } from '@ks/application'
 import { Link, useLoaderData } from 'react-router'
 
 import { buttonClass, Panel, StatusBadge } from '@/features/superadmin/ui'
@@ -16,6 +16,7 @@ export default function SuperadminIndex() {
 
   const groups = [
     { title: 'Чернетки', items: tournaments.filter((t) => t.status === 'draft') },
+    { title: 'Реєстрація', items: tournaments.filter((t) => t.status === 'registration') },
     { title: 'Тривають', items: tournaments.filter((t) => t.status === 'active') },
     { title: 'Завершені', items: tournaments.filter((t) => t.status === 'finished') },
   ]
@@ -68,7 +69,16 @@ function Row({ tournament }: { tournament: TournamentListEntry }) {
         </Link>
       </td>
       <td className="py-2.5">
-        {tournament.status === 'draft' ? null : (
+        {tournament.status === 'draft' ? null : tournament.status === 'registration' ? (
+          <Link
+            to={`/tournaments/${tournament.tournamentId}/participants/`}
+            target="_blank"
+            rel="noopener"
+            className={buttonClass('ghost', 'sm')}
+          >
+            Учасники ↗
+          </Link>
+        ) : (
           <div className="flex gap-1">
             <Link
               to={`/tournaments/${tournament.tournamentId}/`}
@@ -90,7 +100,12 @@ function Row({ tournament }: { tournament: TournamentListEntry }) {
         )}
       </td>
       <td className="py-2.5">{tournament.gameTitle}</td>
-      <td className="py-2.5 font-semibold tabular-nums">{formatLabel(tournament.bracketFormat)}</td>
+      <td className="py-2.5 font-semibold tabular-nums">
+        {formatLabel(tournament.bracketFormat)}
+        {beforePlay(tournament.status) ? (
+          <span className="font-normal text-slate-500"> (попередній)</span>
+        ) : null}
+      </td>
       <td className="py-2.5 tabular-nums">
         {tournament.entrantCount} {tournament.entrantMode === 'pairs' ? 'пар' : 'гравців'}
       </td>
