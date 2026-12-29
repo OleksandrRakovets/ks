@@ -23,7 +23,7 @@ export function BrandWordmark({ className, title = 'Play! and Keep Score' }: Bra
         fill="var(--a-green)"
         style={{ filter: 'drop-shadow(var(--ks-wordmark-badge-shadow))' }}
       />
-      <path d={PATHS.ks} fill="#fff" />
+      <path d={PATHS.ks} fill="#fff" transform="translate(0 1.55)" />
       <path d={PATHS.play} fill="var(--t-primary)" transform="scale(0.938 1)" />
       <path d={PATHS.keep} fill="var(--a-amber)" transform="scale(0.938 1)" />
       <path d={PATHS.score} fill="var(--t-secondary)" transform="matrix(0.938 0 0 1 8 0)" />
