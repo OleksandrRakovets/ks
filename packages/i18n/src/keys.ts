@@ -41,12 +41,14 @@ export const keys = {
   },
   tournament: {
     empty: 'tournament.empty',
+    registrationSection: 'tournament.registrationSection',
     activeSection: 'tournament.activeSection',
     finishedSection: 'tournament.finishedSection',
     startedOn: 'tournament.startedOn',
     pairCount: 'tournament.pairCount',
     playerCount: 'tournament.playerCount',
     status: {
+      registration: 'tournament.status.registration',
       active: 'tournament.status.active',
       finished: 'tournament.status.finished',
     },
@@ -117,6 +119,7 @@ export const keys = {
       waiting: 'tournament.standings.waiting',
       out: 'tournament.standings.out',
       outSingle: 'tournament.standings.outSingle',
+      noEntrants: 'tournament.standings.noEntrants',
     },
     bracketLink: 'tournament.bracketLink',
     participant: {
@@ -141,6 +144,7 @@ export const keys = {
       noOpponent: 'tournament.participant.noOpponent',
       played: 'tournament.participant.played',
       notPlayed: 'tournament.participant.notPlayed',
+      beforeDraw: 'tournament.participant.beforeDraw',
       walkover: 'tournament.participant.walkover',
       won: 'tournament.participant.won',
       lost: 'tournament.participant.lost',

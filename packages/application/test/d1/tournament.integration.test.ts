@@ -40,7 +40,24 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     ok: false,
     reason: 'unknown-tournament',
   })
-  expect((await app.readAdminTournament(tournamentId, 'en')).ok).toBe(true)
+  const draft = await app.readAdminTournament(tournamentId, 'en')
+
+  if (!draft.ok) throw new Error(draft.reason)
+  vi.spyOn(TournamentStorage.prototype, 'publish').mockImplementationOnce(async function (
+    this: TournamentStorage,
+    ...args
+  ) {
+    expect((await app.updateTournamentSettings(tournamentId, { title: 'Cup' })).ok).toBe(true)
+
+    return this.publish(...args)
+  })
+  expect(await app.publishRegistration(tournamentId)).toEqual({ ok: false, reason: 'tournament-changed' })
+  expect(await app.readTournamentHead(tournamentId)).toBeNull()
+  expect((await app.publishRegistration(tournamentId)).ok).toBe(true)
+  expect(await app.readTournamentHead(tournamentId)).toEqual({
+    status: 'registration',
+    revision: draft.tournament.revision + 2,
+  })
   expect((await app.generateDraw(tournamentId, { mode: 'manual' })).ok).toBe(true)
   expect((await app.startTournament(tournamentId)).ok).toBe(true)
   expect(await app.listPublicTournaments('en')).toMatchObject([{ entrantCount: 8, status: 'active' }])
@@ -104,7 +121,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   })
   const read = await restored.readPublicTournament(tournamentId, 'en')
 
-  if (!read.ok) throw new Error(read.reason)
+  if (!read.ok || read.tournament.status === 'registration') throw new Error('Expected a drawn read')
   expect(read.tournament.slots[0]).toMatchObject({
     status: 'completed',
     resultSource: 'live',
@@ -129,7 +146,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   const consoleStartedAt = clock.nowMs()
   const playing = await restored.readPublicTournament(tournamentId, 'en')
 
-  if (!playing.ok) throw new Error(playing.reason)
+  if (!playing.ok || playing.tournament.status === 'registration') throw new Error('Expected a drawn read')
   expect(playing.tournament.slots[1]).toMatchObject({
     startedAt: consoleStartedAt,
     liveMatchId: null,

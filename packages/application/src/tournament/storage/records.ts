@@ -14,6 +14,7 @@ import * as v from 'valibot'
 
 import type { tournamentEntrants, tournamentMatches, tournaments } from '../../d1/schema'
 import {
+  beforePlay,
   EntrantDisplayName,
   FrameTargets,
   ManualFrames,
@@ -27,6 +28,19 @@ import {
 
 const times = { startedAt: v.nullable(UnixEpochMilliseconds), endedAt: v.nullable(UnixEpochMilliseconds) }
 
+/**
+ * A tournament row as storage may hold it. The check rejects field combinations no workflow writes,
+ * so a corrupt or hand-edited row fails at the read instead of misleading a projection. Read it one
+ * conjunct at a time:
+ *
+ * 1. Every round of the bracket format has a target, so a format change cannot leave a round
+ *    without one.
+ * 2. Once play has started (active or finished), the draw exists. Before play it may be absent.
+ * 3. A start time exists exactly when play has started.
+ * 4. An end time exists exactly when the tournament is finished.
+ * 5. Long pyramid is one frame scored in points: it needs a rack rollover rule, and every round's
+ *    target is one frame.
+ */
 export const TournamentRecord = v.pipe(
   v.strictObject({
     tournamentId: TournamentId,
@@ -48,8 +62,8 @@ export const TournamentRecord = v.pipe(
       getBracketTemplate(tournament.bracketFormat).rounds.every(
         (round) => tournament.roundTargets[round.roundKey] !== undefined,
       ) &&
-      (tournament.status === 'draft' || tournament.drawSeeds !== null) &&
-      (tournament.status === 'draft') === (tournament.startedAt === null) &&
+      (beforePlay(tournament.status) || tournament.drawSeeds !== null) &&
+      beforePlay(tournament.status) === (tournament.startedAt === null) &&
       (tournament.status === 'finished') === (tournament.endedAt !== null) &&
       (tournament.gameKey !== 'free-pyramid-long' ||
         (tournament.gameConfiguration?.rackRollover !== undefined &&

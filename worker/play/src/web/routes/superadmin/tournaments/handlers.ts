@@ -155,6 +155,8 @@ async function runAction(tournaments: Tournaments, id: TournamentId, form: FormD
       return outcome(await tournaments.setManualDraw(id, seeds))
     }
 
+    case 'publish':
+      return outcome(await tournaments.publishRegistration(id))
     case 'start':
       return outcome(await tournaments.startTournament(id))
     case 'delete': {

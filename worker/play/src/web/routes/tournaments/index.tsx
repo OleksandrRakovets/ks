@@ -1,10 +1,10 @@
-import type { TournamentListEntry } from '@ks/application'
+import type { PublicTournamentListEntry } from '@ks/application'
 import { keys } from '@ks/i18n'
 import { Link, useLoaderData } from 'react-router'
 
 import { Page } from '@/components/page'
 import { Badge } from '@/components/ui'
-import { formatLabel } from '@/features/tournament/presentation'
+import { formatLabel, statusBadge } from '@/features/tournament/presentation'
 import { localeFromContext, localizedPath } from '@/i18n'
 import { useRootLocale, useTranslator } from '@/root'
 import { requireApplication } from '@/server/context.server'
@@ -25,11 +25,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 }
 
-type Entry = TournamentListEntry & { readonly startedLabel: string | null }
+type Entry = PublicTournamentListEntry & { readonly startedLabel: string | null }
 
 export default function TournamentsRoute() {
   const { tournaments } = useLoaderData<typeof loader>()
   const t = useTranslator()
+  const registration = tournaments.filter((x) => x.status === 'registration')
   const active = tournaments.filter((x) => x.status === 'active')
   const finished = tournaments.filter((x) => x.status === 'finished')
 
@@ -37,6 +38,7 @@ export default function TournamentsRoute() {
     <Page title={t(keys.nav.tournaments)}>
       {tournaments.length === 0 ? <p className="text-muted-foreground">{t(keys.tournament.empty)}</p> : null}
       {[
+        { key: 'registration', title: t(keys.tournament.registrationSection), items: registration },
         { key: 'active', title: t(keys.tournament.activeSection), items: active },
         { key: 'finished', title: t(keys.tournament.finishedSection), items: finished },
       ].map((group) =>
@@ -56,24 +58,34 @@ export default function TournamentsRoute() {
 function TournamentRow({ tournament }: { tournament: Entry }) {
   const t = useTranslator()
   const locale = useRootLocale()
+  const badge = statusBadge(tournament.status)
+  // Until the draw only the entrant list is public.
+  const registration = tournament.status === 'registration'
 
   return (
     <Link
-      to={localizedPath(`/tournaments/${tournament.tournamentId}/`, locale)}
+      to={localizedPath(
+        `/tournaments/${tournament.tournamentId}/${registration ? 'participants/' : ''}`,
+        locale,
+      )}
       className="flex flex-col gap-2 rounded-xl border border-border bg-card px-4 py-3.5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/30"
     >
       <div className="flex items-start justify-between gap-3">
         <span className="text-[18px] leading-snug font-semibold break-words">{tournament.title}</span>
-        <Badge variant={tournament.status === 'active' ? 'live' : 'neutral'} className="shrink-0">
-          {t(tournament.status === 'active' ? keys.tournament.status.active : keys.tournament.status.finished)}
+        <Badge variant={badge.variant} className="shrink-0">
+          {t(badge.label)}
         </Badge>
       </div>
       <p className="flex flex-wrap gap-x-2 text-muted-foreground">
         <span>{tournament.gameTitle}</span>
-        <span aria-hidden>·</span>
-        <span className="font-semibold text-foreground tabular-nums">
-          {formatLabel(tournament.bracketFormat)}
-        </span>
+        {tournament.status === 'registration' ? null : (
+          <>
+            <span aria-hidden>·</span>
+            <span className="font-semibold text-foreground tabular-nums">
+              {formatLabel(tournament.bracketFormat)}
+            </span>
+          </>
+        )}
         <span aria-hidden>·</span>
         <span>
           {t(tournament.entrantMode === 'pairs' ? keys.tournament.mode.pairs : keys.tournament.mode.singles)}

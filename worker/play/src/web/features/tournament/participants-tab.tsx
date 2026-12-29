@@ -1,4 +1,4 @@
-import type { PublicTournamentView } from '@ks/application'
+import type { PublicDrawnView, PublicTournamentView } from '@ks/application'
 import { opponentOf, type TournamentEntrantId } from '@ks/core'
 import { keys } from '@ks/i18n'
 import type { ReactNode } from 'react'
@@ -30,17 +30,24 @@ export function ParticipantsTab({
   base: string
 }) {
   const t = useTranslator()
-  const bySeed = [...tournament.entrants].sort((a, b) => (a.seed ?? 0) - (b.seed ?? 0))
+  // Before the draw entrants have no seed and keep their registration order.
+  const drawn = tournament.status === 'registration' ? null : tournament
+  const seeds = new Map(drawn?.entrants.map((e) => [e.entrantId, e.seed]))
+
+  const bySeed = [...tournament.entrants].sort(
+    (a, b) => (seeds.get(a.entrantId) ?? 0) - (seeds.get(b.entrantId) ?? 0),
+  )
+
   const names = new Map(tournament.entrants.map((e) => [e.entrantId, e.displayName]))
-  const finished = tournament.status !== 'active'
+  const standings = drawn?.status === 'finished' ? drawn.standings : []
 
   return (
     <div className="flex w-full max-w-3xl flex-col gap-8">
-      {finished && tournament.standings.length ? (
+      {standings.length ? (
         <section className="flex flex-col gap-3">
           <h2 className="text-xl font-semibold">{t(keys.tournament.standings.places)}</h2>
           <ol className="flex flex-col">
-            {tournament.standings.map((s) => (
+            {standings.map((s) => (
               <RowLink
                 key={s.entrantId}
                 to={participantPath(base, s.entrantId)}
@@ -61,41 +68,45 @@ export function ParticipantsTab({
       ) : null}
       <section className="flex flex-col gap-3">
         <h2 className="text-xl font-semibold">{t(keys.tournament.standings.entrants)}</h2>
-        <ol className="flex flex-col">
-          {bySeed.map((e) => {
-            const state = finished ? null : entrantState(t, tournament, slots, e.entrantId)
+        {bySeed.length ? (
+          <ol className="flex flex-col">
+            {bySeed.map((e) => {
+              const seed = seeds.get(e.entrantId) ?? null
+              const state = drawn?.status === 'active' ? entrantState(t, drawn, slots, e.entrantId) : null
 
-            return (
-              <RowLink
-                key={e.entrantId}
-                to={participantPath(base, e.entrantId)}
-                leadWidth="w-10"
-                lead={
-                  <span className="text-muted-foreground tabular-nums">
-                    {e.seed === null ? (
-                      '—'
-                    ) : (
-                      <>
-                        <span aria-hidden>{e.seed}</span>
-                        <span className="sr-only">{t(keys.tournament.seed, { seed: e.seed })}</span>
-                      </>
-                    )}
+              return (
+                <RowLink
+                  key={e.entrantId}
+                  to={participantPath(base, e.entrantId)}
+                  leadWidth="w-10"
+                  lead={
+                    // Entrants have no seed before the draw.
+                    seed === null ? null : (
+                      <span className="text-muted-foreground tabular-nums">
+                        <span aria-hidden>{seed}</span>
+                        <span className="sr-only">{t(keys.tournament.seed, { seed })}</span>
+                      </span>
+                    )
+                  }
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="font-semibold break-words">{e.displayName}</span>
+                    {tournament.entrantMode === 'pairs' ? (
+                      <span className="break-words text-muted-foreground">{e.memberNames.join(' · ')}</span>
+                    ) : null}
+                    {state ? (
+                      <span className={state.live ? 'text-primary' : 'text-muted-foreground'}>
+                        {state.text}
+                      </span>
+                    ) : null}
                   </span>
-                }
-              >
-                <span className="flex min-w-0 flex-col">
-                  <span className="font-semibold break-words">{e.displayName}</span>
-                  {tournament.entrantMode === 'pairs' ? (
-                    <span className="break-words text-muted-foreground">{e.memberNames.join(' · ')}</span>
-                  ) : null}
-                  {state ? (
-                    <span className={state.live ? 'text-primary' : 'text-muted-foreground'}>{state.text}</span>
-                  ) : null}
-                </span>
-              </RowLink>
-            )
-          })}
-        </ol>
+                </RowLink>
+              )
+            })}
+          </ol>
+        ) : (
+          <p className="text-muted-foreground">{t(keys.tournament.standings.noEntrants)}</p>
+        )}
       </section>
     </div>
   )
@@ -120,7 +131,7 @@ function RowLink({
         state={fromTournament}
         className="flex min-h-12 items-center gap-2 rounded-sm py-3 outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className={cn('flex shrink-0 self-start', leadWidth)}>{lead}</span>
+        {lead === null ? null : <span className={cn('flex shrink-0 self-start', leadWidth)}>{lead}</span>}
         <span className="min-w-0 flex-1">{children}</span>
         <span aria-hidden className="shrink-0 px-1 text-xl text-muted-foreground">
           ›
@@ -133,7 +144,7 @@ function RowLink({
 /** One line on where an entrant stands: its live, queued or open match, or its place once out. */
 function entrantState(
   t: ReturnType<typeof useTranslator>,
-  tournament: PublicTournamentView,
+  tournament: PublicDrawnView,
   slots: ReadonlyArray<TournamentSlot>,
   entrantId: TournamentEntrantId,
 ): { text: string; live: boolean } | null {

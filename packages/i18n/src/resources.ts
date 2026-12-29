@@ -43,6 +43,7 @@ export const resources = {
       },
       tournament: {
         empty: 'Турнірів поки немає.',
+        registrationSection: 'Реєстрація',
         activeSection: 'Тривають',
         finishedSection: 'Завершені',
         startedOn: 'Старт {{date}}',
@@ -54,7 +55,7 @@ export const resources = {
         playerCount_few: '{{count}} гравці',
         playerCount_many: '{{count}} гравців',
         playerCount_other: '{{count}} гравця',
-        status: { active: 'Триває', finished: 'Завершено' },
+        status: { registration: 'Реєстрація', active: 'Триває', finished: 'Завершено' },
         mode: { singles: 'Одиночний', pairs: 'Пари' },
         tabs: { label: 'Розділи турніру', bracket: 'Сітка', schedule: 'Розклад', participants: 'Учасники' },
         rounds: {
@@ -111,6 +112,7 @@ export const resources = {
           waiting: 'Наступний матч #{{slot}}, {{round}} · суперник із #{{source}}',
           out: 'Вибули · місце {{place}}',
           outSingle: 'Вибуває · місце {{place}}',
+          noEntrants: 'Учасників ще немає.',
         },
         bracketLink: 'Сітка турніру',
         participant: {
@@ -135,6 +137,7 @@ export const resources = {
           noOpponent: 'без суперника',
           played: 'Зіграні матчі',
           notPlayed: 'Ще не грали.',
+          beforeDraw: 'Жеребкування ще не було. Суперників і матчі буде видно, коли турнір почнеться.',
           walkover: 'прохід',
           won: 'перемога',
           lost: 'поразка',
@@ -483,6 +486,7 @@ export const resources = {
       },
       tournament: {
         empty: 'No tournaments yet.',
+        registrationSection: 'Registration open',
         activeSection: 'In progress',
         finishedSection: 'Finished',
         startedOn: 'Started {{date}}',
@@ -490,7 +494,7 @@ export const resources = {
         pairCount_other: '{{count}} pairs',
         playerCount_one: '{{count}} player',
         playerCount_other: '{{count}} players',
-        status: { active: 'In progress', finished: 'Finished' },
+        status: { registration: 'Registration', active: 'In progress', finished: 'Finished' },
         mode: { singles: 'Singles', pairs: 'Pairs' },
         tabs: {
           label: 'Tournament sections',
@@ -552,6 +556,7 @@ export const resources = {
           waiting: 'Next match #{{slot}}, {{round}} · opponent from #{{source}}',
           out: 'Out · place {{place}}',
           outSingle: 'Out · place {{place}}',
+          noEntrants: 'No entrants yet.',
         },
         bracketLink: 'Tournament bracket',
         participant: {
@@ -576,6 +581,8 @@ export const resources = {
           noOpponent: 'no opponent',
           played: 'Results',
           notPlayed: 'No matches played yet.',
+          beforeDraw:
+            'The draw has not happened yet. Opponents and matches appear once the tournament starts.',
           walkover: 'walkover',
           won: 'win',
           lost: 'loss',

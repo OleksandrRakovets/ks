@@ -69,13 +69,16 @@ export function Panel({
 }
 
 export function StatusBadge({ status }: { status: TournamentStatus }) {
-  const label = status === 'draft' ? 'Чернетка' : status === 'active' ? 'Триває' : 'Завершено'
+  const label = { draft: 'Чернетка', registration: 'Реєстрація', active: 'Триває', finished: 'Завершено' }[
+    status
+  ]
 
   return (
     <span
       className={cn(
         'inline-flex h-7 items-center rounded-full border px-2.5 text-[15px] font-semibold',
         status === 'draft' && 'border-amber-300 bg-amber-50 text-amber-900',
+        status === 'registration' && 'border-sky-300 bg-sky-50 text-sky-800',
         status === 'active' && 'border-emerald-300 bg-emerald-50 text-emerald-800',
         status === 'finished' && 'border-slate-300 bg-slate-100 text-slate-700',
       )}

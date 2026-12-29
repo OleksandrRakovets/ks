@@ -10,7 +10,7 @@ import type { TournamentSlot } from '@/features/tournament/presentation'
 /**
  * Keeps an active tournament's slots fresh between loader reads through `TournamentLiveController`.
  * A pushed or polled score replaces the loader's only when it is newer, and survives later loader
- * reads that have not caught up with it.
+ * reads that have not caught up with it. A registration follows only its revision.
  */
 export function useLiveSlots<Slot extends TournamentSlot>(
   tournament: Readonly<{
@@ -22,7 +22,7 @@ export function useLiveSlots<Slot extends TournamentSlot>(
   periodicRead: 'revision' | 'full',
 ): ReadonlyArray<Slot> {
   const { tournamentId, revision, slots } = tournament
-  const enabled = tournament.status === 'active'
+  const enabled = tournament.status === 'active' || tournament.status === 'registration'
   const [scores, setScores] = useState<ReadonlyMap<MatchId, ScoreUpdate>>(() => new Map())
   const { revalidate } = useRevalidator()
   const live = useMemo(() => liveMatchIds(slots), [slots])
@@ -121,6 +121,13 @@ export function useLiveSlots<Slot extends TournamentSlot>(
       }),
     [scores, slots],
   )
+}
+
+const noSlots: ReadonlyArray<TournamentSlot> = []
+
+/** Follows a published registration's revision, so entrant changes appear without a reload. */
+export function useLiveRegistration(tournamentId: TournamentId, revision: number) {
+  useLiveSlots({ tournamentId, revision, status: 'registration', slots: noSlots }, 'revision')
 }
 
 async function readRevision(tournamentId: TournamentId, signal: AbortSignal): Promise<number> {

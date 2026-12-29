@@ -12,6 +12,27 @@ import type { TournamentSnapshot } from './storage/records'
 
 export type LiveScore = Readonly<{ score: MatchScoreProjection; latestSeq: NonNegativeInteger }>
 
+/**
+ * A published registration: only who has entered. The format, draw and targets can still change, so
+ * none of them leave the server, and nothing evaluates a bracket nobody may see yet.
+ */
+export function projectPublicRegistration(tournament: TournamentSnapshot, locale: SupportedLocale) {
+  const { tournamentId, revision, title, gameKey, entrantMode } = tournament
+
+  return {
+    status: 'registration',
+    tournamentId,
+    revision,
+    title,
+    gameKey,
+    gameTitle: registry[gameKey].meta.title[locale],
+    entrantMode,
+    entrants: tournament.entrants.map(
+      ({ entrantId, displayName, memberNames }) => ({ entrantId, displayName, memberNames }) as const,
+    ),
+  } as const
+}
+
 export function projectPublicTournament(
   tournament: TournamentSnapshot,
   evaluated: EvaluatedTournament,

@@ -327,7 +327,8 @@ function AllMatchesPanel({ tournament, names }: { tournament: TournamentView; na
         </fieldset>
       }
     >
-      <table className="w-full border-collapse text-left">
+      {/* Every column but the actions keeps a gap, so a score never runs into the status. */}
+      <table className="w-full border-collapse text-left [&_td:not(:last-child)]:pr-4 [&_th:not(:last-child)]:pr-4">
         <thead className="text-slate-500">
           <tr className="border-b border-slate-200">
             <th className="w-16 py-2 font-medium">#</th>

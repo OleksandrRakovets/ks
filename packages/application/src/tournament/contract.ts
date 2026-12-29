@@ -13,7 +13,7 @@ import { GameKey } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
 import type { projectTournament } from './projections'
-import type { projectPublicTournament } from './public-projection'
+import type { projectPublicRegistration, projectPublicTournament } from './public-projection'
 import type { createTournamentApplication } from './tournament-application'
 
 export type TournamentApplication = ReturnType<typeof createTournamentApplication>
@@ -27,8 +27,22 @@ type Projected<Projection> = {
 /** The organizer's read: the public one plus targets, undo eligibility and the dispatch queue. */
 export type TournamentView = Projected<ReturnType<typeof projectTournament>>
 
-export type PublicTournamentView = Projected<ReturnType<typeof projectPublicTournament>>
+/** A drawn tournament's public read: its bracket, schedule, entrants by seed and standings. */
+export type PublicDrawnView = Omit<Projected<ReturnType<typeof projectPublicTournament>>, 'status'> &
+  Readonly<{ status: 'active' | 'finished' }>
 
+/** A published registration's public read: its entrants and nothing that can change before the draw. */
+export type PublicRegistrationView = Projected<ReturnType<typeof projectPublicRegistration>>
+
+/** What anyone with the link reads; pages narrow on `status`. */
+export type PublicTournamentView = PublicDrawnView | PublicRegistrationView
+
+/** The public list's entry; a registration has no format yet. */
+export type PublicTournamentListEntry =
+  | (Omit<TournamentListEntry, 'status'> & Readonly<{ status: 'active' | 'finished' }>)
+  | (Omit<TournamentListEntry, 'status' | 'bracketFormat'> & Readonly<{ status: 'registration' }>)
+
+/** The organizer console's list entry, provisional format included. */
 export type TournamentListEntry = Pick<
   TournamentView,
   | 'tournamentId'
@@ -88,9 +102,15 @@ export const TournamentEntrantMode = v.picklist(['singles', 'pairs'])
 
 export type TournamentEntrantMode = v.InferOutput<typeof TournamentEntrantMode>
 
-export const TournamentStatus = v.picklist(['draft', 'active', 'finished'])
+/** Draft is private; registration is published and takes entrants until play starts. */
+export const TournamentStatus = v.picklist(['draft', 'registration', 'active', 'finished'])
 
 export type TournamentStatus = v.InferOutput<typeof TournamentStatus>
+
+/** Before play starts, the organizer may change entrants, settings and the draw. */
+export function beforePlay(status: TournamentStatus): status is 'draft' | 'registration' {
+  return status === 'draft' || status === 'registration'
+}
 
 /** The revision check's response: a live page reloads the tournament only when this moves. */
 export const TournamentRevision = v.pipe(v.object({ revision: NonNegativeInteger }), v.readonly())
@@ -99,7 +119,7 @@ export type TournamentRevision = v.InferOutput<typeof TournamentRevision>
 
 /** What the server needs to know without loading a published tournament: whether it changed or ended. */
 export const TournamentHead = v.pipe(
-  v.object({ status: v.picklist(['active', 'finished']), revision: NonNegativeInteger }),
+  v.object({ status: v.picklist(['registration', 'active', 'finished']), revision: NonNegativeInteger }),
   v.readonly(),
 )
 

@@ -47,7 +47,7 @@ function SettingsPanel({ tournament }: { tournament: TournamentView }) {
           <input name="title" defaultValue={tournament.title} required maxLength={80} className={inputClass} />
         </label>
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 font-medium">Формат сітки</legend>
+          <legend className="mb-1 font-medium">Формат сітки · можна змінити до запуску</legend>
           <div className="grid grid-cols-4 gap-2">
             {listBracketTemplates().map((template) => (
               <label
@@ -268,16 +268,38 @@ function DrawPanel({ tournament }: { tournament: TournamentView }) {
 }
 
 function LaunchPanel({ tournament }: { tournament: TournamentView }) {
+  const publish = useConsoleAction()
   const start = useConsoleAction()
   const remove = useConsoleAction()
   const ready = tournament.drawSeeds !== null
+  const draft = tournament.status === 'draft'
 
   return (
     <Panel title="Запуск">
+      {draft ? (
+        <p className="text-slate-700">
+          Відкрита реєстрація показує список учасників на публічній сторінці. Сітку й розклад гравці побачать
+          лише після запуску, а учасників і формат можна змінювати й далі.
+        </p>
+      ) : null}
       <p className="text-slate-700">
         Запуск фіксує жеребкування. Після нього можна виправляти імена, але не склад учасників і не формат.
       </p>
       <div className="flex flex-wrap gap-2">
+        {draft ? (
+          <publish.fetcher.Form
+            method="post"
+            onSubmit={(event) => {
+              if (!window.confirm('Відкрити реєстрацію? Список учасників стане публічним.'))
+                event.preventDefault()
+            }}
+          >
+            <input type="hidden" name="intent" value="publish" />
+            <Button type="submit" tone="secondary" disabled={publish.busy}>
+              Відкрити реєстрацію
+            </Button>
+          </publish.fetcher.Form>
+        ) : null}
         <start.fetcher.Form
           method="post"
           onSubmit={(event) => {
@@ -289,20 +311,22 @@ function LaunchPanel({ tournament }: { tournament: TournamentView }) {
             Запустити турнір
           </Button>
         </start.fetcher.Form>
-        <remove.fetcher.Form
-          method="post"
-          onSubmit={(event) => {
-            if (!window.confirm('Видалити чернетку разом з усіма учасниками?')) event.preventDefault()
-          }}
-        >
-          <input type="hidden" name="intent" value="delete" />
-          <Button type="submit" tone="danger" disabled={remove.busy}>
-            Видалити чернетку
-          </Button>
-        </remove.fetcher.Form>
+        {draft ? (
+          <remove.fetcher.Form
+            method="post"
+            onSubmit={(event) => {
+              if (!window.confirm('Видалити чернетку разом з усіма учасниками?')) event.preventDefault()
+            }}
+          >
+            <input type="hidden" name="intent" value="delete" />
+            <Button type="submit" tone="danger" disabled={remove.busy}>
+              Видалити чернетку
+            </Button>
+          </remove.fetcher.Form>
+        ) : null}
       </div>
       {ready ? null : <p className="text-amber-800">Спершу проведіть жеребкування.</p>}
-      <FormError error={start.error ?? remove.error} />
+      <FormError error={publish.error ?? start.error ?? remove.error} />
     </Panel>
   )
 }

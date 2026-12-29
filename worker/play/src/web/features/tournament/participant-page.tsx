@@ -1,4 +1,4 @@
-import type { PublicTournamentView } from '@ks/application'
+import type { PublicDrawnView, PublicRegistrationView, PublicTournamentView } from '@ks/application'
 import { opponentOf, type Seat, type TournamentEntrantId } from '@ks/core'
 import { keys } from '@ks/i18n'
 import { type ReactNode, useMemo } from 'react'
@@ -7,7 +7,7 @@ import * as v from 'valibot'
 
 import { Page } from '@/components/page'
 import { cn } from '@/components/ui/utils'
-import { useLiveSlots } from '@/features/tournament/live-scores'
+import { useLiveRegistration, useLiveSlots } from '@/features/tournament/live-scores'
 import {
   entrantPath,
   participantPath,
@@ -30,7 +30,7 @@ const NAMED_CANDIDATES = 4
 
 /**
  * One entrant's page in a tournament: what it plays now or next and against whom, where a win and a
- * loss lead, and its results so far. Live scores update in place.
+ * loss lead, and its results so far. Live scores update in place. Before the draw it only says so.
  */
 export function ParticipantPage({
   tournament,
@@ -39,10 +39,47 @@ export function ParticipantPage({
   tournament: PublicTournamentView
   entrantId: TournamentEntrantId
 }) {
+  return tournament.status === 'registration' ? (
+    <RegistrationParticipant tournament={tournament} entrantId={entrantId} />
+  ) : (
+    <DrawnParticipant tournament={tournament} entrantId={entrantId} />
+  )
+}
+
+function RegistrationParticipant({
+  tournament,
+  entrantId,
+}: {
+  tournament: PublicRegistrationView
+  entrantId: TournamentEntrantId
+}) {
+  const t = useTranslator()
+  useLiveRegistration(tournament.tournamentId, tournament.revision)
+  // The loader only renders entrants of this tournament.
+  const entrant = tournament.entrants.find((e) => e.entrantId === entrantId)!
+
+  return (
+    <ParticipantShell
+      tournament={tournament}
+      title={entrant.displayName}
+      details={tournament.entrantMode === 'pairs' ? entrant.memberNames : []}
+    >
+      <p className="rounded-xl border border-border bg-card p-4 text-lg">
+        {t(keys.tournament.participant.beforeDraw)}
+      </p>
+    </ParticipantShell>
+  )
+}
+
+function DrawnParticipant({
+  tournament,
+  entrantId,
+}: {
+  tournament: PublicDrawnView
+  entrantId: TournamentEntrantId
+}) {
   const t = useTranslator()
   const slots = useLiveSlots(tournament, 'revision')
-  const location = useLocation()
-  const navigate = useNavigate()
   const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
 
   const entrants = useMemo(
@@ -70,25 +107,7 @@ export function ParticipantPage({
   ]
 
   return (
-    <Page
-      title={entrant.displayName}
-      backLink={{
-        to: base,
-        label: tournament.title,
-        // Back from the tournament's tabs returns to the same view and camera; a shared link opens it.
-        onClick: v.is(FromTournament, location.state)
-          ? (event) => {
-              // Modified and middle clicks keep their browser meaning, such as opening a new tab.
-              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-                return
-              event.preventDefault()
-              void navigate(-1)
-            }
-          : undefined,
-      }}
-    >
-      {details.length ? <p className="-mt-4 text-muted-foreground">{details.join(' · ')}</p> : null}
-
+    <ParticipantShell tournament={tournament} title={entrant.displayName} details={details}>
       {path.open && path.seat ? (
         <section className="flex flex-col gap-3">
           {slotPhase(path.open) === 'live' ? null : (
@@ -115,6 +134,47 @@ export function ParticipantPage({
           <p className="text-muted-foreground">{t(keys.tournament.participant.notPlayed)}</p>
         )}
       </section>
+    </ParticipantShell>
+  )
+}
+
+/** The page with a back link to the tournament and the entrant's members and seed under its name. */
+function ParticipantShell({
+  tournament,
+  title,
+  details,
+  children,
+}: {
+  tournament: Pick<PublicTournamentView, 'tournamentId' | 'title' | 'status'>
+  title: string
+  details: ReadonlyArray<string>
+  children: ReactNode
+}) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
+
+  return (
+    <Page
+      title={title}
+      backLink={{
+        // Until the draw the tournament's only page is Учасники.
+        to: tournament.status === 'registration' ? `${base}participants/` : base,
+        label: tournament.title,
+        // Back from the tournament's tabs returns to the same view and camera; a shared link opens it.
+        onClick: v.is(FromTournament, location.state)
+          ? (event) => {
+              // Modified and middle clicks keep their browser meaning, such as opening a new tab.
+              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                return
+              event.preventDefault()
+              void navigate(-1)
+            }
+          : undefined,
+      }}
+    >
+      {details.length ? <p className="-mt-4 text-muted-foreground">{details.join(' · ')}</p> : null}
+      {children}
     </Page>
   )
 }
