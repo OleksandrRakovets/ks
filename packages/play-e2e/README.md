@@ -11,7 +11,9 @@ local persistence to that store.
 
 The `Play CI` GitHub workflow (`.github/workflows/play-ci.yml`) runs both browsers on every PR
 to `dev` and push to `dev`, and uploads `test-results/` and `playwright-report/` when a run
-fails. It replays Play's build from the Turbo remote cache when orbs already built that commit.
+fails. It replays Play's build from the Turbo remote cache when orbs already built that commit,
+and writes each passing browser run there, so a push to `dev` replays the merge its PR already
+tested. Only CI runs replay in CI: the task hashes `GITHUB_ACTIONS`, so orb runs never stand in.
 
 Run the suite locally only when writing or changing tests, or to reproduce a CI failure. From
 the repository root:
