@@ -65,12 +65,12 @@ Finalization crosses stores in this order:
 ```text
 MatchRoom atomically commits match-ending acceptance, Protocol, terminal checkpoint, finalizing status
   -> broadcast match-ending invalidation and close sockets
-  -> application checks D1 identity, lifecycle, and archive idempotency
-  -> idempotently archive transferred Protocol and Final Match State in D1
-  -> mark D1 finished with endedAt, acceptance cursor, and compact final score
+  -> application transfers the final Protocol and Final Match State from the room
+  -> one D1 batch marks the owner's active row finished (identity guarded) and inserts the archive
+  -> a repeat finish changes nothing; application confirms the row and archive hold the same result
 ```
 
-Application archives the transfer without replaying gameplay. Until D1 completion succeeds, GETs return the room's final projection without writing; a later POST can retry transfer and archival. MatchRoom remains finalizing after D1 completion. This separation preserves a durable terminal result if archival fails and avoids making reads mutate lifecycle.
+Application archives the transfer without replaying gameplay. An archive already present for an active row is corruption: it fails the batch, which commits nothing, and the finish fails loudly. So does a finished row or archive that differs from a repeated transfer. Until D1 completion succeeds, GETs return the room's final projection without writing; a later POST can retry transfer and archival. MatchRoom remains finalizing after D1 completion. This separation preserves a durable terminal result if archival fails and avoids making reads mutate lifecycle.
 
 ### Discard Is A Soft Delete, Not A Competitive Outcome
 

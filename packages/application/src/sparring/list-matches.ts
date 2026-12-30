@@ -169,7 +169,7 @@ async function readMatchScoreForList(
     }
 
   if (record.status === 'creating') throw new Error('Creating Match cannot be included in the Match list')
-  const room = await deps.matchRoomClient(record.matchId).getScore()
+  const room = await deps.lifecycle.readScore(record.matchId)
 
   if (room._tag === 'discarded') return null
 

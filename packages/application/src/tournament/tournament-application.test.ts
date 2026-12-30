@@ -282,8 +282,19 @@ test('scoring a slot outside the bracket is refused, not thrown', async () => {
 test('console play holds a table without a room until a result or a cancel ends it', async () => {
   const clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv')
   const { app, tournamentId, read, deps } = await setup(clock)
-  deps.matchRoomClient = () => {
+
+  const unexpected = async (): Promise<never> => {
     throw new Error('Console play selects no MatchRoom')
+  }
+
+  deps.lifecycle = {
+    createRoom: unexpected,
+    discard: unexpected,
+    submitCommand: unexpected,
+    readMatch: unexpected,
+    readProtocol: unexpected,
+    readScore: unexpected,
+    admit: unexpected,
   }
 
   const start = async (slotNumber: number) => {

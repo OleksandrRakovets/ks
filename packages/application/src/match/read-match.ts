@@ -3,28 +3,34 @@ import type { MatchId } from '@ks/core'
 import type { GameKey, GamePresentationFor } from '@ks/gameplay/definitions'
 import type { SupportedLocale } from '@ks/i18n'
 
-import { presentLastCommand } from '../match/last-command-projection'
-import type { MatchRoomClient } from '../match/match-room'
-import { renderProtocolRows } from '../match/protocol-projection'
-import { presentParticipant } from '../player/participant'
-import type { ReadMatchFailure, ReadMatchProtocolResult, ReadMatchResult } from './contract'
-import { presentFinishedMatch, projectMatchFacts } from './projections'
-import type { SparringDependencies } from './sparring-application'
-import type { MatchRecord } from './storage/records'
+import type {
+  MatchCatalog,
+  MatchEntry,
+  ReadMatchFailure,
+  ReadMatchProtocolResult,
+  ReadMatchResult,
+} from './contract'
+import { presentLastCommand } from './last-command-projection'
+import type { MatchLifecycleDependencies } from './match-lifecycle'
+import { presentFinishedMatch, projectMatchFacts } from './match-projection'
+import type { MatchRoomClient } from './match-room'
+import { renderProtocolRows } from './protocol-projection'
 
 export async function readMatch<K extends GameKey>(
-  deps: SparringDependencies,
+  deps: MatchLifecycleDependencies,
+  catalog: MatchCatalog,
   matchId: MatchId,
   locale: SupportedLocale,
   expectedGameKey: K,
 ): Promise<ReadMatchResult<K>> {
   const result = await lookupMatch(
     deps,
+    catalog,
     matchId,
     expectedGameKey,
     (room) => room.getControls(),
-    async (record) => {
-      const archive = await deps.matches.findFinishedArchive(record.matchId)
+    async (entry) => {
+      const archive = await deps.archives.findFinished(matchId)
 
       return archive === null
         ? null
@@ -34,14 +40,14 @@ export async function readMatch<K extends GameKey>(
             state: archive.state,
             gameResult: archive.gameResult,
             latestSeq: archive.sourceLatestSeq,
-            endedAt: record.endedAt,
+            endedAt: entry.endedAt,
           }
     },
   )
 
   if (!result.ok) return result
-  const { record, match } = result
-  const participants = await hydrateParticipants(deps, record, locale)
+  const { entry, match } = result
+  const participants = await entry.participants(locale)
 
   if (match._tag === 'ended') {
     return presentFinishedMatch(
@@ -72,18 +78,20 @@ export async function readMatch<K extends GameKey>(
 }
 
 export async function readMatchProtocol<K extends GameKey>(
-  deps: SparringDependencies,
+  deps: MatchLifecycleDependencies,
+  catalog: MatchCatalog,
   matchId: MatchId,
   locale: SupportedLocale,
   expectedGameKey: K,
 ): Promise<ReadMatchProtocolResult<K>> {
   const result = await lookupMatch(
     deps,
+    catalog,
     matchId,
     expectedGameKey,
     (room) => room.getProtocol(),
-    async (record) => {
-      const archive = await deps.matches.findProtocolArchive(record.matchId)
+    async (entry) => {
+      const archive = await deps.archives.findProtocol(matchId)
 
       return archive === null
         ? null
@@ -93,15 +101,15 @@ export async function readMatchProtocol<K extends GameKey>(
             state: archive.state,
             gameResult: archive.gameResult,
             latestSeq: archive.sourceLatestSeq,
-            endedAt: record.endedAt,
+            endedAt: entry.endedAt,
             protocolEntries: archive.entries,
           }
     },
   )
 
   if (!result.ok) return result
-  const { record, match } = result
-  const participants = await hydrateParticipants(deps, record, locale)
+  const { entry, match } = result
+  const participants = await entry.participants(locale)
   const protocolRows = renderProtocolRows(match.protocolEntries, deps.clock)
 
   if (match._tag === 'ended') {
@@ -135,29 +143,30 @@ type EndedMatch<Room extends RoomRead> = Omit<Extract<Room, { _tag: 'finalizing'
 type MatchRead<Room extends RoomRead> = Extract<Room, { _tag: 'active' }> | EndedMatch<Room>
 
 async function lookupMatch<K extends GameKey, Room extends RoomRead>(
-  deps: SparringDependencies,
+  deps: MatchLifecycleDependencies,
+  catalog: MatchCatalog,
   matchId: MatchId,
   expectedGameKey: K,
   readRoom: (room: MatchRoomClient) => Promise<Room>,
-  readArchive: (record: Extract<MatchRecord, { status: 'finished' }>) => Promise<EndedMatch<Room> | null>,
+  readArchive: (entry: Extract<MatchEntry, { status: 'finished' }>) => Promise<EndedMatch<Room> | null>,
 ): Promise<
   | ReadMatchFailure
   | {
       ok: true
-      record: MatchRecord
+      entry: MatchEntry
       match: MatchRead<Room> & { state: MatchStateFor<K>; game?: GamePresentationFor<K> | undefined }
     }
 > {
-  const record = await deps.matches.findMatch(matchId)
+  const entry = await catalog.find(matchId)
 
-  if (!record || record.gameKey !== expectedGameKey) return { ok: false, reason: 'unknown-match' }
+  if (!entry || entry.gameKey !== expectedGameKey) return { ok: false, reason: 'unknown-match' }
 
-  if (record.status === 'creating' || record.status === 'discarded')
+  if (entry.status === 'creating' || entry.status === 'discarded')
     return { ok: false, reason: 'unknown-match' }
   let match: MatchRead<RoomRead>
 
-  if (record.status === 'finished') {
-    const archived = await readArchive(record)
+  if (entry.status === 'finished') {
+    const archived = await readArchive(entry)
 
     if (!archived) throw new Error('Missing finished match archive')
 
@@ -179,14 +188,7 @@ async function lookupMatch<K extends GameKey, Room extends RoomRead>(
   // SAFETY: each source provides coherent state/game projections; the owning state's key is checked above.
   return {
     ok: true,
-    record,
+    entry,
     match: match as MatchRead<Room> & { state: MatchStateFor<K>; game?: GamePresentationFor<K> | undefined },
-  }
-}
-
-async function hydrateParticipants(deps: SparringDependencies, record: MatchRecord, locale: SupportedLocale) {
-  return {
-    A: presentParticipant(await deps.players.readParticipant(record.participantRefs.A), locale),
-    B: presentParticipant(await deps.players.readParticipant(record.participantRefs.B), locale),
   }
 }

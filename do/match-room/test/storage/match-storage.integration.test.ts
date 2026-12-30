@@ -1,11 +1,11 @@
 import {
   buildMatchConfig,
   createMatch,
-  CreateMatchRequest,
+  MatchCreationDefinition,
   projectMatchScore,
   restoreMatchCheckpoint,
 } from '@ks/competition'
-import { newCommandId, newMatchId, PlayerRef, UnixEpochMilliseconds } from '@ks/core'
+import { newCommandId, newMatchId, UnixEpochMilliseconds } from '@ks/core'
 import { runInDurableObject } from 'cloudflare:test'
 import { exports } from 'cloudflare:workers'
 import * as v from 'valibot'
@@ -13,14 +13,10 @@ import { expect, test } from 'vitest'
 
 import { MatchStorage } from '../../src/storage/match-storage'
 
-const request = v.parse(CreateMatchRequest, {
+const request = v.parse(MatchCreationDefinition, {
   gameKey: 'free-pyramid',
   targets: { frameTargetPointsBySeat: { A: 8, B: 8 }, matchTargetFrames: 1 },
   firstBreakerSeat: 'A',
-  participants: [
-    { seat: 'A', playerRef: v.parse(PlayerRef, 'gp_01ARZ3NDEKTSV4RRFFQ69G5FAA') },
-    { seat: 'B', playerRef: v.parse(PlayerRef, 'gp_01ARZ3NDEKTSV4RRFFQ69G5FAB') },
-  ],
 })
 
 const createdAt = v.parse(UnixEpochMilliseconds, 1_700_000_000_000)

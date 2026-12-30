@@ -1,32 +1,28 @@
-import type { MatchRejection } from '@ks/competition'
 import { MatchCreationDefinition, MatchScoreProjection } from '@ks/competition/definitions'
 import {
-  type BySeatNumber,
-  type Control,
-  type GameConfiguration,
   type HydratedMatchParticipants,
   type InstantPresentation,
   type MatchCommand,
   MatchId,
-  type MatchTargets,
   NonNegativeInteger,
-  type Seat,
   UnixEpochMilliseconds,
 } from '@ks/core'
-import type { GameKey, GamePresentationFor } from '@ks/gameplay/definitions'
+import type { GameKey } from '@ks/gameplay/definitions'
 import type { SupportedLocale } from '@ks/i18n'
 import * as v from 'valibot'
 
-import type { LastCommandPresentation } from '../match/last-command-projection'
-import type { ProtocolRow } from '../match/protocol-projection'
+import type {
+  DiscardMatchResult,
+  MatchLiveAdmission,
+  ReadMatchFailure,
+  ReadMatchProtocolResult,
+  ReadMatchResult,
+  SubmitMatchCommandResult,
+} from '../match/contract'
 import { DisplayName } from '../player/contract'
 import type { TournamentLink } from '../tournament/contract'
 
 export type { HydratedMatchParticipants } from '@ks/core'
-
-type CommandReceiptOutcome =
-  | { readonly _tag: 'accepted'; readonly acceptedSeq: number }
-  | { readonly _tag: 'rejected'; readonly reason: MatchRejection }
 
 export const CreateSparringMatchInput = v.pipe(
   v.intersect([
@@ -44,10 +40,6 @@ export type CreateSparringMatchInput = v.InferOutput<typeof CreateSparringMatchI
 export type CreateSparringMatchResult =
   | { readonly ok: true; readonly matchId: MatchId }
   | { readonly ok: false; readonly reason: 'invalid-input' | 'initialization-conflict' }
-
-export type DiscardMatchResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly reason: 'unknown-match' | 'match-locked' }
 
 type MatchListEntryIdentity = {
   tournament?: TournamentLink
@@ -123,79 +115,8 @@ export const MatchScorePollResponse = v.pipe(
 
 export type MatchScorePollResponse = v.InferOutput<typeof MatchScorePollResponse>
 
-export type ReadMatchFailure = { readonly ok: false; readonly reason: 'unknown-match' }
-
 export type ReadMatchScoresResult =
   | { readonly ok: true; readonly matches: ReadonlyArray<MatchScorePollEntry> }
-  | ReadMatchFailure
-
-export type MatchReadFacts<K extends GameKey = GameKey> = Readonly<{
-  tournament?: TournamentLink
-  ok: true
-  matchId: MatchId
-  gameKey: K
-  latestSeq: number
-  participants: HydratedMatchParticipants
-  targets: MatchTargets
-  framesWonBySeat: BySeatNumber
-  /** Frame identified by the authoritative current index, even after award or Match end. */
-  representedFrame: Readonly<{ frameIndex: number; pointsBySeat: BySeatNumber }> | null
-}> &
-  (
-    | { readonly lifecycle: 'active'; readonly winnerSeat: null }
-    | { readonly lifecycle: 'finished'; readonly winnerSeat: Seat }
-  )
-
-type ActiveRead<K extends GameKey> = Extract<MatchReadFacts<K>, { lifecycle: 'active' }> &
-  /** A prepared gameplay frame is frame-active even before it has commenced. */
-  (
-    | { readonly controlPhase: 'frame-active'; readonly game: GamePresentationFor<K> }
-    /** Complete match-level control phase between frames, distinct from tertiary overflow controls. */
-    | { readonly controlPhase: 'between-frames'; readonly game?: never }
-  )
-
-export type ResultScores = Readonly<{
-  kind: 'frames' | 'racks'
-  rows: ReadonlyArray<Readonly<{ index: number; score: BySeatNumber }>>
-}>
-
-export type ReadMatchResult<K extends GameKey> =
-  | (ActiveRead<K> & {
-      readonly controls: ReadonlyArray<Control>
-      /** Most recent uncorrected Accepted Command represented for the control surface. */
-      readonly lastCommand?: LastCommandPresentation
-    })
-  | (Extract<MatchReadFacts<K>, { lifecycle: 'finished' }> & {
-      readonly resultScores: ResultScores
-      readonly endedAtIso: string
-      readonly endedAtTime: string
-      readonly endedAtDate: InstantPresentation['date']
-      readonly endedAtIsToday: boolean
-      readonly gameConfiguration?: GameConfiguration
-    })
-  | ReadMatchFailure
-
-export type SubmitMatchCommandResult =
-  | { readonly ok: true; readonly outcome: CommandReceiptOutcome }
-  | {
-      readonly ok: false
-      readonly reason:
-        | 'unknown-match'
-        | 'match-finished'
-        | 'match-locked'
-        | 'invalid-command'
-        | 'command-id-conflict'
-    }
-
-type SparringMatchLiveAdmission =
-  | { readonly _tag: 'admitted' }
-  | { readonly _tag: 'unknown' }
-  | { readonly _tag: 'finished' }
-
-export type ReadMatchProtocolResult<K extends GameKey> =
-  | ((ActiveRead<K> | Extract<MatchReadFacts<K>, { lifecycle: 'finished' }>) & {
-      readonly protocolRows: ReadonlyArray<ProtocolRow>
-    })
   | ReadMatchFailure
 
 export type SparringApplication = {
@@ -220,5 +141,5 @@ export type SparringApplication = {
     locale: SupportedLocale,
     expectedGameKey: K,
   ): Promise<ReadMatchProtocolResult<K>>
-  admitMatchLive(matchId: MatchId): Promise<SparringMatchLiveAdmission>
+  admitMatchLive(matchId: MatchId): Promise<MatchLiveAdmission>
 }

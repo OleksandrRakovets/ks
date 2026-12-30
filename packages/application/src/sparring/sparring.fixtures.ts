@@ -1,22 +1,22 @@
 import { expect } from 'bun:test'
 
-import { projectMatchScore, ProtocolEntries } from '@ks/competition'
-import { FixedClock, MatchId, newCommandId, PlayerRef, UnixEpochMilliseconds } from '@ks/core'
-import * as v from 'valibot'
+import { projectMatchScore } from '@ks/competition'
+import { FixedClock } from '@ks/core'
 
-import type { MatchRoomArchiveTransfer, MatchRoomClient } from '../match/match-room'
+import { createMatchLifecycle, type MatchLifecycleDependencies } from '../match/match-lifecycle'
+import type { MatchRoomClient } from '../match/match-room'
+import { createdAt, matchId, playerRefA, playerRefB, transfer } from '../match/match.fixtures'
 import { createSparringApplication, type SparringDependencies } from './sparring-application'
 
-export const matchId = v.parse(MatchId, '01ARZ3NDEKTSV4RRFFQ69G5FAV')
-
-export const playerRefA = v.parse(PlayerRef, 'gp_01ARZ3NDEKTSV4RRFFQ69G5FAA')
-
-export const playerRefB = v.parse(PlayerRef, 'gp_01ARZ3NDEKTSV4RRFFQ69G5FAB')
-
-export const participants = {
-  A: { playerRef: playerRefA, displayName: 'Alice Alpha', shortDisplayName: 'A. Alpha' },
-  B: { playerRef: playerRefB, displayName: 'Bob Beta', shortDisplayName: 'B. Beta' },
-}
+export {
+  createdAt,
+  matchId,
+  participants,
+  playerRefA,
+  playerRefB,
+  state,
+  transfer,
+} from '../match/match.fixtures'
 
 export const participantRecords = {
   A: {
@@ -35,97 +35,7 @@ export const participantRecords = {
   },
 }
 
-export const createdAt = v.parse(UnixEpochMilliseconds, 1_700_000_000_000)
-
 const clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv')
-
-export const state = {
-  matchId,
-  gameKey: 'free-pyramid' as const,
-  targets: { frameTargetPointsBySeat: { A: 8, B: 8 }, matchTargetFrames: 1 },
-  status: 'active' as const,
-  winnerSeat: null,
-  currentFrameIndex: 1,
-  framesWonBySeat: { A: 0, B: 0 },
-  frames: [{ frameIndex: 1, breakerSeat: 'A' as const, pointsBySeat: { A: 0, B: 0 } }],
-}
-
-const endedAt = v.parse(UnixEpochMilliseconds, 1_700_000_001_000)
-
-const commenceCommandId = newCommandId()
-
-const concedeCommandId = newCommandId()
-
-/** The Protocol MatchRoom stores for commencement by A and a match-ending concession by B. */
-const protocolEntries = v.parse(ProtocolEntries, [
-  {
-    acceptedSeq: 1,
-    entryIndex: 0,
-    causedByCommandId: commenceCommandId,
-    acceptedAt: v.parse(UnixEpochMilliseconds, 1_700_000_000_500),
-    gameKey: 'free-pyramid',
-    frameIndex: 1,
-    source: 'player',
-    entryType: 'player-command',
-    seat: 'A',
-    body: { commandType: 'frame.commence' },
-  },
-  {
-    acceptedSeq: 2,
-    entryIndex: 0,
-    causedByCommandId: concedeCommandId,
-    acceptedAt: endedAt,
-    gameKey: 'free-pyramid',
-    frameIndex: 1,
-    source: 'player',
-    entryType: 'frame-conceded',
-    seat: 'B',
-    scoreAfter: { A: 0, B: 0 },
-    body: {},
-  },
-  {
-    acceptedSeq: 2,
-    entryIndex: 1,
-    causedByCommandId: concedeCommandId,
-    acceptedAt: endedAt,
-    gameKey: 'free-pyramid',
-    frameIndex: 1,
-    source: 'system',
-    entryType: 'frame-awarded',
-    seat: 'A',
-    scoreAfter: { A: 0, B: 0 },
-    body: { winReason: 'conceded' },
-  },
-  {
-    acceptedSeq: 2,
-    entryIndex: 2,
-    causedByCommandId: concedeCommandId,
-    acceptedAt: endedAt,
-    gameKey: 'free-pyramid',
-    frameIndex: 1,
-    source: 'system',
-    entryType: 'match-ended',
-    seat: 'A',
-    body: {},
-  },
-])
-
-export const transfer: MatchRoomArchiveTransfer = {
-  matchId,
-  gameKey: 'free-pyramid',
-  createdAt,
-  sourceLatestSeq: 2,
-  endedAt,
-  protocolEntries,
-  finalState: {
-    ...state,
-    status: 'finished',
-    winnerSeat: 'A',
-    framesWonBySeat: { A: 1, B: 0 },
-    frames: state.frames.map((frame) => ({ ...frame, winnerSeat: 'A' })),
-  },
-  gameResult: null,
-}
 
 export function selectedClient(overrides: Partial<MatchRoomClient> = {}): MatchRoomClient {
   const unexpected = async (): Promise<never> => {
@@ -153,9 +63,11 @@ export function sparringDependencies(
   events: Array<string> = [],
   options: {
     initialStatus?: 'active' | 'finished' | 'discarded'
-    overrides?: Partial<Omit<SparringDependencies, 'players' | 'matches'>>
+    overrides?: Partial<Omit<SparringDependencies, 'players' | 'matches' | 'lifecycle'>>
     players?: Partial<SparringDependencies['players']>
     matches?: Partial<SparringDependencies['matches']>
+    archives?: Partial<MatchLifecycleDependencies['archives']>
+    matchRoomClient?: MatchLifecycleDependencies['matchRoomClient']
   } = {},
 ): SparringDependencies {
   let status = options.initialStatus ?? ('active' as const)
@@ -182,6 +94,8 @@ export function sparringDependencies(
         : { ...identity, status }
   }
 
+  const selectedClock = options.overrides?.clock ?? clock
+
   return {
     clock,
     newMatchId: () => matchId,
@@ -200,18 +114,6 @@ export function sparringDependencies(
       findFinishedTime: async () => null,
       findMatch: async () => matchRecord(),
       listMatches: async () => [matchRecord()],
-      findFinishedArchive: async () => ({
-        sourceLatestSeq: transfer.sourceLatestSeq,
-        state: transfer.finalState,
-        gameResult: null,
-      }),
-      findProtocolArchive: async () => ({
-        sourceLatestSeq: transfer.sourceLatestSeq,
-        protocolVersion: 1,
-        entries: transfer.protocolEntries,
-        state: transfer.finalState,
-        gameResult: null,
-      }),
       beginCreation: async () => {
         events.push('begin')
       },
@@ -219,10 +121,7 @@ export function sparringDependencies(
         events.push('activate')
         status = 'active'
       },
-      archiveFinished: async () => {
-        events.push('archive')
-      },
-      markFinished: async () => {
+      finish: async () => {
         events.push('finish')
         status = 'finished'
       },
@@ -233,11 +132,31 @@ export function sparringDependencies(
       },
       ...options.matches,
     },
-    matchRoomClient: (selectedMatchId) => {
-      expect(selectedMatchId).toBe(matchId)
+    lifecycle: createMatchLifecycle({
+      clock: selectedClock,
+      archives: {
+        findFinished: async () => ({
+          sourceLatestSeq: transfer.sourceLatestSeq,
+          state: transfer.finalState,
+          gameResult: null,
+        }),
+        findProtocol: async () => ({
+          sourceLatestSeq: transfer.sourceLatestSeq,
+          protocolVersion: 1,
+          entries: transfer.protocolEntries,
+          state: transfer.finalState,
+          gameResult: null,
+        }),
+        ...options.archives,
+      },
+      matchRoomClient:
+        options.matchRoomClient ??
+        ((selectedMatchId) => {
+          expect(selectedMatchId).toBe(matchId)
 
-      return room
-    },
+          return room
+        }),
+    }),
     ...options.overrides,
   }
 }

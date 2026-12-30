@@ -88,7 +88,7 @@ describe('sparring commands and finalization', () => {
     )
 
     expect(result).toEqual({ ok: true, outcome: { _tag: 'accepted', acceptedSeq: 1 } })
-    expect(events).toEqual(['prepare', 'archive', 'finish'])
+    expect(events).toEqual(['prepare', 'finish'])
   })
 
   test('resumes archival when Command submission discovers finalizing', async () => {
@@ -106,7 +106,7 @@ describe('sparring commands and finalization', () => {
         'free-pyramid',
       ),
     ).toEqual({ ok: false, reason: 'match-locked' })
-    expect(events).toEqual(['archive', 'finish'])
+    expect(events).toEqual(['finish'])
   })
 
   test('returns malformed nested Commands as invalid request data', async () => {
@@ -159,20 +159,18 @@ describe('sparring commands and finalization', () => {
     const clients: Array<MatchRoomClient> = []
 
     const app = sparring(selectedClient(), [], {
-      overrides: {
-        matchRoomClient: () => {
-          const client = selectedClient({
-            submitCommand: async () => {
-              if (clients.length === 1) throw reset
+      matchRoomClient: () => {
+        const client = selectedClient({
+          submitCommand: async () => {
+            if (clients.length === 1) throw reset
 
-              return { _tag: 'accepted', acceptedSeq: 27, endsMatch: false }
-            },
-          })
+            return { _tag: 'accepted', acceptedSeq: 27, endsMatch: false }
+          },
+        })
 
-          clients.push(client)
+        clients.push(client)
 
-          return client
-        },
+        return client
       },
     })
 
@@ -236,85 +234,10 @@ describe('sparring commands and finalization', () => {
         'free-pyramid',
       ),
     ).toEqual({ ok: true, outcome: { _tag: 'accepted', acceptedSeq: 1 } })
-    expect(events).toEqual(['archive', 'finish'])
+    expect(events).toEqual(['finish'])
   })
 
-  test('does not finish when archival fails before persistence', async () => {
-    const events: Array<string> = []
-
-    const room = selectedClient({
-      submitCommand: async () => ({ _tag: 'accepted', acceptedSeq: 1, endsMatch: true }),
-      prepareArchive: async () => transfer,
-    })
-
-    const app = sparring(room, events, {
-      matches: {
-        archiveFinished: async () => {
-          events.push('archive-failed')
-          throw new Error('archive failed')
-        },
-      },
-    })
-
-    let archiveError: Error | undefined
-
-    try {
-      await app.submitMatchCommand(
-        matchId,
-        { commandId: newCommandId(), source: 'match', command: { type: 'frame.concede', seat: 'B' } },
-        'free-pyramid',
-      )
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason
-      archiveError = reason
-    }
-
-    expect(archiveError?.message).toBe('archive failed')
-    expect(events).toEqual(['archive-failed'])
-  })
-
-  test('retries idempotent archival after a persisted response is lost', async () => {
-    const events: Array<string> = []
-    let archiveAttempts = 0
-
-    const room = selectedClient({
-      submitCommand: async () => ({ _tag: 'accepted', acceptedSeq: 1, endsMatch: true }),
-      prepareArchive: async () => transfer,
-    })
-
-    const app = sparring(room, events, {
-      matches: {
-        archiveFinished: async () => {
-          archiveAttempts += 1
-          events.push(archiveAttempts === 1 ? 'archive-persisted-response-lost' : 'archive-retry')
-
-          if (archiveAttempts === 1) throw new Error('lost archive response')
-        },
-      },
-    })
-
-    const command = {
-      commandId: newCommandId(),
-      source: 'match' as const,
-      command: { type: 'frame.concede', seat: 'B' },
-    }
-
-    let archiveError: Error | undefined
-
-    try {
-      await app.submitMatchCommand(matchId, command, 'free-pyramid')
-    } catch (reason) {
-      if (!(reason instanceof Error)) throw reason
-      archiveError = reason
-    }
-
-    expect(archiveError?.message).toBe('lost archive response')
-    expect(events).toEqual(['archive-persisted-response-lost'])
-    expect(await app.submitMatchCommand(matchId, command, 'free-pyramid')).toMatchObject({ ok: true })
-    expect(events).toEqual(['archive-persisted-response-lost', 'archive-retry', 'finish'])
-  })
-
-  test('retries archive and D1 finish after the first finish attempt fails', async () => {
+  test('retries the D1 finish after the first attempt fails', async () => {
     const events: Array<string> = []
     let finishAttempts = 0
 
@@ -325,7 +248,7 @@ describe('sparring commands and finalization', () => {
 
     const app = sparring(room, events, {
       matches: {
-        markFinished: async () => {
+        finish: async () => {
           finishAttempts += 1
           events.push(finishAttempts === 1 ? 'finish-failed' : 'finish-retry')
 
@@ -350,9 +273,9 @@ describe('sparring commands and finalization', () => {
     }
 
     expect(finishError?.message).toBe('finish failed')
-    expect(events).toEqual(['archive', 'finish-failed'])
+    expect(events).toEqual(['finish-failed'])
     expect(await app.submitMatchCommand(matchId, command, 'free-pyramid')).toMatchObject({ ok: true })
-    expect(events).toEqual(['archive', 'finish-failed', 'archive', 'finish-retry'])
+    expect(events).toEqual(['finish-failed', 'finish-retry'])
   })
 })
 
@@ -363,10 +286,7 @@ describe('sparring soft deletion', () => {
       [],
       {
         matches: {
-          archiveFinished: async () => {
-            throw new Error('Discard must not archive')
-          },
-          markFinished: async () => {
+          finish: async () => {
             throw new Error('Discard must not finish')
           },
         },

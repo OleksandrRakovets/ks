@@ -1,6 +1,11 @@
 import { isDeepStrictEqual } from 'node:util'
 
-import { buildMatchConfig, createMatch, type CreateMatchRequest, projectMatchScore } from '@ks/competition'
+import {
+  buildMatchConfig,
+  createMatch,
+  type MatchCreationDefinition,
+  projectMatchScore,
+} from '@ks/competition'
 import type { MatchId, TournamentId, UnixEpochMilliseconds } from '@ks/core'
 
 import type { MatchStorage } from '../storage/match-storage'
@@ -33,7 +38,7 @@ export function initializeMatch(storage: MatchStorage, input: InitializeMatchInp
   return { _tag: 'initialized', matchId: config.matchId }
 }
 
-export type InitializeMatchInput = CreateMatchRequest & {
+export type InitializeMatchInput = MatchCreationDefinition & {
   readonly matchId: MatchId
   readonly controlSecret: string
   readonly createdAt: UnixEpochMilliseconds

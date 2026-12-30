@@ -5,23 +5,19 @@ import * as v from 'valibot'
 
 import {
   buildMatchConfig,
-  CreateMatchRequest,
+  MatchCreationDefinition,
   MatchScoreProjection,
   MatchState,
   projectMatchScore,
 } from './definitions'
 
-const request = v.parse(CreateMatchRequest, {
+const request = v.parse(MatchCreationDefinition, {
   gameKey: 'strila-v2',
   targets: {
     frameTargetPointsBySeat: { A: 8, B: 8 },
     matchTargetFrames: 3,
   },
   firstBreakerSeat: 'A',
-  participants: [
-    { seat: 'A', playerRef: 'gp_01HX0000000000000000000000' },
-    { seat: 'B', playerRef: 'gp_01HX0000000000000000000001' },
-  ],
 })
 
 describe('match creation helpers', () => {
@@ -40,14 +36,14 @@ describe('match creation helpers', () => {
 
   test('requires and preserves long free pyramid game configuration', () => {
     expect(
-      v.safeParse(CreateMatchRequest, {
+      v.safeParse(MatchCreationDefinition, {
         ...request,
         gameKey: 'free-pyramid-long',
         targets: { ...request.targets, matchTargetFrames: 1 },
       }).success,
     ).toBe(false)
 
-    const longRequest = v.parse(CreateMatchRequest, {
+    const longRequest = v.parse(MatchCreationDefinition, {
       ...request,
       gameKey: 'free-pyramid-long',
       targets: { ...request.targets, matchTargetFrames: 1 },
@@ -55,7 +51,7 @@ describe('match creation helpers', () => {
     })
 
     expect(
-      v.safeParse(CreateMatchRequest, {
+      v.safeParse(MatchCreationDefinition, {
         ...longRequest,
         targets: { ...longRequest.targets, matchTargetFrames: 2 },
       }).success,
