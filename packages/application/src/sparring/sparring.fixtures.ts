@@ -14,6 +14,7 @@ export {
   participants,
   playerRefA,
   playerRefB,
+  selectedClient,
   state,
   transfer,
 } from '../match/match.fixtures'
@@ -36,23 +37,6 @@ export const participantRecords = {
 }
 
 const clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv')
-
-export function selectedClient(overrides: Partial<MatchRoomClient> = {}): MatchRoomClient {
-  const unexpected = async (): Promise<never> => {
-    throw new Error('Unexpected MatchRoom call')
-  }
-
-  return {
-    initialize: unexpected,
-    discard: unexpected,
-    getControls: unexpected,
-    getProtocol: unexpected,
-    getScore: unexpected,
-    submitCommand: unexpected,
-    prepareArchive: unexpected,
-    ...overrides,
-  }
-}
 
 export function sparring(...args: Parameters<typeof sparringDependencies>) {
   return createSparringApplication(sparringDependencies(...args))

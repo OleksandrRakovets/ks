@@ -34,7 +34,10 @@ class InvalidFormError extends Error {
 /** Builds an input whose optional fields are added only when given, as `exactOptional` requires. */
 type Mutable<T> = { -readonly [K in keyof T]: T[K] }
 
-type Reason = Extract<Awaited<ReturnType<Tournaments[keyof Tournaments]>>, { ok: false }>['reason']
+/** Match pages, not the console, submit Commands and map their failures. */
+type ConsoleCall = Exclude<keyof Tournaments, 'submitMatchCommand'>
+
+type Reason = Extract<Awaited<ReturnType<Tournaments[ConsoleCall]>>, { ok: false }>['reason']
 
 type Failure = Readonly<{ ok: false; reason: Reason }>
 

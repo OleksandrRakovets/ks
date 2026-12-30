@@ -1,4 +1,4 @@
-import { FixedClock, newCommandId } from '@ks/core'
+import { FixedClock, newCommandId, newTournamentId } from '@ks/core'
 import { applyD1Migrations, reset } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -13,7 +13,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('D1 links a pairs draw to a room through discard, restart, archive and a manual correction', async () => {
+test('D1 links a pairs draw to its own Matches through discard, restart, archive and a manual correction', async () => {
   await reset()
   await applyD1Migrations(env.DB, env.TEST_MIGRATIONS)
   const clock = new FixedClock(new Date('2026-10-12T12:00:00Z'), 'Europe/Kyiv')
@@ -76,19 +76,31 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   const live = await app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: ' VIP1 ' })
 
   if (!live.ok) throw new Error(live.reason)
-  const tournament = { tournamentId, slotNumber: 1, roundKey: 'R1', title: 'Cup', tableLabel: 'VIP1' }
-  expect((await sparring.listLiveMatches('en')).matches).toMatchObject([
-    { tournament, participants: { A: { shortDisplayName: 'Team1 + Partner' } } },
-  ])
   const { matchId } = live
-  // Interleave a real edit after the hook read its snapshot, before the first guarded write.
-  vi.spyOn(TournamentStorage.prototype, 'saveSlot').mockImplementationOnce(async function (
+  // Tournament Matches stay off sparring's lists and pages.
+  expect((await sparring.listLiveMatches('en')).matches).toEqual([])
+  expect(await sparring.readMatch(matchId, 'en', 'free-pyramid')).toEqual({
+    ok: false,
+    reason: 'unknown-match',
+  })
+  expect(await app.admitMatchLive(matchId)).toEqual({ _tag: 'admitted' })
+  expect(await sparring.admitMatchLive(matchId)).toEqual({ _tag: 'unknown' })
+  expect(await app.readLiveScores(tournamentId)).toMatchObject({
+    ok: true,
+    scores: [{ matchId, latestSeq: 0 }],
+  })
+  expect(await app.readMatch(tournamentId, matchId, 'en', 'free-pyramid')).toMatchObject({
+    lifecycle: 'active',
+    participants: { A: { shortDisplayName: 'Team1 + Partner' } },
+  })
+  // Interleave a real edit after the finish read its snapshot, before its one guarded write.
+  vi.spyOn(TournamentStorage.prototype, 'finishMatch').mockImplementationOnce(async function (
     this: TournamentStorage,
     ...args
   ) {
     expect((await app.updateSlotTableLabel(tournamentId, 1, ' VIP   2 ')).ok).toBe(true)
 
-    return this.saveSlot(...args)
+    return this.finishMatch(...args)
   })
 
   for (const command of [
@@ -97,7 +109,8 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   ] as const) {
     expect(
       (
-        await sparring.submitMatchCommand(
+        await app.submitMatchCommand(
+          tournamentId,
           matchId,
           { commandId: newCommandId(), source: 'match', command },
           'free-pyramid',
@@ -106,13 +119,28 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     ).toBe(true)
   }
 
-  tournament.tableLabel = 'VIP 2'
-  expect((await sparring.listFinishedMatches('en', '2026-10-12')).matches).toMatchObject([
-    { tournament, status: 'finished' },
-  ])
-  expect(await sparring.readMatch(matchId, 'en', 'free-pyramid')).toMatchObject({
+  const tournament = { tournamentId, slotNumber: 1, roundKey: 'R1', title: 'Cup', tableLabel: 'VIP 2' }
+  expect(await app.readMatch(tournamentId, matchId, 'en', 'free-pyramid')).toMatchObject({
     tournament,
     lifecycle: 'finished',
+  })
+  expect(await app.admitMatchLive(matchId)).toEqual({ _tag: 'finished' })
+  // Names follow the participant, even on a finished Match.
+  const team1 = draft.tournament.participants[0]!
+  expect(
+    (
+      await app.updateParticipant(tournamentId, team1.participantId, {
+        memberNames: ['Ivan Team1', 'Petro Partner'],
+        displayName: 'Renamed',
+      })
+    ).ok,
+  ).toBe(true)
+  expect(await app.readMatch(tournamentId, matchId, 'en', 'free-pyramid')).toMatchObject({
+    participants: { A: { displayName: 'Renamed' } },
+  })
+  expect(await app.readMatch(newTournamentId(), matchId, 'en', 'free-pyramid')).toEqual({
+    ok: false,
+    reason: 'unknown-match',
   })
   const restored = createApplication(bindings, clock, ignore).tournaments
   const score = { framesWonA: 0, framesWonB: 1 } as const
@@ -131,7 +159,6 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   expect((await restored.recordManualSlotResult(tournamentId, 1, { framesWonA: 1, framesWonB: 0 })).ok).toBe(
     true,
   )
-  expect((await sparring.listFinishedMatches('en', '2026-10-12')).matches).toMatchObject([{ tournament }])
 
   const start = { firstBreakerSeat: 'A', tableLabel: '1' } as const
   expect(await restored.startSlotLiveMatch(tournamentId, 2, { ...start, tableLabel: '' })).toMatchObject({
@@ -182,7 +209,7 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
     })
   }
 
-  expect((await sparring.listFinishedMatches('en', '2026-10-12')).matches).toHaveLength(1)
+  expect((await sparring.listFinishedMatches('en', '2026-10-12')).matches).toEqual([])
   const final = await restored.startSlotLiveMatch(tournamentId, 7, start)
 
   if (!final.ok) throw new Error(final.reason)
@@ -209,13 +236,13 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
   ])
   expect((await restored.clearSlotResult(tournamentId, 7)).ok).toBe(true)
   expect(await restored.listPublicTournaments('en')).toMatchObject([{ status: 'active', endedAt: null }])
-  vi.spyOn(TournamentStorage.prototype, 'saveSlot').mockImplementationOnce(async function (
+  vi.spyOn(TournamentStorage.prototype, 'startMatch').mockImplementationOnce(async function (
     this: TournamentStorage,
     ...args
   ) {
     expect((await restored.clearSlotResult(tournamentId, 5)).ok).toBe(true)
 
-    return this.saveSlot(...args)
+    return this.startMatch(...args)
   })
   expect(await restored.startSlotLiveMatch(tournamentId, 7, start)).toEqual({
     ok: false,
@@ -225,7 +252,84 @@ test('D1 links a pairs draw to a room through discard, restart, archive and a ma
 
   if (!after.ok) throw new Error(after.reason)
   expect(after.tournament.slots[6]).toMatchObject({ status: 'waiting', liveMatchId: null })
-  expect((await sparring.listLiveMatches('en')).matches.some((match) => match.status === 'active')).toBe(false)
+  expect(await restored.readLiveScores(tournamentId)).toEqual({ ok: true, scores: [] })
+})
+
+test('a finish that fails midway commits nothing, and a later command records it', async () => {
+  await reset()
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS)
+  const clock = new FixedClock(new Date('2026-10-12T12:00:00Z'), 'Europe/Kyiv')
+  const bindings = { DB: env.DB, MATCH_ROOM: exports.MatchRoom, TOURNAMENT_LIVE: exports.TournamentLive }
+  const { tournaments: app } = createApplication(bindings, clock, ignore)
+
+  const created = await app.createTournament({
+    title: 'Cup',
+    gameKey: 'free-pyramid',
+    bracketFormat: 's8',
+    participantMode: 'singles',
+    defaultMatchTargetFrames: 1,
+  })
+
+  if (!created.ok) throw new Error(created.reason)
+  const { tournamentId } = created
+
+  for (let player = 1; player <= 8; player++)
+    await app.addParticipant(tournamentId, { memberNames: [`Ivan Player${player}`] })
+  await app.generateDraw(tournamentId, { mode: 'manual' })
+  await app.startTournament(tournamentId)
+  const started = await app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: '1' })
+
+  if (!started.ok) throw new Error(started.reason)
+  const { matchId } = started
+
+  const submit = (type: string, seat: 'A' | 'B') =>
+    app.submitMatchCommand(
+      tournamentId,
+      matchId,
+      { commandId: newCommandId(), source: 'match', command: { type, seat } },
+      'free-pyramid',
+    )
+
+  expect((await submit('frame.commence', 'A')).ok).toBe(true)
+  // An archive the batch does not expect fails its insert, after the revision, Match and slot steps.
+  await env.DB.prepare(
+    "INSERT INTO match_archives (match_id, source_latest_seq, protocol_version, rows_json, state_json, created_at) VALUES (?, 1, 1, '[]', '{}', 1)",
+  )
+    .bind(matchId)
+    .run()
+
+  const slot = () => env.DB.prepare('SELECT * FROM tournament_slots WHERE slot_number = 1').first()
+  const slotBefore = await slot()
+  const before = await app.readAdminTournament(tournamentId, 'en')
+
+  if (!before.ok) throw new Error(before.reason)
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await expect(submit('frame.concede', 'B')).rejects.toThrow('UNIQUE constraint failed')
+
+  const rows = async () => ({
+    match: await env.DB.prepare('SELECT status FROM tournament_matches WHERE match_id = ?')
+      .bind(matchId)
+      .first(),
+    results: await env.DB.prepare('SELECT count(*) AS count FROM tournament_match_results').first(),
+  })
+
+  const after = await app.readAdminTournament(tournamentId, 'en')
+
+  if (!after.ok) throw new Error(after.reason)
+  expect(after.tournament.revision).toBe(before.tournament.revision)
+  expect(await slot()).toEqual(slotBefore)
+  expect(slotBefore).toMatchObject({ live_match_id: matchId, result_source: null })
+  expect(await rows()).toEqual({ match: { status: 'active' }, results: { count: 0 } })
+
+  // Once the stray archive is gone, the next command POST records the finished room.
+  await env.DB.prepare('DELETE FROM match_archives WHERE match_id = ?').bind(matchId).run()
+  expect(await submit('frame.commence', 'A')).toEqual({ ok: false, reason: 'match-locked' })
+  expect(await rows()).toEqual({ match: { status: 'finished' }, results: { count: 1 } })
+  const finished = await app.readAdminTournament(tournamentId, 'en')
+
+  if (!finished.ok) throw new Error(finished.reason)
+  expect(finished.tournament.revision).toBe(before.tournament.revision + 1)
+  expect(finished.tournament.slots[0]).toMatchObject({ resultSource: 'live', winnerSide: 'A' })
 })
 
 test('a tournament feed hears each commit once, and losing it fails no write', async () => {
@@ -235,7 +339,7 @@ test('a tournament feed hears each commit once, and losing it fails no write', a
   const bindings = { DB: env.DB, MATCH_ROOM: exports.MatchRoom, TOURNAMENT_LIVE: exports.TournamentLive }
   const scheduled: Array<Promise<void>> = []
 
-  const { tournaments: app, sparring } = createApplication(bindings, clock, (work) => {
+  const { tournaments: app } = createApplication(bindings, clock, (work) => {
     scheduled.push(work)
   })
 
@@ -290,7 +394,8 @@ test('a tournament feed hears each commit once, and losing it fails no write', a
   expect(await heard(3)).toEqual([await bracketChanged()])
 
   const submit = async (commandId: ReturnType<typeof newCommandId>, type: string, seat: 'A' | 'B') =>
-    sparring.submitMatchCommand(
+    app.submitMatchCommand(
+      tournamentId,
       matchId,
       { commandId, source: 'match', command: { type, seat } },
       'free-pyramid',

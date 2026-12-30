@@ -1,4 +1,9 @@
-import { BracketFormatKey, BracketSeedAssignments, getBracketTemplate } from '@ks/competition/definitions'
+import {
+  BracketFormatKey,
+  BracketSeedAssignments,
+  getBracketTemplate,
+  MatchScoreProjection,
+} from '@ks/competition/definitions'
 import {
   GameConfiguration,
   Integer,
@@ -13,7 +18,13 @@ import {
 import { GameKey, isPointsRace } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
-import type { tournamentParticipants, tournaments, tournamentSlots } from '../../d1/schema'
+import type {
+  tournamentMatches,
+  tournamentMatchResults,
+  tournamentParticipants,
+  tournaments,
+  tournamentSlots,
+} from '../../d1/schema'
 import {
   beforePlay,
   FrameTargets,
@@ -135,6 +146,37 @@ export const SlotRecord = v.pipe(
 
 export type SlotRecord = v.InferOutput<typeof SlotRecord>
 
+const matchIdentity = {
+  matchId: MatchId,
+  tournamentId: TournamentId,
+  slotNumber: PositiveInteger,
+  gameKey: GameKey,
+  participantIds: v.pipe(
+    v.strictObject({ A: TournamentParticipantId, B: TournamentParticipantId }),
+    v.check(({ A, B }) => A !== B),
+    v.readonly(),
+  ),
+  createdAt: UnixEpochMilliseconds,
+}
+
+/** A Tournament Match; only a finished one has a result, which stores its compact final score. */
+export const TournamentMatchRecord = v.pipe(
+  v.variant('status', [
+    v.strictObject({ ...matchIdentity, status: v.picklist(['creating', 'active', 'discarded']) }),
+    v.strictObject({
+      ...matchIdentity,
+      status: v.literal('finished'),
+      endedAt: UnixEpochMilliseconds,
+      finalScore: MatchScoreProjection,
+    }),
+  ]),
+  v.readonly(),
+)
+
+export type TournamentMatchRecord = v.InferOutput<typeof TournamentMatchRecord>
+
+export type TournamentMatchCreation = Omit<Exclude<TournamentMatchRecord, { status: 'finished' }>, 'status'>
+
 export type TournamentSnapshot = TournamentRecord &
   Readonly<{ participants: ReadonlyArray<ParticipantRecord>; slots: ReadonlyArray<SlotRecord> }>
 
@@ -179,4 +221,24 @@ export function slotFromRow({
     manualFrames: json(manualFramesJson),
     frameTargetsOverride: json(frameTargetsOverrideJson),
   })
+}
+
+/** Reads a Match left-joined to its result, whose columns are null when it has none. */
+export function tournamentMatchFromRow({
+  match: { seatAParticipantId, seatBParticipantId, ...match },
+  endedAt,
+  finalScoreJson,
+}: {
+  match: typeof tournamentMatches.$inferSelect
+  endedAt: (typeof tournamentMatchResults.$inferSelect)['endedAt'] | null
+  finalScoreJson: string | null
+}) {
+  const participantIds = { A: seatAParticipantId, B: seatBParticipantId }
+
+  return v.parse(
+    TournamentMatchRecord,
+    endedAt === null && finalScoreJson === null
+      ? { ...match, participantIds }
+      : { ...match, participantIds, endedAt, finalScore: json(finalScoreJson) },
+  )
 }

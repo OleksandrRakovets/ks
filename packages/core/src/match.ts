@@ -1,6 +1,5 @@
 import * as v from 'valibot'
 
-import { PlayerRef } from './ids'
 import { Integer, PositiveInteger, SizedString } from './valicombos'
 
 export const Seat = v.picklist(['A', 'B'])
@@ -36,7 +35,6 @@ export type GameConfiguration = v.InferOutput<typeof GameConfiguration>
 
 export const HydratedMatchParticipant = v.pipe(
   v.object({
-    playerRef: PlayerRef,
     displayName: SizedString(1, 128),
     shortDisplayName: SizedString(1, 128),
   }),

@@ -2,7 +2,7 @@ import { ProtocolEntries } from '@ks/competition'
 import { MatchId, newCommandId, PlayerRef, UnixEpochMilliseconds } from '@ks/core'
 import * as v from 'valibot'
 
-import type { MatchRoomArchiveTransfer } from './match-room'
+import type { MatchRoomArchiveTransfer, MatchRoomClient } from './match-room'
 
 export const matchId = v.parse(MatchId, '01ARZ3NDEKTSV4RRFFQ69G5FAV')
 
@@ -11,8 +11,8 @@ export const playerRefA = v.parse(PlayerRef, 'gp_01ARZ3NDEKTSV4RRFFQ69G5FAA')
 export const playerRefB = v.parse(PlayerRef, 'gp_01ARZ3NDEKTSV4RRFFQ69G5FAB')
 
 export const participants = {
-  A: { playerRef: playerRefA, displayName: 'Alice Alpha', shortDisplayName: 'A. Alpha' },
-  B: { playerRef: playerRefB, displayName: 'Bob Beta', shortDisplayName: 'B. Beta' },
+  A: { displayName: 'Alice Alpha', shortDisplayName: 'A. Alpha' },
+  B: { displayName: 'Bob Beta', shortDisplayName: 'B. Beta' },
 }
 
 export const createdAt = v.parse(UnixEpochMilliseconds, 1_700_000_000_000)
@@ -103,4 +103,21 @@ export const transfer: MatchRoomArchiveTransfer = {
     frames: state.frames.map((frame) => ({ ...frame, winnerSeat: 'A' })),
   },
   gameResult: null,
+}
+
+export function selectedClient(overrides: Partial<MatchRoomClient> = {}): MatchRoomClient {
+  const unexpected = async (): Promise<never> => {
+    throw new Error('Unexpected MatchRoom call')
+  }
+
+  return {
+    initialize: unexpected,
+    discard: unexpected,
+    getControls: unexpected,
+    getProtocol: unexpected,
+    getScore: unexpected,
+    submitCommand: unexpected,
+    prepareArchive: unexpected,
+    ...overrides,
+  }
 }

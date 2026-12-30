@@ -1,5 +1,7 @@
 import { index, layout, route, type RouteConfig } from '@react-router/dev/routes'
 
+const gameKeys = ['strila-v2', 'free-pyramid', 'free-pyramid-long', 'combined-pyramid', 'combined-pyramid-old']
+
 export default [
   route('favicon.ico', 'routes/tech/favicon.ts'),
   route('apple-touch-icon.png', 'routes/tech/apple-touch-icon.ts'),
@@ -59,6 +61,21 @@ export default [
         'sparring/match/combined-pyramid-old/:matchId/protocol/',
         'routes/sparring/match/combined-pyramid-old-protocol.tsx',
       ),
+      // Tournament Matches reuse each game's Match and Protocol modules under their own route IDs.
+      ...gameKeys.flatMap((gameKey) => [
+        route(
+          `tournaments/:tournamentId/match/${gameKey}/:matchId/`,
+          `routes/sparring/match/${gameKey}-match.tsx`,
+          {
+            id: `tournament-${gameKey}-match`,
+          },
+        ),
+        route(
+          `tournaments/:tournamentId/match/${gameKey}/:matchId/protocol/`,
+          `routes/sparring/match/${gameKey}-protocol.tsx`,
+          { id: `tournament-${gameKey}-protocol` },
+        ),
+      ]),
       route('top-secret/preview/', 'routes/preview/index.tsx'),
       route('top-secret/preview/ui/', 'routes/preview/ui.tsx'),
       route('top-secret/preview/coin/', 'routes/preview/coin.tsx'),

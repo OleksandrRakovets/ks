@@ -11,6 +11,7 @@ import {
   UnixEpochMilliseconds,
 } from '@ks/core'
 import { GameKey, isPointsRace } from '@ks/gameplay/definitions'
+import { ScoreUpdate } from '@ks/tournament-live/contract'
 import * as v from 'valibot'
 
 import type { projectTournament } from './projections'
@@ -117,6 +118,14 @@ export function beforePlay(status: TournamentStatus): status is 'draft' | 'regis
 export const TournamentRevision = v.pipe(v.object({ revision: NonNegativeInteger }), v.readonly())
 
 export type TournamentRevision = v.InferOutput<typeof TournamentRevision>
+
+/** The score check's response: each Match still in play; a missing one has finished or been discarded. */
+export const TournamentScores = v.pipe(
+  v.object({ scores: v.pipe(v.array(ScoreUpdate), v.readonly()) }),
+  v.readonly(),
+)
+
+export type TournamentScores = v.InferOutput<typeof TournamentScores>
 
 /** What the server needs to know without loading a published tournament: whether it changed or ended. */
 export const TournamentHead = v.pipe(

@@ -2,10 +2,10 @@ import { PositiveInteger, TournamentId } from '@ks/core'
 import { useLoaderData } from 'react-router'
 import * as v from 'valibot'
 
-import { matchUrl } from '@/features/sparring/urls'
 import { QrCapacityError, qrSvg } from '@/features/superadmin/qr-svg'
 import { participantNames, sideName } from '@/features/superadmin/slot-forms'
 import { CopyLinkButton, RoundLabel } from '@/features/superadmin/ui'
+import { tournamentMatchUrl } from '@/features/tournament/urls'
 import { requireApplication } from '@/server/context.server'
 
 import type { Route } from './+types/qr'
@@ -25,7 +25,8 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
   if (!result.ok || slot === undefined || liveMatchId === null || slot.resultSource !== null)
     throw new Response('No live match for this slot', { status: 404 })
   const names = participantNames(result.tournament)
-  const url = new URL(matchUrl(result.tournament.gameKey, liveMatchId, 'uk'), request.url).href
+  const path = tournamentMatchUrl(id.output, result.tournament.gameKey, liveMatchId, 'uk')
+  const url = new URL(path, request.url).href
 
   return {
     title: result.tournament.title,

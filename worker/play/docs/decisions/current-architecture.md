@@ -39,7 +39,7 @@ A Play deployment can restart rooms and close sockets even for changes unrelated
 
 | Store | Authority |
 | --- | --- |
-| D1 | Players, creating/active/finished/discarded Match rows, final Protocol archives and Final Match State |
+| D1 | Players, each owner's creating/active/finished/discarded Match rows (sparring Matches, Tournament Matches), the shared final Protocol archives and Final Match State |
 | MatchRoom SQLite | Active configuration, command receipts and outcomes, monotonic acceptance sequence, Protocol entries, executable checkpoints, active/finalizing/discarded status |
 
 The acceptance ledger stays in MatchRoom and is never mirrored to D1. Execution restores checkpoints, not command replay. Compact score projections and cursors support coherent lightweight reads; projections are reproducible derived data, not a second history authority.
@@ -58,7 +58,7 @@ D1 creating
   -> D1 active
 ```
 
-Initialization binds the room to the routed Match ID and is idempotent. Later calls use the selected room's identity. Ordinary commands check D1 lifecycle, then write only to MatchRoom. Receipts make retries idempotent and reject command-ID reuse with different canonical content.
+A Tournament Match turns active in the batch that links its slot at the tournament's revision; one left creating is invisible and blocks nothing. Initialization binds the room to the routed Match ID and is idempotent. Later calls use the selected room's identity. Ordinary commands check D1 lifecycle, then write only to MatchRoom. Receipts make retries idempotent and reject command-ID reuse with different canonical content.
 
 Finalization crosses stores in this order:
 
@@ -70,23 +70,25 @@ MatchRoom atomically commits match-ending acceptance, Protocol, terminal checkpo
   -> a repeat finish changes nothing; application confirms the row and archive hold the same result
 ```
 
+Each owner supplies a catalog over its own rows to one shared Match lifecycle, and no owner reads another's rows. A Tournament Match's finish batch also advances the tournament's revision and records the Match's result and the slot's; when another edit wins the revision, application rereads the tournament and retries.
+
 Application archives the transfer without replaying gameplay. An archive already present for an active row is corruption: it fails the batch, which commits nothing, and the finish fails loudly. So does a finished row or archive that differs from a repeated transfer. Until D1 completion succeeds, GETs return the room's final projection without writing; a later POST can retry transfer and archival. MatchRoom remains finalizing after D1 completion. This separation preserves a durable terminal result if archival fails and avoids making reads mutate lifecycle.
 
 ### Discard Is A Soft Delete, Not A Competitive Outcome
 
-Only Active Matches may be discarded. The room serializes discard against scoring and finalization, persists `discarded` with `endedAt`, and closes sockets before application idempotently marks D1 discarded with that same timestamp. No frame is awarded, winner inferred, acceptance added, or Protocol archived. Existing room history remains internal, with no restoration or public read contract.
+Only Active Matches may be discarded. The room serializes discard against scoring and finalization, persists `discarded` with `endedAt`, and closes sockets before application idempotently marks D1 discarded. A Tournament Match's discard returns its slot to the queue in the same batch; an organizer's result over a live Match locks the room, then one batch discards the Match and records the result. No frame is awarded, winner inferred, acceptance added, or Protocol archived. Existing room history remains internal, with no restoration or public read contract.
 
 Discarded Match/Protocol/score reads behave as missing, including while D1 remains active after a failed write. Lists omit discarded rooms and rows. Reads never complete the D1 write; a later discard or command POST retries it. Creation activation cannot revive a discarded row.
 
 ## Live Reads
 
-Play's gateway uses application for transport-neutral D1 admission before forwarding a WebSocket handshake to the selected room. The socket supplies a caught-up cursor followed by committed-sequence invalidations, not replayed commands. Browser loaders remain authoritative.
+Play's gateway uses application for transport-neutral D1 admission before forwarding a WebSocket handshake to the selected room. Each owner's socket path (`/api/sparring-match/:id/live/`, `/api/tournament-match/:id/live/`) is admitted through that owner's Matches only. The socket supplies a caught-up cursor followed by committed-sequence invalidations, not replayed commands. Browser loaders remain authoritative.
 
 The match-ending notification precedes D1 archival: revalidation can read either the room's final projection or the D1 archive. Changing read source does not require another notification. A terminal socket hint forces a loader read even with an unchanged cursor; only the committed loader projection confirms Result and releases active-page resources.
 
 Play owns browser freshness separately from MatchRoom's invalidation transport. Browser return and independent HTTP deadlines recover missed notifications and list membership without replaying Command POSTs; match freshness acknowledges committed projections, not merely completed requests. Live lists use replacement score projections from application; finished lists read D1 without room access or polling.
 
-Tournament pages follow one TournamentLive socket each. Application announces the new revision after a tournament write commits to D1, and MatchRoom sends a linked Match's whole compact score after a new acceptance. A tournament Match's room stores its tournament ID at creation, since a Match never moves between tournaments or to sparring, so Commands need no D1 lookup to route the score. Publication is best effort and never changes a write's outcome: an HTTP revision check recovers a lost bracket change, while a lost score waits for the next message or read.
+Tournament pages follow one TournamentLive socket each. Application announces the new revision after a tournament write commits to D1, and MatchRoom sends a linked Match's whole compact score after a new acceptance. A tournament Match's room stores its tournament ID at creation, since a Match never moves between tournaments or to sparring, so Commands need no D1 lookup to route the score. Publication is best effort and never changes a write's outcome: an HTTP revision check recovers a lost bracket change, while a lost score waits for the next message or read. A page without a healthy socket polls the tournament's own score endpoint.
 
 Play's root route sends `Cache-Control: no-store` for SSR HTML and Router loader data, not assets. Cache policy cannot replace lifecycle catch-up after in-memory page restoration, and no freshness guarantee depends on hide events, which mobile process termination may skip.
 

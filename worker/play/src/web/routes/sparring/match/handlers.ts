@@ -1,4 +1,4 @@
-import { MatchCommand, MatchId } from '@ks/core'
+import { MatchCommand, MatchId, TournamentId } from '@ks/core'
 import { type GameKey, registry } from '@ks/gameplay/definitions'
 import { keys, type SupportedLocale } from '@ks/i18n'
 import { redirect } from 'react-router'
@@ -13,16 +13,20 @@ import type {
   ProtocolPageData,
 } from '@/features/sparring/match/types'
 import { matchProtocolUrl, matchSetupUrl, matchUrl } from '@/features/sparring/urls'
+import { tournamentMatchUrl, tournamentUrl } from '@/features/tournament/urls'
 import { localeFromContext, localizedPath } from '@/i18n'
 import type { AppLoadContext } from '@/server/context.server'
 import { requireApplication } from '@/server/context.server'
 import { noticeCookie } from '@/server/notice.server'
 
 type RouteArgs = {
-  params: { matchId?: string }
+  params: { matchId?: string; tournamentId?: string }
   request: Request
   context: AppLoadContext
 }
+
+/** The Match's owner: a tournament when the route sits under one, otherwise sparring. */
+type Owner = TournamentId | null
 
 const SubmittedMatchCommand = v.pipe(v.string(), v.parseJson(), MatchCommand)
 
@@ -31,8 +35,14 @@ export async function loadMatchPage<K extends GameKey>(
   expectedGameKey: K,
 ): Promise<MatchPageData<K>> {
   const matchId = matchIdFromParams(args.params)
+  const owner = ownerFromParams(args.params)
   const locale = localeFromContext(args.context)
-  const result = await requireApplication(args.context).sparring.readMatch(matchId, locale, expectedGameKey)
+  const application = requireApplication(args.context)
+
+  const result =
+    owner === null
+      ? await application.sparring.readMatch(matchId, locale, expectedGameKey)
+      : await application.tournaments.readMatch(owner, matchId, locale, expectedGameKey)
 
   if (!result.ok) {
     switch (result.reason) {
@@ -46,7 +56,9 @@ export async function loadMatchPage<K extends GameKey>(
 
   return decideMatchPage(
     { ...result, gameTitle: registry[expectedGameKey].meta.title[locale] },
-    sparringLinks(matchId, expectedGameKey, locale, result.lifecycle === 'finished' ? result : null),
+    owner === null
+      ? sparringLinks(matchId, expectedGameKey, locale, result.lifecycle === 'finished' ? result : null)
+      : tournamentLinks(owner, matchId, expectedGameKey, locale),
   )
 }
 
@@ -55,10 +67,14 @@ export async function loadMatchProtocolPage<K extends GameKey>(
   expectedGameKey: K,
 ): Promise<ProtocolPageData<K>> {
   const protocol = await loadMatchProtocol(args, expectedGameKey)
+  const owner = ownerFromParams(args.params)
+  const locale = localeFromContext(args.context)
 
   return decideMatchPage(
     protocol,
-    sparringLinks(protocol.matchId, expectedGameKey, localeFromContext(args.context), null),
+    owner === null
+      ? sparringLinks(protocol.matchId, expectedGameKey, locale, null)
+      : tournamentLinks(owner, protocol.matchId, expectedGameKey, locale),
   )
 }
 
@@ -68,18 +84,20 @@ export async function matchAction(
   expectedGameKey: GameKey,
 ): Promise<ControlActionData | Response> {
   const matchId = matchIdFromParams(args.params)
+  const owner = ownerFromParams(args.params)
   const form = await args.request.formData()
 
-  if (!form.has('intent')) return commandMatchAction(args.context, matchId, form, expectedGameKey)
+  if (!form.has('intent')) return commandMatchAction(args.context, owner, matchId, form, expectedGameKey)
 
   if (form.getAll('intent').length !== 1 || form.get('intent') !== 'discard' || form.has('command'))
     return { ok: false, errorKey: keys.match.control.invalidCommandPayload }
 
-  return discardMatchAction(args.context, matchId, expectedGameKey)
+  return discardMatchAction(args.context, owner, matchId, expectedGameKey)
 }
 
 async function commandMatchAction(
   context: AppLoadContext,
+  owner: Owner,
   matchId: MatchId,
   form: FormData,
   expectedGameKey: GameKey,
@@ -90,11 +108,12 @@ async function commandMatchAction(
     return { ok: false, errorKey: keys.match.control.invalidCommandPayload }
   }
 
-  const result = await requireApplication(context).sparring.submitMatchCommand(
-    matchId,
-    command.output,
-    expectedGameKey,
-  )
+  const application = requireApplication(context)
+
+  const result =
+    owner === null
+      ? await application.sparring.submitMatchCommand(matchId, command.output, expectedGameKey)
+      : await application.tournaments.submitMatchCommand(owner, matchId, command.output, expectedGameKey)
 
   if (!result.ok) {
     switch (result.reason) {
@@ -125,10 +144,16 @@ async function commandMatchAction(
 
 async function discardMatchAction(
   context: AppLoadContext,
+  owner: Owner,
   matchId: MatchId,
   expectedGameKey: GameKey,
 ): Promise<ControlActionData | Response> {
-  const result = await requireApplication(context).sparring.discardMatch(matchId, expectedGameKey)
+  const application = requireApplication(context)
+
+  const result =
+    owner === null
+      ? await application.sparring.discardMatch(matchId, expectedGameKey)
+      : await application.tournaments.discardMatch(owner, matchId, expectedGameKey)
 
   if (!result.ok) {
     switch (result.reason) {
@@ -141,7 +166,12 @@ async function discardMatchAction(
     }
   }
 
-  return redirect(localizedPath('/sparring/', localeFromContext(context)), {
+  const locale = localeFromContext(context)
+
+  // The slot returns to the bracket's queue, which the tournament page shows.
+  if (owner !== null) return redirect(tournamentUrl(owner, locale), 303)
+
+  return redirect(localizedPath('/sparring/', locale), {
     status: 303,
     headers: { 'Set-Cookie': noticeCookie('match-discarded') },
   })
@@ -155,15 +185,25 @@ function matchIdFromParams(params: RouteArgs['params']): MatchId {
   return matchId.output
 }
 
+function ownerFromParams(params: RouteArgs['params']): Owner {
+  if (params.tournamentId === undefined) return null
+  const tournamentId = v.safeParse(TournamentId, params.tournamentId)
+
+  if (!tournamentId.success) throw new Response('Invalid tournamentId', { status: 400 })
+
+  return tournamentId.output
+}
+
 async function loadMatchProtocol<K extends GameKey>(args: RouteArgs, expectedGameKey: K) {
   const matchId = matchIdFromParams(args.params)
+  const owner = ownerFromParams(args.params)
   const locale = localeFromContext(args.context)
+  const application = requireApplication(args.context)
 
-  const result = await requireApplication(args.context).sparring.readMatchProtocol(
-    matchId,
-    locale,
-    expectedGameKey,
-  )
+  const result =
+    owner === null
+      ? await application.sparring.readMatchProtocol(matchId, locale, expectedGameKey)
+      : await application.tournaments.readMatchProtocol(owner, matchId, locale, expectedGameKey)
 
   if (!result.ok) {
     switch (result.reason) {
@@ -204,6 +244,24 @@ function sparringLinks(
     live: `/api/sparring-match/${matchId}/live/`,
     exit: localizedPath('/sparring/matches/', locale),
     rematch: finished === null ? null : rematchUrl(gameKey, locale, finished),
+  }
+}
+
+/** A Tournament Match's links: its pages and socket sit under its tournament, which it exits to. */
+function tournamentLinks(
+  tournamentId: TournamentId,
+  matchId: MatchId,
+  gameKey: GameKey,
+  locale: SupportedLocale,
+): MatchPageLinks {
+  const match = tournamentMatchUrl(tournamentId, gameKey, matchId, locale)
+
+  return {
+    match,
+    protocol: `${match}protocol/`,
+    live: `/api/tournament-match/${matchId}/live/`,
+    exit: tournamentUrl(tournamentId, locale),
+    rematch: null,
   }
 }
 

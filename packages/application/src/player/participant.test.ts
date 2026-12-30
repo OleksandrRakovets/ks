@@ -19,7 +19,6 @@ describe('participant presentation boundary', () => {
   test('permits the longest creation-safe generated short form', () => {
     const lastName = 'x'.repeat(125)
     expect(presentParticipant(localized('A', lastName), 'en')).toEqual({
-      playerRef,
       displayName: `A ${lastName}`,
       shortDisplayName: `A. ${lastName}`,
     })
@@ -35,7 +34,6 @@ describe('participant presentation boundary', () => {
 
   test('parses the missing-row fallback through the same canonical schema', () => {
     expect(presentParticipant({ playerRef, names: null }, 'en')).toEqual({
-      playerRef,
       displayName: playerRef,
       shortDisplayName: playerRef,
     })
@@ -56,7 +54,6 @@ describe('participant presentation boundary', () => {
 
   test('presents a surname without a first name', () => {
     expect(presentParticipant(localized('', ' Koval '), 'en')).toEqual({
-      playerRef,
       displayName: 'Koval',
       shortDisplayName: 'Koval',
     })

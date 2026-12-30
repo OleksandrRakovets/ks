@@ -1,11 +1,11 @@
-import type { Application } from '@ks/application'
+import type { Application, TournamentScores } from '@ks/application'
 import { TournamentId } from '@ks/core'
 import { exports } from 'cloudflare:workers'
 import * as v from 'valibot'
 
-const path = /^\/api\/tournament\/([^/]+)\/(live|revision)\/$/
+const path = /^\/api\/tournament\/([^/]+)\/(live|revision|scores)\/$/
 
-/** Serves a tournament page's live socket and its cheap "did anything change" check. */
+/** Serves a tournament page's live socket, its cheap "did anything change" check, and its fallback score poll. */
 export async function handleTournamentLiveRequest(
   request: Request,
   application: Application,
@@ -28,6 +28,8 @@ export async function handleTournamentLiveRequest(
   )
     return new Response('Invalid live request', { status: 400 })
 
+  if (route[2] === 'scores') return readScores(application, tournamentId.output)
+
   try {
     const head = await application.tournaments.readTournamentHead(tournamentId.output)
 
@@ -41,6 +43,21 @@ export async function handleTournamentLiveRequest(
     return await exports.TournamentLive.getByName(tournamentId.output).fetch(request)
   } catch (error) {
     console.error('Tournament live request failed', error)
+
+    return new Response('Internal server error', { status: 500 })
+  }
+}
+
+async function readScores(application: Application, tournamentId: TournamentId): Promise<Response> {
+  try {
+    const result = await application.tournaments.readLiveScores(tournamentId)
+
+    if (!result.ok) return new Response('Unknown tournament', { status: 404 })
+    const body: TournamentScores = { scores: result.scores }
+
+    return Response.json(body, { headers: { 'Cache-Control': 'no-store' } })
+  } catch (error) {
+    console.error('Tournament score request failed', error)
 
     return new Response('Internal server error', { status: 500 })
   }

@@ -5,7 +5,6 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
-import { matchUrl } from '@/features/sparring/urls'
 import { ParticipantsTable, RoundTargetsForm, StandingsTable } from '@/features/superadmin/shared-panels'
 import {
   ManualResultForm,
@@ -30,6 +29,7 @@ import {
   useConsoleAction,
 } from '@/features/superadmin/ui'
 import { placeLabel, slotPhase, type SlotPhase } from '@/features/tournament/presentation'
+import { tournamentMatchUrl } from '@/features/tournament/urls'
 
 type Filter = 'all' | 'ready' | 'live' | 'completed' | 'waiting'
 
@@ -179,7 +179,12 @@ function LiveSlotRow({
 }) {
   const discard = useConsoleAction()
   const [manual, setManual] = useState(false)
-  const path = slot.liveMatchId === null ? null : matchUrl(tournament.gameKey, slot.liveMatchId, 'uk')
+
+  const path =
+    slot.liveMatchId === null
+      ? null
+      : tournamentMatchUrl(tournament.tournamentId, tournament.gameKey, slot.liveMatchId, 'uk')
+
   const minutes = slot.startedAt === null ? null : Math.max(0, wholeMinutes(now - slot.startedAt))
 
   return (

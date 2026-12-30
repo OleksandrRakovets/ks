@@ -9,6 +9,7 @@ import {
 } from '@ks/competition/definitions'
 import {
   type Clock,
+  type MatchCommand,
   type MatchId,
   newTournamentId,
   newTournamentParticipantId,
@@ -17,13 +18,13 @@ import {
   type TournamentParticipantId,
   type UnixEpochMilliseconds,
 } from '@ks/core'
-import { isPointsRace, registry } from '@ks/gameplay/definitions'
+import { type GameKey, isPointsRace, registry } from '@ks/gameplay/definitions'
 import type { SupportedLocale } from '@ks/i18n'
 import * as v from 'valibot'
 
-import { splitGuestDisplayName } from '../player/participant'
-import { initializeMatch } from '../sparring/create-match'
-import { sparringCatalog, type SparringDependencies } from '../sparring/sparring-application'
+import { type MatchCatalog, MatchFinalizationError, type MatchLifecycle } from '../match/contract'
+import type { MatchRoomArchiveTransfer } from '../match/match-room'
+import { presentName, splitGuestDisplayName } from '../player/participant'
 import {
   AddTournamentParticipantInput,
   beforePlay,
@@ -41,13 +42,14 @@ import {
   StartSlotConsoleMatchInput,
   StartSlotLiveMatchInput,
   TableLabel,
+  type TournamentLink,
   type TournamentListEntry,
   type TournamentView,
   UpdateTournamentSettingsInput,
 } from './contract'
 import { projectTournament, savedScore, targets } from './projections'
 import { type LiveScore, projectPublicRegistration, projectPublicTournament } from './public-projection'
-import { participantRecord, type SlotRecord, type TournamentSnapshot } from './storage/records'
+import type { ParticipantRecord, SlotRecord, TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
 
 type Storage = Pick<TournamentStorage, keyof TournamentStorage>
@@ -75,8 +77,121 @@ const emptySlotFields = {
   frameTargetsOverride: null,
 }
 
-export function createTournamentApplication(store: Storage, deps: SparringDependencies) {
+export type TournamentDependencies = {
+  clock: Clock
+  newMatchId(): MatchId
+  newControlSecret(): string
+  lifecycle: MatchLifecycle
+}
+
+export function createTournamentApplication(store: Storage, deps: TournamentDependencies) {
   const { clock } = deps
+
+  /** The tournament's Matches for the shared lifecycle; a page's catalog sees only its own tournament's. */
+  function catalog(tournamentId?: TournamentId): MatchCatalog {
+    return {
+      find: async (matchId) => {
+        const match = await store.findMatch(matchId)
+
+        // A Match whose slot was never linked stays unknown to every read.
+        if (
+          !match ||
+          match.status === 'creating' ||
+          (tournamentId !== undefined && match.tournamentId !== tournamentId)
+        )
+          return null
+
+        return {
+          ...match,
+          // Names follow the participant, so a corrected typo shows on every page.
+          participants: async () => {
+            const participants = await store.listParticipants(match.tournamentId)
+
+            return {
+              A: seat(participants, match.participantIds.A),
+              B: seat(participants, match.participantIds.B),
+            }
+          },
+        }
+      },
+      finish: finishMatch,
+      discard: discardMatch,
+    }
+  }
+
+  /**
+   * Records the room's result in one batch, retrying while other edits win the revision. A repeat
+   * confirms the result already recorded.
+   */
+  async function finishMatch(transfer: MatchRoomArchiveTransfer) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { match, tournament, row } = await linked(transfer.matchId)
+
+      if (match.status === 'finished') return store.confirmFinish(transfer)
+
+      if (match.status !== 'active')
+        throw new MatchFinalizationError(`Tournament Match ${match.matchId} is ${match.status}`)
+      const evaluated = evaluateTournament(tournament)
+
+      // The snapshot was read with the Match, and an active Match's slot stays linked and in play.
+      if (
+        row.liveMatchId !== match.matchId ||
+        tournament.status !== 'active' ||
+        evaluated.slots[row.slotNumber - 1]?.phase !== 'playing'
+      )
+        throw new MatchFinalizationError(`Unplayable slot ${row.slotNumber} for ${match.matchId}`)
+
+      const settled: SlotRecord = {
+        ...row,
+        updatedAt: clock.nowMs(),
+        endedAt: transfer.endedAt,
+        resultSource: 'live',
+        winnerSide: transfer.finalState.winnerSeat,
+        framesWonA: transfer.finalState.framesWonBySeat.A,
+        framesWonB: transfer.finalState.framesWonBySeat.B,
+        // Points the console saved during play do not describe the referee's result.
+        manualFrames: null,
+      }
+
+      const complete = completion(tournament, completesTournament(evaluated, row.slotNumber), settled)
+
+      if (await store.finishMatch(tournament, transfer, settled, ...complete)) return
+    }
+
+    throw new Error(`Tournament changed repeatedly while finishing ${transfer.matchId}`)
+  }
+
+  /** Completes a room-first discard: the Match is discarded and its slot returns to the queue. */
+  async function discardMatch(matchId: MatchId) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { match, tournament, row } = await linked(matchId)
+
+      if (match.status === 'discarded') return
+
+      if (match.status !== 'active' || row.liveMatchId !== matchId || row.resultSource)
+        throw new Error(`Tournament Match ${matchId} cannot be discarded`)
+
+      if (
+        await store.discardMatch(tournament, matchId, { ...row, ...emptySlotFields, updatedAt: clock.nowMs() })
+      )
+        return
+    }
+
+    throw new Error(`Tournament changed repeatedly while discarding ${matchId}`)
+  }
+
+  /** A Match with its tournament and the slot that started it, as one consistent read. */
+  async function linked(matchId: MatchId) {
+    const found = await store.findMatchInTournament(matchId)
+
+    if (!found) throw new Error(`Unknown Tournament Match ${matchId}`)
+    const { match, tournament } = found
+    const row = tournament.slots.find((slot) => slot.slotNumber === match.slotNumber)
+
+    if (!row) throw new Error(`Missing slot ${match.slotNumber} for ${matchId}`)
+
+    return { match, tournament, row }
+  }
 
   async function list(locale: SupportedLocale, admin: boolean): Promise<ReadonlyArray<TournamentListEntry>> {
     const records = await store.list(admin)
@@ -421,48 +536,51 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       })
 
       if (!definition.success) return invalid
+      const matchId = deps.newMatchId()
 
-      const name = (participantId: TournamentParticipantId) => {
-        const { displayName } = participantRecord(tournament, participantId)
-
-        return tournament.participantMode === 'singles'
-          ? splitGuestDisplayName(displayName)
-          : { firstName: '', lastName: displayName }
-      }
-
-      const result = await initializeMatch(
-        deps,
-        definition.output,
-        name(decision.participants.A),
-        name(decision.participants.B),
+      await store.beginMatch({
+        matchId,
         tournamentId,
-      )
+        slotNumber,
+        gameKey: tournament.gameKey,
+        participantIds: decision.participants,
+        createdAt: now,
+      })
 
-      if (!result.ok) return result
+      const room = await deps.lifecycle.createRoom({
+        ...definition.output,
+        matchId,
+        controlSecret: deps.newControlSecret(),
+        createdAt: now,
+        tournamentId,
+      })
 
-      // Freeze the room's actual targets even when the referee used the round defaults.
+      if (room === 'conflict') return fail('initialization-conflict')
+
+      // Freeze the room's actual targets even when the referee used the round defaults. A Match
+      // whose slot was not linked stays creating, which no read shows.
       try {
-        const linked = await store.saveSlot(tournament, {
+        const started = await store.startMatch(tournament, matchId, {
           ...row,
-          liveMatchId: result.matchId,
+          liveMatchId: matchId,
           tableLabel,
           startedAt: now,
           targetFramesOverride: effective.matchTargetFrames,
           frameTargetsOverride: effective.frameTargetPointsBySeat,
         })
 
-        if (linked) return result
+        if (started) return { ...ok, matchId } as const
       } catch (error) {
         try {
-          await deps.lifecycle.discard(sparringCatalog(deps), result.matchId, tournament.gameKey)
+          await deps.lifecycle.lockForDiscard(matchId)
         } catch (cleanupError) {
-          console.error({ event: 'tournament.cleanup-failed', matchId: result.matchId, cleanupError })
+          console.error({ event: 'tournament.cleanup-failed', matchId, cleanupError })
         }
 
         throw error
       }
 
-      await deps.lifecycle.discard(sparringCatalog(deps), result.matchId, tournament.gameKey)
+      await deps.lifecycle.lockForDiscard(matchId)
 
       return fail('slot-changed')
     },
@@ -558,7 +676,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!decision.ok) return decision
 
-      return deps.lifecycle.discard(sparringCatalog(deps), liveMatchId, tournament.gameKey)
+      return deps.lifecycle.discard(catalog(tournamentId), liveMatchId, tournament.gameKey)
     },
 
     /** Saves the current score of a playing slot; only `finishSlot` turns it into a result. */
@@ -644,31 +762,30 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       const { framesWonA, framesWonB, manualFrames } = row
 
       if (liveMatchId !== undefined) {
-        // The guarded result write replaces the usual discard hook, which clears the start time.
-        const withoutReset = { ...deps }
-        delete withoutReset.onMatchDiscarded
-
-        const discarded = await deps.lifecycle.discard(
-          sparringCatalog(withoutReset),
-          liveMatchId,
-          tournament.gameKey,
-        )
-
-        if (!discarded.ok) return fail('slot-changed')
-
         // The room arbitrates against the referee first. The match can no longer change, so retry the
-        // D1 write when another edit wins the revision.
-        for (let attempt = 0; attempt < 3; attempt++) {
-          const latest = await linked(store, liveMatchId)
+        // one D1 write of the discard and the result when another edit wins the revision.
+        if ((await deps.lifecycle.lockForDiscard(liveMatchId))._tag === 'finalizing')
+          return fail('slot-changed')
 
-          if (!latest) break
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const latest = await linked(liveMatchId)
+
+          if (latest.match.status !== 'active' || latest.row.liveMatchId !== liveMatchId) break
           const approved = { ...latest.row, framesWonA, framesWonB, manualFrames }
           const current = decide(latest.tournament, approved)
 
           if (!current.ok) break
           const settled = { ...decided(approved, current.winnerSide), liveMatchId: null }
 
-          if (await finish(store, latest.tournament, current.completesTournament, settled)) return ok
+          if (
+            await store.discardMatch(
+              latest.tournament,
+              liveMatchId,
+              settled,
+              ...completion(latest.tournament, current.completesTournament, settled),
+            )
+          )
+            return ok
         }
 
         return fail('slot-changed')
@@ -784,6 +901,71 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       return { ...ok, tournament } as const
     },
+
+    /** The scores of the published tournament's Matches still in play, for pages without a socket. */
+    async readLiveScores(tournamentId: TournamentId) {
+      const snapshot = await store.find(tournamentId)
+
+      if (!snapshot || snapshot.status === 'draft') return missing
+
+      const scores = await Promise.all(
+        snapshot.slots.map(async ({ liveMatchId, resultSource }) => {
+          if (liveMatchId === null || resultSource) return []
+          const room = await deps.lifecycle.readScore(liveMatchId)
+
+          return room._tag === 'active'
+            ? [{ matchId: liveMatchId, latestSeq: room.latestSeq, score: room.score }]
+            : []
+        }),
+      )
+
+      return { ...ok, scores: scores.flat() } as const
+    },
+
+    /** The Match page's read; a finished Match also links back to its slot. */
+    async readMatch<K extends GameKey>(
+      tournamentId: TournamentId,
+      matchId: MatchId,
+      locale: SupportedLocale,
+      expectedGameKey: K,
+    ) {
+      const result = await deps.lifecycle.readMatch(catalog(tournamentId), matchId, locale, expectedGameKey)
+
+      if (!result.ok || result.lifecycle !== 'finished') return result
+      const { tournament, row } = await linked(matchId)
+      const slot = getBracketTemplate(tournament.bracketFormat).slots[row.slotNumber - 1]
+
+      if (!slot) throw new Error(`Invalid slot ${row.slotNumber} for ${tournamentId}`)
+
+      const link: TournamentLink = {
+        tournamentId,
+        title: tournament.title,
+        slotNumber: row.slotNumber,
+        roundKey: slot.roundKey,
+        tableLabel: row.tableLabel,
+      }
+
+      return { ...result, tournament: link }
+    },
+
+    readMatchProtocol: <K extends GameKey>(
+      tournamentId: TournamentId,
+      matchId: MatchId,
+      locale: SupportedLocale,
+      expectedGameKey: K,
+    ) => deps.lifecycle.readProtocol(catalog(tournamentId), matchId, locale, expectedGameKey),
+
+    submitMatchCommand: (
+      tournamentId: TournamentId,
+      matchId: MatchId,
+      command: MatchCommand,
+      expectedGameKey: GameKey,
+    ) => deps.lifecycle.submitCommand(catalog(tournamentId), matchId, command, expectedGameKey),
+
+    discardMatch: (tournamentId: TournamentId, matchId: MatchId, expectedGameKey: GameKey) =>
+      deps.lifecycle.discard(catalog(tournamentId), matchId, expectedGameKey),
+
+    admitMatchLive: (matchId: MatchId) => deps.lifecycle.admit(catalog(), matchId),
   }
 
   async function liveScores(snapshot: TournamentSnapshot) {
@@ -802,69 +984,30 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
   }
 }
 
-export function tournamentHooks(
-  store: Storage,
-  clock: Clock,
-): Required<Pick<SparringDependencies, 'tournamentLinks' | 'onMatchFinished' | 'onMatchDiscarded'>> {
-  async function sync(
-    matchId: MatchId,
-    save: (tournament: TournamentSnapshot, row: SlotRecord) => Promise<boolean>,
-  ) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const current = await linked(store, matchId)
-
-      if (!current || (await save(current.tournament, current.row))) return
-    }
-
-    if (await linked(store, matchId))
-      throw new Error(`Tournament changed repeatedly during sync of ${matchId}`)
-  }
-
-  return {
-    tournamentLinks: (matchIds) => store.links(matchIds),
-
-    onMatchDiscarded: (matchId) =>
-      sync(matchId, (tournament, row) =>
-        store.saveSlot(tournament, { ...row, ...emptySlotFields, updatedAt: clock.nowMs() }),
-      ),
-
-    onMatchFinished: (matchId, state, endedAt) =>
-      sync(matchId, (tournament, row) => {
-        const evaluated = evaluateTournament(tournament)
-
-        if (tournament.status !== 'active' || evaluated.slots[row.slotNumber - 1]?.phase !== 'playing')
-          throw new Error(`Unplayable linked slot ${row.slotNumber} for ${matchId}`)
-
-        return finish(store, tournament, completesTournament(evaluated, row.slotNumber), {
-          ...row,
-          updatedAt: clock.nowMs(),
-          endedAt,
-          resultSource: 'live',
-          winnerSide: state.winnerSeat,
-          framesWonA: state.framesWonBySeat.A,
-          framesWonB: state.framesWonBySeat.B,
-          // Points the console saved during play do not describe the referee's result.
-          manualFrames: null,
-        })
-      }),
-  }
-}
-
-/** The slot still awaiting this Match's result. */
-async function linked(store: Storage, matchId: MatchId) {
-  const link = (await store.links([matchId])).get(matchId)
-
-  if (!link) return null
-  const tournament = await store.find(link.tournamentId)
-  const row = tournament?.slots.find((slot) => slot.liveMatchId === matchId && !slot.resultSource)
-
-  return tournament && row ? { tournament, row } : null
+/** The tournament's status and end time once this slot's result is recorded. */
+function completion(
+  tournament: TournamentSnapshot,
+  complete: boolean,
+  row: SlotRecord,
+): [status: 'active' | 'finished', endedAt: UnixEpochMilliseconds | null] {
+  return complete ? ['finished', tournament.endedAt ?? row.endedAt] : ['active', null]
 }
 
 function finish(store: Storage, tournament: TournamentSnapshot, complete: boolean, row: SlotRecord) {
-  if (!complete) return store.saveSlot(tournament, row, 'active', null)
+  return store.saveSlot(tournament, row, ...completion(tournament, complete, row))
+}
 
-  return store.saveSlot(tournament, row, 'finished', tournament.endedAt ?? row.endedAt)
+/** A seat's names; a pair's label is shown whole. */
+function seat(participants: ReadonlyArray<ParticipantRecord>, participantId: TournamentParticipantId) {
+  const participant = participants.find((candidate) => candidate.participantId === participantId)
+
+  if (!participant) throw new Error(`Missing participant ${participantId}`)
+
+  return presentName(
+    participant.memberNames.length === 1
+      ? splitGuestDisplayName(participant.displayName)
+      : { firstName: '', lastName: participant.displayName },
+  )
 }
 
 function slotRecord(

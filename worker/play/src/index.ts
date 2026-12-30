@@ -13,7 +13,7 @@ import {
   superadminContext,
 } from '@/server/context.server'
 
-import { handleSparringMatchLiveRequest } from './sparring-match-live'
+import { handleMatchLiveRequest } from './match-live'
 import { handleTournamentLiveRequest } from './tournament-live'
 
 export { MatchRoom } from '@ks/match-room'
@@ -39,8 +39,8 @@ export default {
       (work) => ctx.waitUntil(work),
     )
 
-    // Sparring Match WebSocket URLs are forwarded directly to the owning MatchRoom Durable Object.
-    const liveResponse = await handleSparringMatchLiveRequest(request, application)
+    // Match WebSocket URLs are forwarded directly to the owning MatchRoom Durable Object.
+    const liveResponse = await handleMatchLiveRequest(request, application)
 
     if (liveResponse) return liveResponse
 

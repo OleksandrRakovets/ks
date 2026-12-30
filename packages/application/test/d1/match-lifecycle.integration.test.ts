@@ -421,15 +421,14 @@ describe('real D1 match lifecycle', () => {
 
     expect(uk.map((row) => row.matchId)).toEqual(rows.map((row) => row.matchId).reverse())
     expect(uk[0]?.participants).toEqual({
-      A: { playerRef: verifiedRef, displayName: 'Віра Тест', shortDisplayName: 'В. Тест' },
-      B: { playerRef: seatAPlayerRef, displayName: 'Галя Гість', shortDisplayName: 'Г. Гість' },
+      A: { displayName: 'Віра Тест', shortDisplayName: 'В. Тест' },
+      B: { displayName: 'Галя Гість', shortDisplayName: 'Г. Гість' },
     })
     expect(uk[1]?.participants).toEqual({
-      A: { playerRef: seatAPlayerRef, displayName: 'Галя Гість', shortDisplayName: 'Г. Гість' },
-      B: { playerRef: verifiedRef, displayName: 'Віра Тест', shortDisplayName: 'В. Тест' },
+      A: { displayName: 'Галя Гість', shortDisplayName: 'Г. Гість' },
+      B: { displayName: 'Віра Тест', shortDisplayName: 'В. Тест' },
     })
     expect(uk[2]?.participants.B).toEqual({
-      playerRef: missingRef,
       displayName: missingRef,
       shortDisplayName: missingRef,
     })

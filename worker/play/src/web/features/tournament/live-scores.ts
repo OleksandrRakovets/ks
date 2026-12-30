@@ -1,4 +1,4 @@
-import { MatchScorePollResponse, type ScoreUpdate, TournamentRevision } from '@ks/application'
+import { type ScoreUpdate, TournamentRevision, TournamentScores } from '@ks/application'
 import type { MatchId, TournamentId } from '@ks/core'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useRevalidator } from 'react-router'
@@ -60,39 +60,28 @@ export function useLiveSlots<Slot extends TournamentSlot>(
       onScore: (entry) => update([entry]),
       readScores: async (signal) => {
         const requested = current.current.live
-        const search = new URLSearchParams()
 
-        for (const matchId of requested) search.append('matchId', matchId)
-
-        const response = await fetch(`/api/sparring-matches/live-scores/?${search}`, {
+        const response = await fetch(`/api/tournament/${tournamentId}/scores/`, {
           headers: { Accept: 'application/json' },
           cache: 'no-store',
           signal,
         })
 
-        if (response.status === 404) {
-          // A discarded match returns its slot to the queue; only the loader can show that.
-          if (!signal.aborted) controller.current?.demandFullRead()
-
-          return
-        }
-
         if (!response.ok) throw new Error('Tournament score polling failed')
-        const result = v.safeParse(MatchScorePollResponse, await response.json())
+        const result = v.safeParse(TournamentScores, await response.json())
 
-        if (
-          !result.success ||
-          result.output.matches.length !== requested.length ||
-          result.output.matches.some((entry, i) => entry.matchId !== requested[i])
-        )
-          throw new Error('Invalid tournament score polling response')
+        if (!result.success) throw new Error('Invalid tournament score polling response')
 
         if (signal.aborted) return
+        const { scores } = result.output
+        update(scores)
 
-        update(result.output.matches.filter((entry) => entry.status === 'active'))
-
-        // A finished match advances the bracket, which only the loader can project.
-        if (result.output.matches.some((entry) => entry.status === 'finished'))
+        // A finished or discarded match changes the bracket, and a new one joins it; only the
+        // loader can project either.
+        if (
+          scores.length !== requested.length ||
+          requested.some((matchId) => !scores.some((entry) => entry.matchId === matchId))
+        )
           controller.current?.demandFullRead()
       },
     })
