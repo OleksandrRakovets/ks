@@ -44,7 +44,8 @@ export function projectTournament(
   now: number,
   scores: ReadonlyMap<MatchId, LiveScore>,
 ) {
-  const { slots: slotRecords, ...metadata } = tournament
+  // The public view carries each finished Match's points on its slot.
+  const { slots: slotRecords, finalScores: _, ...metadata } = tournament
   const evaluated = evaluateTournament(tournament)
   const view = projectPublicTournament(tournament, evaluated, locale, scores)
 

@@ -177,8 +177,13 @@ export type TournamentMatchRecord = v.InferOutput<typeof TournamentMatchRecord>
 
 export type TournamentMatchCreation = Omit<Exclude<TournamentMatchRecord, { status: 'finished' }>, 'status'>
 
+/** A tournament with its rows; `finalScores` holds the compact final score of each finished Match. */
 export type TournamentSnapshot = TournamentRecord &
-  Readonly<{ participants: ReadonlyArray<ParticipantRecord>; slots: ReadonlyArray<SlotRecord> }>
+  Readonly<{
+    participants: ReadonlyArray<ParticipantRecord>
+    slots: ReadonlyArray<SlotRecord>
+    finalScores: ReadonlyMap<MatchId, MatchScoreProjection>
+  }>
 
 export function participantRecord(
   { tournamentId, participants }: TournamentSnapshot,
@@ -221,6 +226,13 @@ export function slotFromRow({
     manualFrames: json(manualFramesJson),
     frameTargetsOverride: json(frameTargetsOverrideJson),
   })
+}
+
+export function finalScoreFromRow({
+  matchId,
+  finalScoreJson,
+}: Pick<typeof tournamentMatchResults.$inferSelect, 'matchId' | 'finalScoreJson'>) {
+  return [v.parse(MatchId, matchId), v.parse(MatchScoreProjection, json(finalScoreJson))] as const
 }
 
 /** Reads a Match left-joined to its result, whose columns are null when it has none. */

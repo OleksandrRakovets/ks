@@ -22,9 +22,12 @@ export function slotPhase(slot: Pick<TournamentSlot, 'status' | 'startedAt' | 'r
   return slot.status
 }
 
-/** A slot's scores as cards show them: frames won, and the current frame's points while live. */
+/**
+ * A slot's scores as cards show them: frames won, the current frame's points while live, and a
+ * finished points race's points.
+ */
 export function scoreFor(
-  slot: Pick<TournamentSlot, 'liveScore' | 'framesWonBySeat' | 'manualFrames'>,
+  slot: Pick<TournamentSlot, 'liveScore' | 'framesWonBySeat' | 'points'>,
   phase: SlotPhase,
   gameKey: GameKey,
 ) {
@@ -39,12 +42,12 @@ export function scoreFor(
     return { score: card.score, frame: card.activeFrameScore }
   }
 
-  // While live without a Live Match score, this is the score the console saved. A points race
-  // shows its one frame's points then, unless a side forfeited.
-  if (phase === 'live' && isPointsRace(gameKey) && !isForfeit(slot)) {
-    const points = slot.manualFrames?.[0]
+  // Live without a Live Match score, these are the points the console saved; once completed, the
+  // result's. A forfeit's -1 is a frame score, so it shows as frames.
+  if ((phase === 'live' || phase === 'completed') && isPointsRace(gameKey) && !isForfeit(slot)) {
+    if (slot.points) return { score: slot.points, frame: null }
 
-    return points ? { score: points, frame: null } : null
+    if (phase === 'live') return null
   }
 
   return slot.framesWonBySeat && (phase === 'completed' || phase === 'live')

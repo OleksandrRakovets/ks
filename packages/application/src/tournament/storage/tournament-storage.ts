@@ -17,6 +17,7 @@ import type { MatchRoomArchiveTransfer } from '../../match/match-room'
 import type { MatchArchiveStorage } from '../../match/storage/archive-storage'
 import { TournamentHead } from '../contract'
 import {
+  finalScoreFromRow,
   participantFromRow,
   type ParticipantRecord,
   slotFromRow,
@@ -102,9 +103,9 @@ export class TournamentStorage {
   }
 
   async find(tournamentId: TournamentId): Promise<TournamentSnapshot | null> {
-    const [[row], participants, slots] = await this.#db.batch(this.#selectSnapshot(sql`${tournamentId}`))
+    const [[row], ...rest] = await this.#db.batch(this.#selectSnapshot(sql`${tournamentId}`))
 
-    return row ? snapshotFromRows(row, participants, slots) : null
+    return row ? snapshotFromRows(row, ...rest) : null
   }
 
   async list(includeDrafts: boolean) {
@@ -186,14 +187,14 @@ export class TournamentStorage {
   ): Promise<{ match: TournamentMatchRecord; tournament: TournamentSnapshot } | null> {
     const owner = sql`(select ${tournamentMatches.tournamentId} from ${tournamentMatches} where ${tournamentMatches.matchId} = ${matchId})`
 
-    const [[match], [row], participants, slots] = await this.#db.batch([
+    const [[match], [row], ...rest] = await this.#db.batch([
       this.#selectMatch(matchId),
       ...this.#selectSnapshot(owner),
     ])
 
     if (!match || !row) return null
 
-    return { match: tournamentMatchFromRow(match), tournament: snapshotFromRows(row, participants, slots) }
+    return { match: tournamentMatchFromRow(match), tournament: snapshotFromRows(row, ...rest) }
   }
 
   async listParticipants(tournamentId: TournamentId): Promise<ReadonlyArray<ParticipantRecord>> {
@@ -371,6 +372,14 @@ export class TournamentStorage {
         .select()
         .from(tournamentSlots)
         .where(sql`${tournamentSlots.tournamentId} = ${tournamentId}`),
+      this.#db
+        .select({
+          matchId: tournamentMatchResults.matchId,
+          finalScoreJson: tournamentMatchResults.finalScoreJson,
+        })
+        .from(tournamentMatchResults)
+        .innerJoin(tournamentMatches, eq(tournamentMatches.matchId, tournamentMatchResults.matchId))
+        .where(sql`${tournamentMatches.tournamentId} = ${tournamentId}`),
     ] as const
   }
 
@@ -420,10 +429,12 @@ function snapshotFromRows(
   row: typeof tournaments.$inferSelect,
   participants: ReadonlyArray<typeof tournamentParticipants.$inferSelect>,
   slots: ReadonlyArray<typeof tournamentSlots.$inferSelect>,
+  results: ReadonlyArray<Pick<typeof tournamentMatchResults.$inferSelect, 'matchId' | 'finalScoreJson'>>,
 ): TournamentSnapshot {
   return {
     ...tournamentFromRow(row),
     participants: participants.map(participantFromRow),
     slots: slots.map(slotFromRow),
+    finalScores: new Map(results.map(finalScoreFromRow)),
   }
 }

@@ -155,6 +155,8 @@ test('D1 links a pairs draw to its own Matches through discard, restart, archive
     status: 'completed',
     resultSource: 'live',
     framesWonBySeat: { A: 1, B: 0 },
+    // Its stored score has the one frame's points, but only a points race shows them.
+    points: null,
   })
   expect((await restored.recordManualSlotResult(tournamentId, 1, { framesWonA: 1, framesWonB: 0 })).ok).toBe(
     true,
@@ -253,6 +255,70 @@ test('D1 links a pairs draw to its own Matches through discard, restart, archive
   if (!after.ok) throw new Error(after.reason)
   expect(after.tournament.slots[6]).toMatchObject({ status: 'waiting', liveMatchId: null })
   expect(await restored.readLiveScores(tournamentId)).toEqual({ ok: true, scores: [] })
+})
+
+test('a long pyramid slot shows its stored Match points until a manual result corrects them', async () => {
+  await reset()
+  await applyD1Migrations(env.DB, env.TEST_MIGRATIONS)
+  const clock = new FixedClock(new Date('2026-10-12T12:00:00Z'), 'Europe/Kyiv')
+  const bindings = { DB: env.DB, MATCH_ROOM: exports.MatchRoom, TOURNAMENT_LIVE: exports.TournamentLive }
+  const { tournaments: app } = createApplication(bindings, clock, ignore)
+
+  const created = await app.createTournament({
+    title: 'Long Cup',
+    gameKey: 'free-pyramid-long',
+    bracketFormat: 's8',
+    participantMode: 'singles',
+    defaultFrameTargetPoints: 2,
+    gameConfiguration: { rackRollover: 14 },
+  })
+
+  if (!created.ok) throw new Error(created.reason)
+  const { tournamentId } = created
+
+  for (let player = 1; player <= 8; player++)
+    await app.addParticipant(tournamentId, { memberNames: [`Ivan Player${player}`] })
+  await app.generateDraw(tournamentId, { mode: 'manual' })
+  await app.startTournament(tournamentId)
+  const started = await app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: '1' })
+
+  if (!started.ok) throw new Error(started.reason)
+  const { matchId } = started
+
+  for (const [source, command] of [
+    ['match', { type: 'frame.commence', seat: 'A' }],
+    ['game', { type: 'pot.record', seat: 'B', pottedBallCount: 1 }],
+    ['game', { type: 'pot.record', seat: 'A', pottedBallCount: 2 }],
+    ['game', { type: 'frame.award', seat: 'A' }],
+  ] as const)
+    expect(
+      (
+        await app.submitMatchCommand(
+          tournamentId,
+          matchId,
+          { commandId: newCommandId(), source, command },
+          'free-pyramid-long',
+        )
+      ).ok,
+    ).toBe(true)
+
+  const slot = async () => {
+    const read = await app.readPublicTournament(tournamentId, 'en')
+
+    if (!read.ok || read.tournament.status === 'registration') throw new Error('Expected a drawn read')
+
+    return read.tournament.slots[0]
+  }
+
+  expect(await slot()).toMatchObject({
+    resultSource: 'live',
+    liveMatchId: matchId,
+    framesWonBySeat: { A: 1, B: 0 },
+    points: { A: 2, B: 1 },
+  })
+  const correction = { framesWonA: 1, framesWonB: 0, manualFrames: [{ A: 2, B: 0 }] }
+  expect((await app.recordManualSlotResult(tournamentId, 1, correction)).ok).toBe(true)
+  expect(await slot()).toMatchObject({ resultSource: 'manual', liveMatchId: matchId, points: { A: 2, B: 0 } })
 })
 
 test('a finish that fails midway commits nothing, and a later command records it', async () => {

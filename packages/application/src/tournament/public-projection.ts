@@ -6,7 +6,7 @@ import {
   slotAt,
 } from '@ks/competition/definitions'
 import type { MatchId, NonNegativeInteger } from '@ks/core'
-import { registry } from '@ks/gameplay/definitions'
+import { isPointsRace, registry } from '@ks/gameplay/definitions'
 import type { SupportedLocale } from '@ks/i18n'
 
 import type { TournamentSnapshot } from './storage/records'
@@ -40,8 +40,17 @@ export function projectPublicTournament(
   locale: SupportedLocale,
   scores: ReadonlyMap<MatchId, LiveScore>,
 ) {
-  const { tournamentId, revision, title, gameKey, participantMode, bracketFormat, status, drawSeeds } =
-    tournament
+  const {
+    tournamentId,
+    revision,
+    title,
+    gameKey,
+    participantMode,
+    bracketFormat,
+    status,
+    drawSeeds,
+    finalScores,
+  } = tournament
 
   const template = getBracketTemplate(bracketFormat)
 
@@ -53,6 +62,9 @@ export function projectPublicTournament(
     const liveScore = live?.score ?? null
     // A console score saved during play is public only where no Live Match shows one.
     const saved = row && (row.winnerSide !== null || liveMatchId === null) ? row : undefined
+
+    const final =
+      row?.resultSource === 'live' && liveMatchId !== null ? finalScores.get(liveMatchId) : undefined
 
     return {
       slotNumber,
@@ -73,6 +85,12 @@ export function projectPublicTournament(
           ? ({ A: saved.framesWonA, B: saved.framesWonB } as const)
           : (liveScore?.framesWonBySeat ?? null),
       manualFrames: saved?.manualFrames ?? null,
+      // A points race's one frame: the Live Match's stored result, else what the console saved.
+      points: isPointsRace(gameKey)
+        ? final
+          ? final.singleFramePointsBySeat
+          : (saved?.manualFrames?.[0] ?? null)
+        : null,
       // With no result, a start time alone means play scored only in the console.
       startedAt: row?.startedAt ?? null,
       // Orders finished slots in the schedule, newest first.
