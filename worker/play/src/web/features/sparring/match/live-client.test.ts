@@ -28,6 +28,7 @@ function subscribe(
 ) {
   return subscribeSparringMatchLive({
     matchId,
+    livePath: `/api/sparring-match/${matchId}/live/`,
     pageKind: 'control',
     currentLatestSeq: () => 2,
     onCaughtUp: (seq) => {

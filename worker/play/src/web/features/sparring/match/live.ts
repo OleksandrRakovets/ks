@@ -18,12 +18,13 @@ export function matchCommandForm(command: MatchCommand) {
  */
 export function useControlLiveRevalidation(
   facts: Pick<MatchReadFacts, 'matchId' | 'lifecycle' | 'latestSeq'>,
+  livePath: string,
   fetcher: { state: string; data?: ControlActionData },
   discarding: boolean,
 ): () => void {
   // Discard is also a local submission: its terminal socket close must not read the page into a 404
   // before the redirect arrives.
-  const controller = useMatchLiveController(facts, 'control', fetcher.state !== 'idle' || discarding)
+  const controller = useMatchLiveController(facts, livePath, 'control', fetcher.state !== 'idle' || discarding)
 
   useEffect(() => {
     if (fetcher.data?.ok === false && fetcher.data.errorKey === keys.match.control.correctionUnavailable) {
@@ -37,12 +38,14 @@ export function useControlLiveRevalidation(
 /** Wires active Protocol pages to the same match freshness rules, without a submission gate. */
 export function useProtocolLiveRevalidation(
   facts: Pick<MatchReadFacts, 'matchId' | 'lifecycle' | 'latestSeq'>,
+  livePath: string,
 ): void {
-  useMatchLiveController(facts, 'protocol', false)
+  useMatchLiveController(facts, livePath, 'protocol', false)
 }
 
 function useMatchLiveController(
   facts: Pick<MatchReadFacts, 'matchId' | 'lifecycle' | 'latestSeq'>,
+  livePath: string,
   pageKind: 'control' | 'protocol',
   submitting: boolean,
 ) {
@@ -73,20 +76,26 @@ function useMatchLiveController(
     const completions = committedReads.current
     let disposed = false
 
-    const live = new MatchLiveController(matchId, pageKind, current.current.facts.latestSeq, async () => {
-      const previousFacts = current.current.facts
-      await current.current.revalidate()
+    const live = new MatchLiveController(
+      matchId,
+      livePath,
+      pageKind,
+      current.current.facts.latestSeq,
+      async () => {
+        const previousFacts = current.current.facts
+        await current.current.revalidate()
 
-      if (disposed) return
+        if (disposed) return
 
-      if (current.current.facts === previousFacts) {
-        await new Promise<void>((resolve) => {
-          completions.add(resolve)
-        })
-      }
+        if (current.current.facts === previousFacts) {
+          await new Promise<void>((resolve) => {
+            completions.add(resolve)
+          })
+        }
 
-      live.snapshot(current.current.facts.latestSeq)
-    })
+        live.snapshot(current.current.facts.latestSeq)
+      },
+    )
 
     controller.current = live
     live.setSubmitting(current.current.submitting)
@@ -102,7 +111,7 @@ function useMatchLiveController(
       for (const complete of completions) complete()
       completions.clear()
     }
-  }, [matchId, lifecycle, pageKind])
+  }, [matchId, livePath, lifecycle, pageKind])
 
   useEffect(() => {
     controller.current?.snapshot(latestSeq)

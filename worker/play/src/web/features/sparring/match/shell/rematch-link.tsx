@@ -1,38 +1,18 @@
-import type { GameKey } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import { Link } from 'react-router'
 
 import { Button } from '@/components/ui'
-import type { FinishedMatchData } from '@/features/sparring/match/types'
-import { matchSetupUrl } from '@/features/sparring/urls'
-import { useRootLocale, useTranslator } from '@/root'
+import { useTranslator } from '@/root'
 
-export function RematchLink<K extends GameKey>(props: { data: FinishedMatchData<K> }) {
+export function RematchLink(props: { to: string | null }) {
   const t = useTranslator()
-  const locale = useRootLocale()
-  const { data } = props
-  const rackRollover = data.gameConfiguration?.rackRollover
 
-  if (data.gameKey === 'free-pyramid-long' && rackRollover === undefined) return null
-
-  const rematch = {
-    playerNames: {
-      A: props.data.participants.A.displayName,
-      B: props.data.participants.B.displayName,
-    },
-    targets: data.targets,
-  }
-
-  const to = matchSetupUrl(
-    data.gameKey,
-    locale,
-    data.gameConfiguration === undefined ? rematch : { ...rematch, gameConfiguration: data.gameConfiguration },
-  )
+  if (props.to === null) return null
 
   return (
     <div className="shrink-0 px-4 py-3">
       <Button
-        render={<Link to={to} prefetch="intent" />}
+        render={<Link to={props.to} prefetch="intent" />}
         variant="outline"
         size="touch"
         className="h-14 w-full text-lg font-semibold"

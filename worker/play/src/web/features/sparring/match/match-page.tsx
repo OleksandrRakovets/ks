@@ -20,6 +20,7 @@ import type {
   ControlActionData,
   FinishedMatchData,
   MatchPageData,
+  MatchPageLinks,
 } from '@/features/sparring/match/types'
 import { useTranslator } from '@/root'
 
@@ -28,21 +29,22 @@ export function MatchPage<K extends GameKey>(props: {
   renderer: (props: MatchControlRendererProps<GamePresentationFor<K>>) => ReactNode
 }) {
   if (props.data.page === 'result') {
-    return <ResultPage data={props.data.match} />
+    return <ResultPage data={props.data.match} links={props.data.links} />
   }
 
-  return <ControlPage data={props.data.match} renderer={props.renderer} />
+  return <ControlPage data={props.data.match} links={props.data.links} renderer={props.renderer} />
 }
 
 function ControlPage<K extends GameKey>(props: {
   data: ActiveMatchData<K>
+  links: MatchPageLinks
   renderer: (props: MatchControlRendererProps<GamePresentationFor<K>>) => ReactNode
 }) {
   const t = useTranslator()
   const fetcher = useFetcher<ControlActionData>()
   const discardFetcher = useFetcher<ControlActionData>()
   const discarding = discardFetcher.state !== 'idle'
-  const markLocalSubmit = useControlLiveRevalidation(props.data, fetcher, discarding)
+  const markLocalSubmit = useControlLiveRevalidation(props.data, props.links.live, fetcher, discarding)
   const sections = groupControlsIntoSections(props.data.controls)
   const submitting = fetcher.state !== 'idle' || discarding
   const failure = [discardFetcher.data, fetcher.data].find((data) => data?.ok === false)
@@ -62,6 +64,7 @@ function ControlPage<K extends GameKey>(props: {
       active="primary"
       layout="fixed"
       data={props.data}
+      links={props.links}
       headerControl={
         <OverflowSheet
           controls={sections.tertiary}
@@ -95,11 +98,11 @@ function ControlPage<K extends GameKey>(props: {
   )
 }
 
-function ResultPage({ data }: { data: FinishedMatchData }) {
+function ResultPage({ data, links }: { data: FinishedMatchData; links: MatchPageLinks }) {
   const t = useTranslator()
 
   return (
-    <FinishedSurface active="primary" data={data} footer={<RematchLink data={data} />}>
+    <FinishedSurface active="primary" data={data} links={links} footer={<RematchLink to={links.rematch} />}>
       <ResultPanel presentation={presentResult(data, t)} tournament={data.tournament} />
     </FinishedSurface>
   )

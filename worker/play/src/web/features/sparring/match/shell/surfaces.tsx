@@ -1,18 +1,22 @@
-import type { MatchId } from '@ks/core'
 import type { GameKey } from '@ks/gameplay/definitions'
-import { keys, type SupportedLocale } from '@ks/i18n'
+import { keys } from '@ks/i18n'
 import type { TFunction } from 'i18next'
 import type { ComponentProps, ReactNode } from 'react'
 
 import { Board } from '@/features/sparring/match/shell/board'
 import { presentActiveSurface, presentFinishedBoard } from '@/features/sparring/match/shell/presentation'
 import { Shell, type ShellNavigation } from '@/features/sparring/match/shell/shell'
-import type { ActiveMatchData, ActiveProtocolData, FinishedSurfaceData } from '@/features/sparring/match/types'
-import { matchProtocolUrl, matchUrl } from '@/features/sparring/urls'
-import { localizedPath } from '@/i18n'
-import { useRootLocale, useTranslator } from '@/root'
+import type {
+  ActiveMatchData,
+  ActiveProtocolData,
+  FinishedSurfaceData,
+  MatchPageLinks,
+} from '@/features/sparring/match/types'
+import { useTranslator } from '@/root'
 
-type SurfaceContent = Pick<ComponentProps<typeof Shell>, 'active' | 'children' | 'footer'>
+type SurfaceContent = Pick<ComponentProps<typeof Shell>, 'active' | 'children' | 'footer'> & {
+  links: MatchPageLinks
+}
 
 export function ActiveSurface<K extends GameKey>(
   props: SurfaceContent & {
@@ -22,7 +26,6 @@ export function ActiveSurface<K extends GameKey>(
   },
 ) {
   const t = useTranslator()
-  const locale = useRootLocale()
   const presentation = presentActiveSurface(props.data, t)
 
   return (
@@ -32,11 +35,10 @@ export function ActiveSurface<K extends GameKey>(
       header={{
         kind: 'match',
         ...presentation.header,
-        // Operators always return to the live list, wherever they entered the match from.
-        exit: { to: localizedPath('/sparring/matches/', locale), label: t(keys.match.control.exit) },
+        exit: { to: props.links.exit, label: t(keys.match.control.exit) },
         control: props.headerControl,
       }}
-      navigation={navigationFor(props.data, locale, t, t(keys.match.sparring.tabControl))}
+      navigation={navigationFor(props.links, t, t(keys.match.sparring.tabControl))}
       board={<Board presentation={presentation.board} />}
       footer={props.footer}
     >
@@ -47,7 +49,6 @@ export function ActiveSurface<K extends GameKey>(
 
 export function FinishedSurface(props: SurfaceContent & { data: FinishedSurfaceData }) {
   const t = useTranslator()
-  const locale = useRootLocale()
   const board = presentFinishedBoard(props.data, t)
 
   return (
@@ -55,7 +56,7 @@ export function FinishedSurface(props: SurfaceContent & { data: FinishedSurfaceD
       active={props.active}
       layout="reading"
       header={{ kind: 'app' }}
-      navigation={navigationFor(props.data, locale, t, t(keys.match.result.tabResult))}
+      navigation={navigationFor(props.links, t, t(keys.match.result.tabResult))}
       board={<Board presentation={board} />}
       footer={props.footer}
     >
@@ -64,18 +65,10 @@ export function FinishedSurface(props: SurfaceContent & { data: FinishedSurfaceD
   )
 }
 
-function navigationFor(
-  identity: { gameKey: GameKey; matchId: MatchId },
-  locale: SupportedLocale,
-  t: TFunction,
-  primaryLabel: string,
-): ShellNavigation {
+function navigationFor(links: MatchPageLinks, t: TFunction, primaryLabel: string): ShellNavigation {
   return {
     label: t(keys.appTitle),
-    primary: { to: matchUrl(identity.gameKey, identity.matchId, locale), label: primaryLabel },
-    protocol: {
-      to: matchProtocolUrl(identity.gameKey, identity.matchId, locale),
-      label: t(keys.match.sparring.tabProtocol),
-    },
+    primary: { to: links.match, label: primaryLabel },
+    protocol: { to: links.protocol, label: t(keys.match.sparring.tabProtocol) },
   }
 }

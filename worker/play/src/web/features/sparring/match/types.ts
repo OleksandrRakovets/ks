@@ -10,9 +10,22 @@ type ProtocolData<K extends GameKey> = Extract<ReadMatchProtocolResult<K>, { ok:
   readonly gameTitle: string
 }
 
-export type MatchPageDecision<Data extends { lifecycle: 'active' | 'finished' }> =
+/** Where a Match page leads, chosen by the Match's owner in its loader. */
+export type MatchPageLinks = Readonly<{
+  match: string
+  protocol: string
+  /** The live socket path, without its query. */
+  live: string
+  /** The ✕ of active pages. */
+  exit: string
+  /** A new Match with the same players and targets, offered on a finished Match page; null otherwise. */
+  rematch: string | null
+}>
+
+export type MatchPageDecision<Data extends { lifecycle: 'active' | 'finished' }> = (
   | { readonly page: 'control'; readonly match: Extract<Data, { lifecycle: 'active' }> }
   | { readonly page: 'result'; readonly match: Extract<Data, { lifecycle: 'finished' }> }
+) & { readonly links: MatchPageLinks }
 
 export type MatchPageData<K extends GameKey> = MatchPageDecision<MatchData<K>>
 

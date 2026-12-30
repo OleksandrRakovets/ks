@@ -16,6 +16,7 @@ import {
  */
 export class MatchLiveController {
   readonly #matchId: MatchId
+  readonly #livePath: string
   readonly #pageKind: 'control' | 'protocol'
   readonly #read: () => Promise<void>
   #latestSeq: number
@@ -41,11 +42,13 @@ export class MatchLiveController {
    */
   constructor(
     matchId: MatchId,
+    livePath: string,
     pageKind: 'control' | 'protocol',
     latestSeq: number,
     read: () => Promise<void>,
   ) {
     this.#matchId = matchId
+    this.#livePath = livePath
     this.#pageKind = pageKind
     this.#latestSeq = latestSeq
     this.#targetSeq = latestSeq
@@ -137,6 +140,7 @@ export class MatchLiveController {
     this.#disconnectReadRequested = false
     this.#subscription = subscribeSparringMatchLive({
       matchId: this.#matchId,
+      livePath: this.#livePath,
       pageKind: this.#pageKind,
       currentLatestSeq: () => this.#latestSeq,
       onCaughtUp: (seq) => this.#requestSeq(seq),
