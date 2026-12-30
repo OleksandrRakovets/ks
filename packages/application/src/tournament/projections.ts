@@ -44,7 +44,7 @@ export function projectTournament(
   now: number,
   scores: ReadonlyMap<MatchId, LiveScore>,
 ) {
-  const { matches, ...metadata } = tournament
+  const { slots: slotRecords, ...metadata } = tournament
   const evaluated = evaluateTournament(tournament)
   const view = projectPublicTournament(tournament, evaluated, locale, scores)
 
@@ -61,7 +61,7 @@ export function projectTournament(
 
   const slots = view.slots.map((slot) => {
     const slotNumber = slot.slotNumber
-    const row = matches.find((match) => match.slotNumber === slotNumber)
+    const row = slotRecords.find((record) => record.slotNumber === slotNumber)
 
     if (row !== undefined && row.endedAt !== null) {
       for (const side of Object.values(slot.sides)) {

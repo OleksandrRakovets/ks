@@ -789,7 +789,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
   async function liveScores(snapshot: TournamentSnapshot) {
     const scores = new Map<MatchId, LiveScore>()
     await Promise.all(
-      snapshot.matches.map(async (row) => {
+      snapshot.slots.map(async (row) => {
         if (row.liveMatchId === null || row.resultSource) return
         const room = await deps.lifecycle.readScore(row.liveMatchId)
 
@@ -856,7 +856,7 @@ async function linked(store: Storage, matchId: MatchId) {
 
   if (!link) return null
   const tournament = await store.find(link.tournamentId)
-  const row = tournament?.matches.find((match) => match.liveMatchId === matchId && !match.resultSource)
+  const row = tournament?.slots.find((slot) => slot.liveMatchId === matchId && !slot.resultSource)
 
   return tournament && row ? { tournament, row } : null
 }
@@ -872,7 +872,7 @@ function slotRecord(
   slotNumber: number,
   updatedAt: UnixEpochMilliseconds,
 ): SlotRecord {
-  const existing = tournament.matches.find((match) => match.slotNumber === slotNumber)
+  const existing = tournament.slots.find((slot) => slot.slotNumber === slotNumber)
 
   return {
     ...emptySlotFields,

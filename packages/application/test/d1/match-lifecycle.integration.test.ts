@@ -312,7 +312,7 @@ describe('real D1 match lifecycle', () => {
     await matches.finish(archive)
     const legacyStateJson = JSON.stringify({ ...archive.finalState, winnerSeat: undefined })
     const legacyScoreJson = JSON.stringify({ ...projectMatchScore(archive.finalState), winnerSeat: undefined })
-    await env.DB.prepare('UPDATE sparring_match_archives SET state_json = ? WHERE match_id = ?')
+    await env.DB.prepare('UPDATE match_archives SET state_json = ? WHERE match_id = ?')
       .bind(legacyStateJson, matchId)
       .run()
     await env.DB.prepare('UPDATE sparring_matches SET final_score_json = ? WHERE match_id = ?')
@@ -329,11 +329,8 @@ describe('real D1 match lifecycle', () => {
     )
     await expect(matches.finish(archive)).rejects.toThrow(MatchFinalizationError)
     expect(
-      (
-        await env.DB.prepare('SELECT state_json FROM sparring_match_archives WHERE match_id = ?')
-          .bind(matchId)
-          .first()
-      )?.state_json,
+      (await env.DB.prepare('SELECT state_json FROM match_archives WHERE match_id = ?').bind(matchId).first())
+        ?.state_json,
     ).toBe(legacyStateJson)
   })
 
@@ -455,7 +452,7 @@ describe('real D1 match lifecycle', () => {
     await matches.activate(matchId)
     const archive = finishedMatchTransfer()
     await env.DB.prepare(
-      'INSERT INTO sparring_match_archives (match_id, source_latest_seq, protocol_version, rows_json, state_json, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO match_archives (match_id, source_latest_seq, protocol_version, rows_json, state_json, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     )
       .bind(matchId, archive.sourceLatestSeq, 1, '[]', '{}', archive.endedAt)
       .run()
@@ -463,11 +460,8 @@ describe('real D1 match lifecycle', () => {
     await expect(matches.finish(archive)).rejects.toThrow('UNIQUE constraint failed')
     expect(await matches.findMatch(matchId)).toMatchObject({ status: 'active' })
     expect(
-      (
-        await env.DB.prepare('SELECT state_json FROM sparring_match_archives WHERE match_id = ?')
-          .bind(matchId)
-          .first()
-      )?.state_json,
+      (await env.DB.prepare('SELECT state_json FROM match_archives WHERE match_id = ?').bind(matchId).first())
+        ?.state_json,
     ).toBe('{}')
   })
 
@@ -550,9 +544,7 @@ describe('real D1 match lifecycle', () => {
       }),
     ).rejects.toThrow(MatchFinalizationError)
 
-    await env.DB.prepare('UPDATE sparring_match_archives SET rows_json = ? WHERE match_id = ?')
-      .bind('[', matchId)
-      .run()
+    await env.DB.prepare('UPDATE match_archives SET rows_json = ? WHERE match_id = ?').bind('[', matchId).run()
 
     expect(await archives.findFinished(matchId)).toMatchObject({
       state: archive.finalState,
@@ -594,7 +586,7 @@ async function seedArchive(
   sourceLatestSeq = 4,
 ): Promise<void> {
   await env.DB.prepare(
-    'INSERT INTO sparring_match_archives (match_id, source_latest_seq, protocol_version, rows_json, state_json, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO match_archives (match_id, source_latest_seq, protocol_version, rows_json, state_json, created_at) VALUES (?, ?, ?, ?, ?, ?)',
   )
     .bind(matchId, sourceLatestSeq, protocolVersion, rowsJson, stateJson, 2000)
     .run()
