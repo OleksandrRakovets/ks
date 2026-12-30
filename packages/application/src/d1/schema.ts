@@ -79,6 +79,44 @@ export const tournamentSlots = sqliteTable(
   (t) => [primaryKey({ columns: [t.tournamentId, t.slotNumber] })],
 )
 
+/**
+ * A room-backed Match a slot started, seated by participant. It turns active in the batch that links
+ * its slot, and keeps its own game for tournaments that play several.
+ */
+export const tournamentMatches = sqliteTable(
+  'tournament_matches',
+  {
+    matchId: text('match_id').$type<MatchId>().primaryKey(),
+    tournamentId: text('tournament_id')
+      .$type<TournamentId>()
+      .notNull()
+      .references(() => tournaments.tournamentId),
+    slotNumber: integer('slot_number').$type<PositiveInteger>().notNull(),
+    gameKey: text('game_key').$type<GameKey>().notNull(),
+    seatAParticipantId: text('seat_a_participant_id')
+      .$type<TournamentParticipantId>()
+      .notNull()
+      .references(() => tournamentParticipants.participantId),
+    seatBParticipantId: text('seat_b_participant_id')
+      .$type<TournamentParticipantId>()
+      .notNull()
+      .references(() => tournamentParticipants.participantId),
+    status: text('status').$type<StoredMatchStatus>().notNull(),
+    createdAt: integer('created_at').$type<UnixEpochMilliseconds>().notNull(),
+  },
+  (t) => [check('tournament_matches_distinct_seats', sql`${t.seatAParticipantId} != ${t.seatBParticipantId}`)],
+)
+
+/** A finished Tournament Match's end and compact score; its archive holds the rest. */
+export const tournamentMatchResults = sqliteTable('tournament_match_results', {
+  matchId: text('match_id')
+    .$type<MatchId>()
+    .primaryKey()
+    .references(() => tournamentMatches.matchId),
+  endedAt: integer('ended_at').$type<UnixEpochMilliseconds>().notNull(),
+  finalScoreJson: text('final_score_json').notNull(),
+})
+
 export const StoredMatchStatus = {
   creating: 'creating',
   active: 'active',

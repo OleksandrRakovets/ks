@@ -104,7 +104,7 @@ function ScheduleRow({
       <div className="flex min-h-6 flex-wrap items-center gap-x-2 text-muted-foreground">
         <MatchLabel slot={slot} phase={phase} />
         <span>{t(keys.tournament.rounds[slot.roundKey])}</span>
-        <MatchLink slot={slot} phase={phase} gameKey={context.gameKey} className="ml-auto py-0.5" />
+        <MatchLink slot={slot} phase={phase} matchUrl={context.matchUrl} className="ml-auto py-0.5" />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-x-3">
         <Side slot={slot} seat="A" phase={phase} slots={slots} context={context} />

@@ -1,9 +1,11 @@
-import type { MatchReadFacts, ReadMatchProtocolResult, ReadMatchResult } from '@ks/application'
+import type { MatchReadFacts, ReadMatchProtocolResult, ReadMatchResult, TournamentLink } from '@ks/application'
 import type { GameKey } from '@ks/gameplay/definitions'
 import type { keys } from '@ks/i18n'
 
 type MatchData<K extends GameKey = GameKey> = Extract<ReadMatchResult<K>, { ok: true }> & {
   readonly gameTitle: string
+  /** The slot a finished Tournament Match was played in, linked from its Result page. */
+  readonly tournament?: TournamentLink
 }
 
 type ProtocolData<K extends GameKey> = Extract<ReadMatchProtocolResult<K>, { ok: true }> & {

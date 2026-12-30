@@ -11,6 +11,7 @@ import { ParticipantsTab } from '@/features/tournament/participants-tab'
 import { formatLabel, participantPath, slotPhase, statusBadge } from '@/features/tournament/presentation'
 import { ScheduleTab } from '@/features/tournament/schedule-tab'
 import type { SlotCardContext } from '@/features/tournament/slot-card'
+import { tournamentMatchUrl } from '@/features/tournament/urls'
 import { localizedPath } from '@/i18n'
 import { useRootLocale, useTranslator } from '@/root'
 
@@ -60,7 +61,8 @@ function DrawnPage({
 
   const participants = new Map(tournament.participants.map((e) => [e.participantId, e]))
 
-  const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
+  const locale = useRootLocale()
+  const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, locale)
   const navigate = useNavigate()
   const bracket = tab === 'bracket'
 
@@ -88,6 +90,7 @@ function DrawnPage({
       void navigate(`${base}#slot-${n}`)
     },
     participantUrl: (participantId) => participantPath(base, participantId),
+    matchUrl: (matchId) => tournamentMatchUrl(tournament.tournamentId, tournament.gameKey, matchId, locale),
   }
 
   return (

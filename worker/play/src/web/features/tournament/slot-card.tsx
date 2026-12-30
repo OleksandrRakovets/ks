@@ -1,12 +1,11 @@
 import type { PublicDrawnView } from '@ks/application'
-import type { Seat, TournamentParticipantId } from '@ks/core'
+import type { MatchId, Seat, TournamentParticipantId } from '@ks/core'
 import { type GameKey, isPointsRace } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/components/ui/utils'
-import { matchUrl } from '@/features/sparring/urls'
 import {
   fromTournament,
   placeLabel,
@@ -16,7 +15,7 @@ import {
   slotPhase,
   type TournamentSlot,
 } from '@/features/tournament/presentation'
-import { useRootLocale, useTranslator } from '@/root'
+import { useTranslator } from '@/root'
 
 export type Participant = PublicDrawnView['participants'][number]
 
@@ -26,6 +25,8 @@ export type SlotCardContext = Readonly<{
   onJump: (slotNumber: number) => void
   /** The participant's own page in this tournament. */
   participantUrl: (participantId: TournamentParticipantId) => string
+  /** A Tournament Match's page. */
+  matchUrl: (matchId: MatchId) => string
 }>
 
 /**
@@ -64,7 +65,7 @@ export function SheetCard({
       <header className="mb-0.5 flex h-[18px] items-center gap-1.5 text-[12px] leading-4 whitespace-nowrap text-muted-foreground">
         <MatchLabel slot={slot} phase={phase} />
         <span className="sr-only">{t(keys.tournament.slotStatus[phase])}</span>
-        <MatchLink slot={slot} phase={phase} gameKey={context.gameKey} className="ml-auto" />
+        <MatchLink slot={slot} phase={phase} matchUrl={context.matchUrl} className="ml-auto" />
       </header>
       <div
         data-card
@@ -124,16 +125,15 @@ export function MatchLabel({ slot, phase }: { slot: TournamentSlot; phase: SlotP
 export function MatchLink({
   slot,
   phase,
-  gameKey,
+  matchUrl,
   className,
 }: {
   slot: TournamentSlot
   phase: SlotPhase
-  gameKey: GameKey
+  matchUrl: (matchId: MatchId) => string
   className?: string
 }) {
   const t = useTranslator()
-  const locale = useRootLocale()
 
   const label =
     phase === 'live'
@@ -146,7 +146,7 @@ export function MatchLink({
 
   return (
     <Link
-      to={matchUrl(gameKey, slot.liveMatchId, locale)}
+      to={matchUrl(slot.liveMatchId)}
       className={cn(
         'shrink-0 rounded-full bg-secondary px-[0.625em] font-semibold text-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
         className,

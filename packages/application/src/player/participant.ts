@@ -18,19 +18,17 @@ export function presentParticipant(
 ): HydratedMatchParticipant {
   const { playerRef, names } = participant
 
-  if (!names)
-    return v.parse(HydratedMatchParticipant, {
-      playerRef,
-      displayName: playerRef,
-      shortDisplayName: playerRef,
-    })
+  if (!names) return v.parse(HydratedMatchParticipant, { displayName: playerRef, shortDisplayName: playerRef })
 
-  const { firstName, lastName } = locale === 'en' ? names.en : names.uk
+  return presentName(locale === 'en' ? names.en : names.uk)
+}
+
+/** A seat's full name and its short form, which abbreviates the first name. */
+export function presentName({ firstName, lastName }: PlayerName): HydratedMatchParticipant {
   const displayName = `${firstName} ${lastName}`.trim()
   const initial = firstName.trim().charAt(0)
 
   return v.parse(HydratedMatchParticipant, {
-    playerRef,
     displayName,
     shortDisplayName: initial ? `${initial}. ${lastName}`.trim() : lastName.trim(),
   })

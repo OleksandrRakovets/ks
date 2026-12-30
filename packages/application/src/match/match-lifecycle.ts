@@ -20,6 +20,7 @@ export function createMatchLifecycle(deps: MatchLifecycleDependencies): MatchLif
       (await deps.matchRoomClient(input.matchId).initialize(input))._tag === 'initialized'
         ? 'initialized'
         : 'conflict',
+    lockForDiscard: (matchId) => deps.matchRoomClient(matchId).discard(),
     discard: (catalog, matchId, expectedGameKey) => discardMatch(deps, catalog, matchId, expectedGameKey),
     submitCommand: (catalog, matchId, command, expectedGameKey) =>
       submitMatchCommand(deps, catalog, matchId, command, expectedGameKey),

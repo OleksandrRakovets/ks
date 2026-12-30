@@ -1,34 +1,47 @@
-import { BracketFormatKey, getBracketTemplate } from '@ks/competition/definitions'
-import {
-  MatchId,
-  NonNegativeInteger,
-  PositiveInteger,
-  TournamentId,
-  type TournamentParticipantId,
-} from '@ks/core'
-import { and, count, desc, eq, ne, sql } from 'drizzle-orm'
+import { projectMatchScore } from '@ks/competition'
+import { type MatchId, NonNegativeInteger, type TournamentId, type TournamentParticipantId } from '@ks/core'
+import { and, count, desc, eq, ne, type SQL, sql } from 'drizzle-orm'
 import * as v from 'valibot'
 
 import type { ApplicationDatabase } from '../../d1/client'
-import { tournamentParticipants, tournaments, tournamentSlots } from '../../d1/schema'
-import { TableLabel, TournamentHead, type TournamentLink, TournamentTitle } from '../contract'
+import {
+  StoredMatchStatus,
+  tournamentMatches,
+  tournamentMatchResults,
+  tournamentParticipants,
+  tournaments,
+  tournamentSlots,
+} from '../../d1/schema'
+import { MatchFinalizationError } from '../../match/contract'
+import type { MatchRoomArchiveTransfer } from '../../match/match-room'
+import type { MatchArchiveStorage } from '../../match/storage/archive-storage'
+import { TournamentHead } from '../contract'
 import {
   participantFromRow,
   type ParticipantRecord,
   slotFromRow,
   type SlotRecord,
   tournamentFromRow,
+  type TournamentMatchCreation,
+  tournamentMatchFromRow,
+  type TournamentMatchRecord,
   type TournamentRecord,
   type TournamentSnapshot,
 } from './records'
 
 export class TournamentStorage {
   readonly #db: ApplicationDatabase
+  readonly #archives: Pick<MatchArchiveStorage, 'insert' | 'confirm'>
   readonly #committed: (tournamentId: TournamentId, revision: number) => void
 
   /** `committed` hears of each write that changes a published tournament; it must not throw or block. */
-  constructor(db: ApplicationDatabase, committed: (tournamentId: TournamentId, revision: number) => void) {
+  constructor(
+    db: ApplicationDatabase,
+    archives: Pick<MatchArchiveStorage, 'insert' | 'confirm'>,
+    committed: (tournamentId: TournamentId, revision: number) => void,
+  ) {
     this.#db = db
+    this.#archives = archives
     this.#committed = committed
   }
 
@@ -89,23 +102,9 @@ export class TournamentStorage {
   }
 
   async find(tournamentId: TournamentId): Promise<TournamentSnapshot | null> {
-    const [[row], participants, slots] = await this.#db.batch([
-      this.#db.select().from(tournaments).where(eq(tournaments.tournamentId, tournamentId)),
-      this.#db
-        .select()
-        .from(tournamentParticipants)
-        .where(eq(tournamentParticipants.tournamentId, tournamentId))
-        .orderBy(tournamentParticipants.seedOrder),
-      this.#db.select().from(tournamentSlots).where(eq(tournamentSlots.tournamentId, tournamentId)),
-    ])
+    const [[row], participants, slots] = await this.#db.batch(this.#selectSnapshot(sql`${tournamentId}`))
 
-    if (!row) return null
-
-    return {
-      ...tournamentFromRow(row),
-      participants: participants.map(participantFromRow),
-      slots: slots.map(slotFromRow),
-    }
+    return row ? snapshotFromRows(row, participants, slots) : null
   }
 
   async list(includeDrafts: boolean) {
@@ -166,67 +165,136 @@ export class TournamentStorage {
 
   async saveSlot(
     snapshot: TournamentSnapshot,
-    { manualFrames, frameTargetsOverride, ...row }: SlotRecord,
+    row: SlotRecord,
     status: TournamentRecord['status'] = snapshot.status,
     endedAt: TournamentRecord['endedAt'] = snapshot.endedAt,
   ) {
-    const data = {
-      ...row,
-      manualFramesJson: manualFrames ? JSON.stringify(manualFrames) : null,
-      frameTargetsOverrideJson: frameTargetsOverride ? JSON.stringify(frameTargetsOverride) : null,
-    }
+    const [saved] = await this.#db.batch([this.#advance(snapshot, { status, endedAt }), this.#slot(row)])
 
+    return this.#announce(snapshot, saved.length === 1)
+  }
+
+  async findMatch(matchId: MatchId): Promise<TournamentMatchRecord | null> {
+    const row = await this.#selectMatch(matchId).get()
+
+    return row ? tournamentMatchFromRow(row) : null
+  }
+
+  /** A Match with its tournament, read in one batch so the two always agree. */
+  async findMatchInTournament(
+    matchId: MatchId,
+  ): Promise<{ match: TournamentMatchRecord; tournament: TournamentSnapshot } | null> {
+    const owner = sql`(select ${tournamentMatches.tournamentId} from ${tournamentMatches} where ${tournamentMatches.matchId} = ${matchId})`
+
+    const [[match], [row], participants, slots] = await this.#db.batch([
+      this.#selectMatch(matchId),
+      ...this.#selectSnapshot(owner),
+    ])
+
+    if (!match || !row) return null
+
+    return { match: tournamentMatchFromRow(match), tournament: snapshotFromRows(row, participants, slots) }
+  }
+
+  async listParticipants(tournamentId: TournamentId): Promise<ReadonlyArray<ParticipantRecord>> {
+    const rows = await this.#db
+      .select()
+      .from(tournamentParticipants)
+      .where(eq(tournamentParticipants.tournamentId, tournamentId))
+
+    return rows.map(participantFromRow)
+  }
+
+  /** Records a Match before its room exists; it stays invisible until {@link startMatch} links its slot. */
+  async beginMatch(match: TournamentMatchCreation) {
+    await this.#db.insert(tournamentMatches).values({
+      matchId: match.matchId,
+      tournamentId: match.tournamentId,
+      slotNumber: match.slotNumber,
+      gameKey: match.gameKey,
+      seatAParticipantId: match.participantIds.A,
+      seatBParticipantId: match.participantIds.B,
+      status: StoredMatchStatus.creating,
+      createdAt: match.createdAt,
+    })
+  }
+
+  /** Activates a created Match and links its slot in one batch, at the snapshot's revision. */
+  async startMatch(snapshot: TournamentSnapshot, matchId: MatchId, slot: SlotRecord) {
     const [saved] = await this.#db.batch([
-      this.#advance(snapshot, { status, endedAt }),
-      this.#db
-        .insert(tournamentSlots)
-        .select(sql`select ${row.tournamentId}, ${row.slotNumber}, ${row.tableLabel}, ${row.liveMatchId},
-        ${row.resultSource}, ${row.winnerSide}, ${row.framesWonA}, ${row.framesWonB}, ${data.manualFramesJson},
-        ${row.targetFramesOverride}, ${data.frameTargetsOverrideJson}, ${row.startedAt}, ${row.endedAt}, ${row.updatedAt}
-        where changes() = 1`)
-        .onConflictDoUpdate({
-          target: [tournamentSlots.tournamentId, tournamentSlots.slotNumber],
-          set: data,
-        }),
+      this.#advance(snapshot, {}, { matchId, status: StoredMatchStatus.creating }),
+      this.#moveMatch(matchId, StoredMatchStatus.creating, StoredMatchStatus.active),
+      this.#slot(slot),
     ])
 
     return this.#announce(snapshot, saved.length === 1)
   }
 
-  async links(matchIds: ReadonlyArray<MatchId>) {
-    const links = new Map<MatchId, TournamentLink>()
+  /**
+   * Records a room's finish in one batch at the snapshot's revision: the finished Match, its archive
+   * and result, and the slot's live result. False, with nothing written, when another write won the
+   * revision or the Match is no longer active; an existing archive fails the whole batch.
+   */
+  async finishMatch(
+    snapshot: TournamentSnapshot,
+    transfer: MatchRoomArchiveTransfer,
+    slot: SlotRecord,
+    status: TournamentRecord['status'],
+    endedAt: TournamentRecord['endedAt'],
+  ) {
+    const finalScoreJson = JSON.stringify(projectMatchScore(transfer.finalState))
 
-    if (!matchIds.length) return links
+    const [saved] = await this.#db.batch([
+      this.#advance(
+        snapshot,
+        { status, endedAt },
+        { matchId: transfer.matchId, status: StoredMatchStatus.active },
+      ),
+      this.#moveMatch(transfer.matchId, StoredMatchStatus.active, StoredMatchStatus.finished),
+      this.#archives.insert(transfer),
+      this.#db
+        .insert(tournamentMatchResults)
+        .select(sql`select ${transfer.matchId}, ${transfer.endedAt}, ${finalScoreJson} where changes() = 1`),
+      this.#slot(slot),
+    ])
 
-    // One bound JSON array keeps a busy day's list below D1's parameter limit.
-    const rows = await this.#db
-      .select({
-        matchId: tournamentSlots.liveMatchId,
-        tournamentId: tournaments.tournamentId,
-        title: tournaments.title,
-        format: tournaments.bracketFormat,
-        slotNumber: tournamentSlots.slotNumber,
-        tableLabel: tournamentSlots.tableLabel,
-      })
-      .from(tournamentSlots)
-      .innerJoin(tournaments, eq(tournaments.tournamentId, tournamentSlots.tournamentId))
-      .where(sql`${tournamentSlots.liveMatchId} in (select value from json_each(${JSON.stringify(matchIds)}))`)
+    return this.#announce(snapshot, saved.length === 1)
+  }
 
-    for (const row of rows) {
-      const slotNumber = v.parse(PositiveInteger, row.slotNumber)
-      const slot = getBracketTemplate(v.parse(BracketFormatKey, row.format)).slots[slotNumber - 1]
+  /** Confirms that a repeat finish found this transfer's result and archive. */
+  async confirmFinish(transfer: MatchRoomArchiveTransfer) {
+    const result = await this.#db
+      .select()
+      .from(tournamentMatchResults)
+      .where(eq(tournamentMatchResults.matchId, transfer.matchId))
+      .get()
 
-      if (!slot) throw new Error(`Invalid slot ${slotNumber} for ${row.tournamentId}`)
-      links.set(v.parse(MatchId, row.matchId), {
-        slotNumber,
-        tournamentId: v.parse(TournamentId, row.tournamentId),
-        title: v.parse(TournamentTitle, row.title),
-        tableLabel: v.parse(v.nullable(TableLabel), row.tableLabel),
-        roundKey: slot.roundKey,
-      })
-    }
+    if (
+      result?.endedAt !== transfer.endedAt ||
+      result.finalScoreJson !== JSON.stringify(projectMatchScore(transfer.finalState))
+    )
+      throw new MatchFinalizationError(`Finished Match ${transfer.matchId} conflicts with its D1 result`)
+    await this.#archives.confirm(transfer)
+  }
 
-    return links
+  /**
+   * Records a room-first discard in one batch at the snapshot's revision: the discarded Match and
+   * its slot, cleared or given the organizer's result.
+   */
+  async discardMatch(
+    snapshot: TournamentSnapshot,
+    matchId: MatchId,
+    slot: SlotRecord,
+    status: TournamentRecord['status'] = snapshot.status,
+    endedAt: TournamentRecord['endedAt'] = snapshot.endedAt,
+  ) {
+    const [saved] = await this.#db.batch([
+      this.#advance(snapshot, { status, endedAt }, { matchId, status: StoredMatchStatus.active }),
+      this.#moveMatch(matchId, StoredMatchStatus.active, StoredMatchStatus.discarded),
+      this.#slot(slot),
+    ])
+
+    return this.#announce(snapshot, saved.length === 1)
   }
 
   /** The status and revision of a published tournament, or null for a draft or unknown one. */
@@ -249,12 +317,83 @@ export class TournamentStorage {
     return saved
   }
 
-  // In a D1 batch the immediately following child write checks changes() on this update.
-  #advance(record: TournamentRecord, fields: Partial<typeof tournaments.$inferInsert>) {
+  // Runs only when the statement just before it in a batch changed one row.
+  #moveMatch(matchId: MatchId, from: StoredMatchStatus, to: StoredMatchStatus) {
+    return this.#db
+      .update(tournamentMatches)
+      .set({ status: to })
+      .where(
+        and(eq(tournamentMatches.matchId, matchId), eq(tournamentMatches.status, from), sql`changes() = 1`),
+      )
+  }
+
+  // Runs only when the statement just before it in a batch changed one row.
+  #slot({ manualFrames, frameTargetsOverride, ...row }: SlotRecord) {
+    const data = {
+      ...row,
+      manualFramesJson: manualFrames ? JSON.stringify(manualFrames) : null,
+      frameTargetsOverrideJson: frameTargetsOverride ? JSON.stringify(frameTargetsOverride) : null,
+    }
+
+    return this.#db
+      .insert(tournamentSlots)
+      .select(sql`select ${row.tournamentId}, ${row.slotNumber}, ${row.tableLabel}, ${row.liveMatchId},
+        ${row.resultSource}, ${row.winnerSide}, ${row.framesWonA}, ${row.framesWonB}, ${data.manualFramesJson},
+        ${row.targetFramesOverride}, ${data.frameTargetsOverrideJson}, ${row.startedAt}, ${row.endedAt}, ${row.updatedAt}
+        where changes() = 1`)
+      .onConflictDoUpdate({ target: [tournamentSlots.tournamentId, tournamentSlots.slotNumber], set: data })
+  }
+
+  #selectMatch(matchId: MatchId) {
+    return this.#db
+      .select({
+        match: tournamentMatches,
+        endedAt: tournamentMatchResults.endedAt,
+        finalScoreJson: tournamentMatchResults.finalScoreJson,
+      })
+      .from(tournamentMatches)
+      .leftJoin(tournamentMatchResults, eq(tournamentMatchResults.matchId, tournamentMatches.matchId))
+      .where(eq(tournamentMatches.matchId, matchId))
+  }
+
+  #selectSnapshot(tournamentId: SQL) {
+    return [
+      this.#db
+        .select()
+        .from(tournaments)
+        .where(sql`${tournaments.tournamentId} = ${tournamentId}`),
+      this.#db
+        .select()
+        .from(tournamentParticipants)
+        .where(sql`${tournamentParticipants.tournamentId} = ${tournamentId}`)
+        .orderBy(tournamentParticipants.seedOrder),
+      this.#db
+        .select()
+        .from(tournamentSlots)
+        .where(sql`${tournamentSlots.tournamentId} = ${tournamentId}`),
+    ] as const
+  }
+
+  /**
+   * In a D1 batch the immediately following child write checks changes() on this update. A guard on
+   * the Match's status as well makes a Match in another state commit nothing.
+   */
+  #advance(
+    record: TournamentRecord,
+    fields: Partial<typeof tournaments.$inferInsert>,
+    match?: Readonly<{ matchId: MatchId; status: StoredMatchStatus }>,
+  ) {
     return this.#db
       .update(tournaments)
       .set({ ...fields, revision: sql`${tournaments.revision} + 1` })
-      .where(and(eq(tournaments.tournamentId, record.tournamentId), eq(tournaments.revision, record.revision)))
+      .where(
+        and(
+          eq(tournaments.tournamentId, record.tournamentId),
+          eq(tournaments.revision, record.revision),
+          match &&
+            sql`exists (select 1 from ${tournamentMatches} where ${tournamentMatches.matchId} = ${match.matchId} and ${tournamentMatches.status} = ${match.status})`,
+        ),
+      )
       .returning({ revision: tournaments.revision })
   }
 }
@@ -274,5 +413,17 @@ function tournamentValues(record: TournamentRecord) {
     createdAt: record.createdAt,
     startedAt: record.startedAt,
     endedAt: record.endedAt,
+  }
+}
+
+function snapshotFromRows(
+  row: typeof tournaments.$inferSelect,
+  participants: ReadonlyArray<typeof tournamentParticipants.$inferSelect>,
+  slots: ReadonlyArray<typeof tournamentSlots.$inferSelect>,
+): TournamentSnapshot {
+  return {
+    ...tournamentFromRow(row),
+    participants: participants.map(participantFromRow),
+    slots: slots.map(slotFromRow),
   }
 }

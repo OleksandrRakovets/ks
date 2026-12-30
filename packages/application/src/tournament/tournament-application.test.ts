@@ -1,20 +1,14 @@
 import { expect, test } from 'bun:test'
 
 import { projectMatchScore } from '@ks/competition/definitions'
-import { type Clock, FixedClock, newCommandId, newMatchId, type TournamentId } from '@ks/core'
+import { type Clock, FixedClock, type MatchId, newCommandId, newMatchId, type TournamentId } from '@ks/core'
 
-import { createSparringApplication } from '../sparring/sparring-application'
-import {
-  createdAt,
-  matchId,
-  selectedClient,
-  sparringDependencies,
-  transfer,
-} from '../sparring/sparring.fixtures'
+import { createMatchLifecycle } from '../match/match-lifecycle'
+import { createdAt, selectedClient, transfer } from '../match/match.fixtures'
 import { defaultParticipantDisplayName, type FinishSlotInput, type SaveSlotScoreInput } from './contract'
-import type { TournamentSnapshot } from './storage/records'
+import type { SlotRecord, TournamentMatchRecord, TournamentSnapshot } from './storage/records'
 import type { TournamentStorage } from './storage/tournament-storage'
-import { createTournamentApplication, tournamentHooks } from './tournament-application'
+import { createTournamentApplication, type TournamentDependencies } from './tournament-application'
 
 const win = { framesWonA: 3, framesWonB: 1 } as const
 
@@ -254,9 +248,9 @@ test('a finish that fails after discarding the room leaves a slot Cancel can cle
   const { app, tournamentId, read, start, store, roomState } = await setup()
   const liveMatchId = await start(1)
   expect((await app.saveSlotScore(tournamentId, 1, { ...win, liveMatchId })).ok).toBe(true)
-  const { saveSlot } = store
-  store.saveSlot = async () => {
-    store.saveSlot = saveSlot
+  const { discardMatch } = store
+  store.discardMatch = async () => {
+    store.discardMatch = discardMatch
     throw new Error('D1 unavailable')
   }
 
@@ -289,6 +283,7 @@ test('console play holds a table without a room until a result or a cancel ends 
 
   deps.lifecycle = {
     createRoom: unexpected,
+    lockForDiscard: unexpected,
     discard: unexpected,
     submitCommand: unexpected,
     readMatch: unexpected,
@@ -372,17 +367,17 @@ test('each pair waits from its own last match, or from the start when a bye was 
 })
 
 test('a manual result survives concurrent edits that win the revision', async () => {
-  const { app, tournamentId, read, start, store, roomState } = await setup()
+  const { app, tournamentId, read, start, store, roomState, matches } = await setup()
   const liveMatchId = await start(1)
   expect((await app.saveSlotScore(tournamentId, 1, { ...win, liveMatchId })).ok).toBe(true)
-  const { saveSlot } = store
-  // Both edits land after the request read the tournament and before its first write.
-  store.saveSlot = async (...args) => {
-    store.saveSlot = saveSlot
+  const { discardMatch } = store
+  // Both edits land after the request read the tournament and before its one write.
+  store.discardMatch = async (...args) => {
+    store.discardMatch = discardMatch
     await app.updateSlotTableLabel(tournamentId, 1, 'VIP 1')
     await app.updateSlotTableLabel(tournamentId, 2, 'VIP 2')
 
-    return saveSlot(...args)
+    return discardMatch(...args)
   }
 
   expect(await app.finishSlot(tournamentId, 1, { liveMatchId, seenScore: win })).toEqual({ ok: true })
@@ -391,6 +386,72 @@ test('a manual result survives concurrent edits that win the revision', async ()
     { tableLabel: 'VIP 2' },
   ])
   expect(roomState.status).toBe('discarded')
+  expect(matches.get(liveMatchId)?.status).toBe('discarded')
+})
+
+test("the referee's finish survives concurrent edits that win the revision", async () => {
+  const { app, tournamentId, read, start, store, matches } = await setup()
+  const liveMatchId = await start(1)
+  const { finishMatch } = store
+  // The edit lands after the finish read the tournament and before its one write.
+  store.finishMatch = async (...args) => {
+    store.finishMatch = finishMatch
+    await app.updateSlotTableLabel(tournamentId, 1, 'VIP 1')
+
+    return finishMatch(...args)
+  }
+
+  const command = {
+    source: 'match',
+    commandId: newCommandId(),
+    command: { type: 'frame.concede', seat: 'B' },
+  } as const
+
+  // The room finalizes, so the request reports the Match locked once its finish is recorded.
+  expect(await app.submitMatchCommand(tournamentId, liveMatchId, command, 'free-pyramid')).toEqual({
+    ok: false,
+    reason: 'match-locked',
+  })
+  expect((await read()).slots[0]).toMatchObject({
+    resultSource: 'live',
+    winnerSide: 'A',
+    liveMatchId,
+    tableLabel: 'VIP 1',
+  })
+  expect(matches.get(liveMatchId)).toMatchObject({ status: 'finished', endedAt: transfer.endedAt })
+})
+
+test('a finish another request committed first is confirmed, not recorded twice', async () => {
+  const { app, tournamentId, read, start, store } = await setup()
+  const liveMatchId = await start(1)
+  const { finishMatch, confirmFinish } = store
+  const confirmed: Array<MatchId> = []
+
+  // The competing request commits between this finish's read and its write.
+  store.finishMatch = async (...args) => {
+    store.finishMatch = finishMatch
+    await finishMatch(...args)
+
+    return false
+  }
+
+  store.confirmFinish = async (finished) => {
+    confirmed.push(finished.matchId)
+
+    return confirmFinish(finished)
+  }
+
+  const command = {
+    source: 'match',
+    commandId: newCommandId(),
+    command: { type: 'frame.concede', seat: 'B' },
+  } as const
+
+  expect(await app.submitMatchCommand(tournamentId, liveMatchId, command, 'free-pyramid')).toMatchObject({
+    reason: 'match-locked',
+  })
+  expect(confirmed).toEqual([liveMatchId])
+  expect((await read()).slots[0]).toMatchObject({ resultSource: 'live', winnerSide: 'A' })
 })
 
 test('a match the referee finished first rejects a manual result', async () => {
@@ -409,26 +470,27 @@ test('a match the referee finished first rejects a manual result', async () => {
 })
 
 test('a finalizing room stays read-only until archive, and a final can be corrected or reopened', async () => {
-  const { app, tournamentId, read, sparring, start } = await setup()
+  const { app, tournamentId, read, start } = await setup()
 
   for (let slotNumber = 1; slotNumber < 7; slotNumber++)
     expect((await end(app, tournamentId, slotNumber, win, { liveMatchId: await start(slotNumber) })).ok).toBe(
       true,
     )
-  expect(
-    (
-      await app.startSlotLiveMatch(tournamentId, 7, {
-        firstBreakerSeat: 'A',
-        tableLabel: '1',
-        matchTargetFrames: 1,
-      })
-    ).ok,
-  ).toBe(true)
+
+  const live = await app.startSlotLiveMatch(tournamentId, 7, {
+    firstBreakerSeat: 'A',
+    tableLabel: '1',
+    matchTargetFrames: 1,
+  })
+
+  if (!live.ok) throw new Error(live.reason)
+  const { matchId } = live
   expect((await read()).slots[6]).toMatchObject({ liveScore: { winnerSeat: 'A' }, resultSource: null })
   // Points the console saved during play give way to the referee's result.
   const saved = { framesWonA: 0, framesWonB: 1, manualFrames: [{ A: 3, B: 8 }] }
   expect((await app.saveSlotScore(tournamentId, 7, { ...saved, liveMatchId: matchId })).ok).toBe(true)
-  await sparring.submitMatchCommand(
+  await app.submitMatchCommand(
+    tournamentId,
     matchId,
     { source: 'match', commandId: newCommandId(), command: { type: 'frame.concede', seat: 'B' } },
     'free-pyramid',
@@ -450,16 +512,19 @@ test('a finalizing room stays read-only until archive, and a final can be correc
   expect(await read()).toMatchObject({ status: 'active', endedAt: null })
 })
 
-test('a failed slot write discards the newly activated room and preserves the D1 error', async () => {
-  const { app, tournamentId, store, events } = await setup()
-  store.saveSlot = async () => {
+test('a failed slot link locks the new room, preserves the D1 error, and leaves the Match unseen', async () => {
+  const { app, tournamentId, store, roomState, matches } = await setup()
+  store.startMatch = async () => {
     throw new Error('D1 unavailable')
   }
 
   await expect(
     app.startSlotLiveMatch(tournamentId, 1, { firstBreakerSeat: 'A', tableLabel: '1' }),
   ).rejects.toThrow('D1 unavailable')
-  expect(events).toContain('discard')
+  expect(roomState.status).toBe('discarded')
+  const [unseen] = [...matches.values()]
+  expect(unseen).toMatchObject({ status: 'creating' })
+  expect(await app.admitMatchLive(unseen!.matchId)).toEqual({ _tag: 'unknown' })
 })
 
 /** Enters a score, then finishes with it. */
@@ -486,9 +551,45 @@ async function setup(
   participantCount = 8,
 ) {
   let snapshot: TournamentSnapshot
+  const matches = new Map<MatchId, TournamentMatchRecord>()
 
   const unused = async (): Promise<never> => {
     throw new Error('Unexpected storage call')
+  }
+
+  /**
+   * A guarded write: it succeeds only at the current revision, which it advances, and only while
+   * the Match it moves is still in the status it moves from.
+   */
+  const write = (
+    before: TournamentSnapshot,
+    row: SlotRecord,
+    status = before.status,
+    endedAt = before.endedAt,
+    match?: { from: TournamentMatchRecord['status']; to: TournamentMatchRecord },
+  ) => {
+    if (before.revision !== snapshot.revision) return false
+
+    if (match && matches.get(match.to.matchId)?.status !== match.from) return false
+    snapshot = {
+      ...snapshot,
+      revision: snapshot.revision + 1,
+      status,
+      endedAt,
+      slots: [...snapshot.slots.filter((slot) => slot.slotNumber !== row.slotNumber), row],
+    }
+
+    if (match) matches.set(match.to.matchId, match.to)
+
+    return true
+  }
+
+  const stored = (matchId: MatchId) => {
+    const match = matches.get(matchId)
+
+    if (!match) throw new Error(`Unknown Match ${matchId}`)
+
+    return match
   }
 
   const store: Pick<TournamentStorage, keyof TournamentStorage> = {
@@ -523,56 +624,69 @@ async function setup(
         ? [{ ...snapshot, participantCount: snapshot.participants.length }]
         : [],
     delete: unused,
-    saveSlot: async (before, row, status, endedAt) => {
-      if (before.revision !== snapshot.revision) return false
-      snapshot = {
-        ...snapshot,
-        revision: snapshot.revision + 1,
-        status: status ?? before.status,
-        endedAt: endedAt === undefined ? before.endedAt : endedAt,
-        slots: [...snapshot.slots.filter((slot) => slot.slotNumber !== row.slotNumber), row],
-      }
+    saveSlot: async (before, row, status, endedAt) => write(before, row, status, endedAt),
+    findMatch: async (matchId) => matches.get(matchId) ?? null,
+    findMatchInTournament: async (matchId) => {
+      const match = matches.get(matchId)
 
-      return true
+      return match ? { match, tournament: snapshot } : null
     },
-    links: async () =>
-      new Map([
-        [
-          matchId,
-          {
-            tournamentId: snapshot.tournamentId,
-            title: snapshot.title,
-            slotNumber: 7,
-            roundKey: 'F',
-            tableLabel: null,
-          },
-        ],
-      ]),
+    listParticipants: async () => snapshot.participants,
+    confirmFinish: async (finished) => {
+      expect(stored(finished.matchId)).toMatchObject({ status: 'finished', endedAt: finished.endedAt })
+    },
+    beginMatch: async (match) => {
+      matches.set(match.matchId, { ...match, status: 'creating' })
+    },
+    startMatch: async (before, matchId, row) =>
+      write(before, row, before.status, before.endedAt, {
+        from: 'creating',
+        to: { ...stored(matchId), status: 'active' },
+      }),
+    finishMatch: async (before, finished, row, status, endedAt) =>
+      write(before, row, status, endedAt, {
+        from: 'active',
+        to: {
+          ...stored(finished.matchId),
+          status: 'finished',
+          endedAt: finished.endedAt,
+          finalScore: projectMatchScore(finished.finalState),
+        },
+      }),
+    discardMatch: async (before, matchId, row, status, endedAt) =>
+      write(before, row, status, endedAt, { from: 'active', to: { ...stored(matchId), status: 'discarded' } }),
   }
 
   const roomState: RoomState = { status: 'active' }
 
-  const room = selectedClient({
-    initialize: async () => ({ _tag: 'initialized', matchId }),
-    discard: async () => {
-      if (roomState.status === 'finalizing') return { _tag: 'finalizing' }
-      roomState.status = 'discarded'
+  const deps: TournamentDependencies = {
+    clock,
+    newMatchId,
+    newControlSecret: () => 'control-secret-1234567890',
+    lifecycle: createMatchLifecycle({
+      clock,
+      archives: { findFinished: unused, findProtocol: unused },
+      matchRoomClient: (matchId) =>
+        selectedClient({
+          initialize: async () => ({ _tag: 'initialized', matchId }),
+          discard: async () => {
+            if (roomState.status === 'finalizing') return { _tag: 'finalizing' }
+            roomState.status = 'discarded'
 
-      return { _tag: 'discarded', endedAt: transfer.endedAt }
-    },
-    getScore: async () => ({
-      _tag: 'finalizing',
-      latestSeq: 2,
-      endedAt: transfer.endedAt,
-      score: projectMatchScore(transfer.finalState),
+            return { _tag: 'discarded', endedAt: transfer.endedAt }
+          },
+          getScore: async () => ({
+            _tag: 'finalizing',
+            latestSeq: 2,
+            endedAt: transfer.endedAt,
+            score: projectMatchScore(transfer.finalState),
+          }),
+          submitCommand: async () => ({ _tag: 'finalizing' }),
+          prepareArchive: async () => ({ ...transfer, matchId }),
+        }),
     }),
-    submitCommand: async () => ({ _tag: 'finalizing' }),
-    prepareArchive: async () => transfer,
-  })
+  }
 
-  const events: Array<string> = []
-  const base = sparringDependencies(room, events, { overrides: { clock } })
-  const deps = { ...base, ...tournamentHooks(store, base.clock) }
   const app = createTournamentApplication(store, deps)
 
   const created = await app.createTournament({
@@ -613,15 +727,5 @@ async function setup(
     return result.matchId
   }
 
-  return {
-    app,
-    tournamentId,
-    read,
-    start,
-    store,
-    events,
-    roomState,
-    deps,
-    sparring: createSparringApplication(deps),
-  }
+  return { app, tournamentId, read, start, store, roomState, matches, deps }
 }

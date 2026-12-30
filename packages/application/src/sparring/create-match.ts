@@ -1,10 +1,7 @@
-import type { MatchCreationDefinition } from '@ks/competition/definitions'
-import type { TournamentId } from '@ks/core'
 import * as v from 'valibot'
 
 import type { MatchRoomInitializationInput } from '../match/match-room'
 import { splitGuestDisplayName } from '../player/participant'
-import type { PlayerName } from '../player/storage/records'
 import { CreateSparringMatchInput, type CreateSparringMatchResult } from './contract'
 import type { SparringDependencies } from './sparring-application'
 
@@ -16,38 +13,16 @@ export async function createMatch(
 
   if (!parsed.success) return { ok: false, reason: 'invalid-input' }
   const { playerNames, ...definition } = parsed.output
-
-  return initializeMatch(
-    deps,
-    definition,
-    splitGuestDisplayName(playerNames.A),
-    splitGuestDisplayName(playerNames.B),
-  )
-}
-
-export async function initializeMatch(
-  deps: SparringDependencies,
-  requestInput: MatchCreationDefinition,
-  a: PlayerName,
-  b: PlayerName,
-  tournamentId?: TournamentId,
-): Promise<CreateSparringMatchResult> {
   const matchId = deps.newMatchId()
   const controlSecret = deps.newControlSecret()
   const createdAt = deps.clock.nowMs()
 
   const [seatAPlayerRef, seatBPlayerRef] = await Promise.all([
-    deps.players.ensureGuestRef(a),
-    deps.players.ensureGuestRef(b),
+    deps.players.ensureGuestRef(splitGuestDisplayName(playerNames.A)),
+    deps.players.ensureGuestRef(splitGuestDisplayName(playerNames.B)),
   ])
 
-  const request: MatchRoomInitializationInput = {
-    ...requestInput,
-    matchId,
-    controlSecret,
-    createdAt,
-    ...(tournamentId !== undefined && { tournamentId }),
-  }
+  const request: MatchRoomInitializationInput = { ...definition, matchId, controlSecret, createdAt }
 
   await deps.matches.beginCreation({
     matchId,

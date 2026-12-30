@@ -20,7 +20,6 @@ import type {
   SubmitMatchCommandResult,
 } from '../match/contract'
 import { DisplayName } from '../player/contract'
-import type { TournamentLink } from '../tournament/contract'
 
 export type { HydratedMatchParticipants } from '@ks/core'
 
@@ -42,7 +41,6 @@ export type CreateSparringMatchResult =
   | { readonly ok: false; readonly reason: 'invalid-input' | 'initialization-conflict' }
 
 type MatchListEntryIdentity = {
-  tournament?: TournamentLink
   matchId: MatchId
   gameKey: GameKey
   shortGameTitle: string

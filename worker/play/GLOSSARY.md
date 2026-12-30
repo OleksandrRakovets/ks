@@ -62,6 +62,9 @@ _Avoid_: Negative pots
 A player in a singles tournament or a pair in a pairs tournament. A pair plays each Match as one Match participant in one seat, named by the pair's label; its two players are not separate Match participants. Code keeps the Tournament prefix, as in `TournamentParticipantId`.
 _Avoid_: Entrant, which is reserved for a future application and approval flow; Contestant
 
+**Tournament Match**:
+A Match a slot starts in a MatchRoom, seated by Tournament Participant and owned by the tournament, not sparring: it shows only on its tournament, and its names follow the participant. A slot can start several over time, since a discard returns it to the queue; its result is recorded together with the slot's. Each stores its own game.
+
 **Slot Side**:
 One of a slot's two positions, keyed by Seat A or B. It holds a Tournament Participant, a pending source (the winner or loser of another slot) or a bye. In code, its kind is `'participant'`, `'pending'` or `'bye'`.
 

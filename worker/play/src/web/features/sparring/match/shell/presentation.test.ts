@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 
 import type { MatchReadFacts } from '@ks/application'
-import { formatPlayerRef, newMatchId } from '@ks/core'
+import { newMatchId } from '@ks/core'
 import { resources } from '@ks/i18n'
 import { createInstance } from 'i18next'
 
@@ -330,12 +330,8 @@ function finishedFacts(gameKey: MatchReadFacts['gameKey']) {
     gameKey,
     latestSeq: 4,
     participants: {
-      A: {
-        playerRef: formatPlayerRef('gp', newMatchId()),
-        displayName: 'Oleksandr',
-        shortDisplayName: 'Oleksandr',
-      },
-      B: { playerRef: formatPlayerRef('gp', newMatchId()), displayName: 'Bohdan', shortDisplayName: 'Bohdan' },
+      A: { displayName: 'Oleksandr', shortDisplayName: 'Oleksandr' },
+      B: { displayName: 'Bohdan', shortDisplayName: 'Bohdan' },
     },
     lifecycle: 'finished' as const,
     winnerSeat: 'A' as const,

@@ -1,5 +1,5 @@
 import type { PublicDrawnView, PublicRegistrationView, PublicTournamentView } from '@ks/application'
-import { opponentOf, type Seat, type TournamentParticipantId } from '@ks/core'
+import { type MatchId, opponentOf, type Seat, type TournamentParticipantId } from '@ks/core'
 import { isPointsRace } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import type { ReactNode } from 'react'
@@ -22,6 +22,7 @@ import {
   type TournamentSlot,
 } from '@/features/tournament/presentation'
 import { MatchLink, type Participant } from '@/features/tournament/slot-card'
+import { tournamentMatchUrl } from '@/features/tournament/urls'
 import { localizedPath } from '@/i18n'
 import { useRootLocale, useTranslator } from '@/root'
 
@@ -83,7 +84,8 @@ function DrawnParticipant({
 }) {
   const t = useTranslator()
   const slots = useLiveSlots(tournament, 'revision')
-  const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, useRootLocale())
+  const locale = useRootLocale()
+  const base = localizedPath(`/tournaments/${tournament.tournamentId}/`, locale)
 
   const participants = new Map(tournament.participants.map((e) => [e.participantId, e]))
 
@@ -99,6 +101,7 @@ function DrawnParticipant({
     base,
     gameKey: tournament.gameKey,
     pointsRace: isPointsRace(tournament.gameKey),
+    matchUrl: (matchId) => tournamentMatchUrl(tournament.tournamentId, tournament.gameKey, matchId, locale),
   }
 
   const details = [
@@ -198,6 +201,7 @@ type Context = Readonly<{
   gameKey: PublicTournamentView['gameKey']
   /** A points race is scored in points, so its scores read as points, not frames. */
   pointsRace: boolean
+  matchUrl: (matchId: MatchId) => string
 }>
 
 /** The match being played now, or the next one with everyone who can still become the opponent. */
@@ -374,7 +378,7 @@ function LabelRow({ slot, context }: { slot: TournamentSlot; context: Context })
       <span className="min-w-0">
         {t(keys.tournament.rounds[slot.roundKey])} · #{slot.slotNumber}
       </span>
-      <MatchLink slot={slot} phase={slotPhase(slot)} gameKey={context.gameKey} className="py-0.5" />
+      <MatchLink slot={slot} phase={slotPhase(slot)} matchUrl={context.matchUrl} className="py-0.5" />
     </p>
   )
 }

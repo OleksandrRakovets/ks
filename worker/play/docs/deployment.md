@@ -43,10 +43,10 @@ Compare applied names with `../../packages/application/drizzle/*/migration.sql` 
 ## Check the window immediately before each production change
 
 ```sh
-bunx cf d1 query "$db" --sql "SELECT match_id, status FROM sparring_matches WHERE status NOT IN ('finished', 'discarded');"
+bunx cf d1 query "$db" --sql "SELECT 'sparring' AS owner, match_id, status FROM sparring_matches WHERE status NOT IN ('finished', 'discarded') UNION ALL SELECT 'tournament', match_id, status FROM tournament_matches WHERE status = 'active';"
 ```
 
-Only a successful empty result clears the window. Discarded Matches need no archive; finalizing Matches still appear active in D1 until archival completes. The query does not block new Matches. If rows appear, pause unless the owner explicitly overrides the window for this release during alpha. An upfront override is enough. Recheck after waiting for approval.
+Only a successful empty result clears the window. Discarded Matches need no archive; finalizing Matches still appear active in D1 until archival completes. A Tournament Match left creating never started play, so the query skips it. The query does not block new Matches. If rows appear, pause unless the owner explicitly overrides the window for this release during alpha. An upfront override is enough. Recheck after waiting for approval.
 
 ## Apply only approved D1 changes
 

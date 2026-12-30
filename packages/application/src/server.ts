@@ -10,10 +10,9 @@ import type { MatchRoomNamespace } from './match/match-room'
 import { MatchArchiveStorage } from './match/storage/archive-storage'
 import { PlayerStorage } from './player/storage/player-storage'
 import { createSparringApplication } from './sparring/sparring-application'
-import type { SparringDependencies } from './sparring/sparring-application'
 import { SparringMatchStorage } from './sparring/storage/sparring-match-storage'
 import { TournamentStorage } from './tournament/storage/tournament-storage'
-import { createTournamentApplication, tournamentHooks } from './tournament/tournament-application'
+import { createTournamentApplication } from './tournament/tournament-application'
 
 export type ApplicationBindings = {
   DB: D1Database
@@ -40,27 +39,30 @@ export function createApplication(
     }
   }
 
-  const storage = new TournamentStorage(db, (tournamentId, revision) =>
+  const archives = new MatchArchiveStorage(db)
+
+  const storage = new TournamentStorage(db, archives, (tournamentId, revision) =>
     schedule(announce(tournamentId, revision)),
   )
 
-  const archives = new MatchArchiveStorage(db)
+  const lifecycle = createMatchLifecycle({
+    clock,
+    archives,
+    matchRoomClient: (matchId) => bindings.MATCH_ROOM.getByName(matchId),
+  })
 
-  const deps: SparringDependencies = {
-    ...tournamentHooks(storage, clock),
+  const sparring = createSparringApplication({
     clock,
     newMatchId,
     newControlSecret,
     players: new PlayerStorage(db, clock),
     matches: new SparringMatchStorage(db, archives),
-    lifecycle: createMatchLifecycle({
-      clock,
-      archives,
-      matchRoomClient: (matchId) => bindings.MATCH_ROOM.getByName(matchId),
-    }),
-  }
+    lifecycle,
+  })
 
-  return { sparring: createSparringApplication(deps), tournaments: createTournamentApplication(storage, deps) }
+  const tournaments = createTournamentApplication(storage, { clock, newMatchId, newControlSecret, lifecycle })
+
+  return { sparring, tournaments }
 }
 
 function newControlSecret(): string {

@@ -14,7 +14,6 @@ import type {
 import type { GameKey, GamePresentationFor } from '@ks/gameplay/definitions'
 import type { SupportedLocale } from '@ks/i18n'
 
-import type { TournamentLink } from '../tournament/contract'
 import type { LastCommandPresentation } from './last-command-projection'
 import type { MatchRoomArchiveTransfer, MatchRoomClient, MatchRoomInitializationInput } from './match-room'
 import type { ProtocolRow } from './protocol-projection'
@@ -28,9 +27,8 @@ export type MatchEntry = Readonly<{
   participants(locale: SupportedLocale): Promise<HydratedMatchParticipants>
 }> &
   (
-    | Readonly<{ status: 'creating' | 'active' }>
+    | Readonly<{ status: 'creating' | 'active' | 'discarded' }>
     | Readonly<{ status: 'finished'; endedAt: UnixEpochMilliseconds }>
-    | Readonly<{ status: 'discarded'; endedAt: UnixEpochMilliseconds }>
   )
 
 /**
@@ -41,13 +39,16 @@ export type MatchCatalog = Readonly<{
   find(matchId: MatchId): Promise<MatchEntry | null>
   /** Records the finish and inserts the archive in one D1 batch; a repeat with the same transfer succeeds. */
   finish(transfer: MatchRoomArchiveTransfer): Promise<void>
-  /** Completes a room-first discard; a repeat with the same time succeeds. */
+  /** Completes a room-first discard in one D1 write; a repeat succeeds. */
   discard(matchId: MatchId, endedAt: UnixEpochMilliseconds): Promise<void>
 }>
 
 type CommandReceiptOutcome =
   | { readonly _tag: 'accepted'; readonly acceptedSeq: number }
   | { readonly _tag: 'rejected'; readonly reason: MatchRejection }
+
+/** The room's answer to a discard: locked with its end time, or already finalizing its finish. */
+type RoomDiscardResult = Awaited<ReturnType<MatchRoomClient['discard']>>
 
 export type DiscardMatchResult =
   | { readonly ok: true }
@@ -56,7 +57,6 @@ export type DiscardMatchResult =
 export type ReadMatchFailure = { readonly ok: false; readonly reason: 'unknown-match' }
 
 export type MatchReadFacts<K extends GameKey = GameKey> = Readonly<{
-  tournament?: TournamentLink
   ok: true
   matchId: MatchId
   gameKey: K
@@ -129,6 +129,8 @@ type MatchScoreRead = Awaited<ReturnType<MatchRoomClient['getScore']>>
 /** One room-backed lifecycle for every owner's Matches, completed through the owner's catalog. */
 export type MatchLifecycle = Readonly<{
   createRoom(input: MatchRoomInitializationInput): Promise<'initialized' | 'conflict'>
+  /** Locks the room only, for an owner that records the discard in its own D1 batch. */
+  lockForDiscard(matchId: MatchId): Promise<RoomDiscardResult>
   discard(catalog: MatchCatalog, matchId: MatchId, expectedGameKey: GameKey): Promise<DiscardMatchResult>
   submitCommand(
     catalog: MatchCatalog,
