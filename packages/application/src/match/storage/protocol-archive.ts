@@ -3,7 +3,7 @@ import { MatchId, PositiveInteger } from '@ks/core'
 import { GameResult } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
-import type { sparringMatchArchives } from '../../d1/schema'
+import type { matchArchives } from '../../d1/schema'
 import type { MatchRoomArchiveTransfer } from '../match-room'
 import type { FinishedMatchArchiveRecord, ProtocolArchiveRecord } from './records'
 
@@ -25,9 +25,9 @@ export class ProtocolArchiveCorruptionError extends Error {
   }
 }
 
-type ArchiveRow = typeof sparringMatchArchives.$inferSelect
+type ArchiveRow = typeof matchArchives.$inferSelect
 
-type ArchiveInsert = typeof sparringMatchArchives.$inferInsert
+type ArchiveInsert = typeof matchArchives.$inferInsert
 
 type ArchiveStateRow = Pick<ArchiveRow, 'matchId' | 'sourceLatestSeq' | 'stateJson' | 'gameResultJson'>
 

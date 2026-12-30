@@ -10,7 +10,7 @@ import { and, count, desc, eq, ne, sql } from 'drizzle-orm'
 import * as v from 'valibot'
 
 import type { ApplicationDatabase } from '../../d1/client'
-import { tournamentMatches, tournamentParticipants, tournaments } from '../../d1/schema'
+import { tournamentParticipants, tournaments, tournamentSlots } from '../../d1/schema'
 import { TableLabel, TournamentHead, type TournamentLink, TournamentTitle } from '../contract'
 import {
   participantFromRow,
@@ -89,14 +89,14 @@ export class TournamentStorage {
   }
 
   async find(tournamentId: TournamentId): Promise<TournamentSnapshot | null> {
-    const [[row], participants, matches] = await this.#db.batch([
+    const [[row], participants, slots] = await this.#db.batch([
       this.#db.select().from(tournaments).where(eq(tournaments.tournamentId, tournamentId)),
       this.#db
         .select()
         .from(tournamentParticipants)
         .where(eq(tournamentParticipants.tournamentId, tournamentId))
         .orderBy(tournamentParticipants.seedOrder),
-      this.#db.select().from(tournamentMatches).where(eq(tournamentMatches.tournamentId, tournamentId)),
+      this.#db.select().from(tournamentSlots).where(eq(tournamentSlots.tournamentId, tournamentId)),
     ])
 
     if (!row) return null
@@ -104,7 +104,7 @@ export class TournamentStorage {
     return {
       ...tournamentFromRow(row),
       participants: participants.map(participantFromRow),
-      matches: matches.map(slotFromRow),
+      slots: slots.map(slotFromRow),
     }
   }
 
@@ -179,13 +179,13 @@ export class TournamentStorage {
     const [saved] = await this.#db.batch([
       this.#advance(snapshot, { status, endedAt }),
       this.#db
-        .insert(tournamentMatches)
+        .insert(tournamentSlots)
         .select(sql`select ${row.tournamentId}, ${row.slotNumber}, ${row.tableLabel}, ${row.liveMatchId},
         ${row.resultSource}, ${row.winnerSide}, ${row.framesWonA}, ${row.framesWonB}, ${data.manualFramesJson},
         ${row.targetFramesOverride}, ${data.frameTargetsOverrideJson}, ${row.startedAt}, ${row.endedAt}, ${row.updatedAt}
         where changes() = 1`)
         .onConflictDoUpdate({
-          target: [tournamentMatches.tournamentId, tournamentMatches.slotNumber],
+          target: [tournamentSlots.tournamentId, tournamentSlots.slotNumber],
           set: data,
         }),
     ])
@@ -201,18 +201,16 @@ export class TournamentStorage {
     // One bound JSON array keeps a busy day's list below D1's parameter limit.
     const rows = await this.#db
       .select({
-        matchId: tournamentMatches.liveMatchId,
+        matchId: tournamentSlots.liveMatchId,
         tournamentId: tournaments.tournamentId,
         title: tournaments.title,
         format: tournaments.bracketFormat,
-        slotNumber: tournamentMatches.slotNumber,
-        tableLabel: tournamentMatches.tableLabel,
+        slotNumber: tournamentSlots.slotNumber,
+        tableLabel: tournamentSlots.tableLabel,
       })
-      .from(tournamentMatches)
-      .innerJoin(tournaments, eq(tournaments.tournamentId, tournamentMatches.tournamentId))
-      .where(
-        sql`${tournamentMatches.liveMatchId} in (select value from json_each(${JSON.stringify(matchIds)}))`,
-      )
+      .from(tournamentSlots)
+      .innerJoin(tournaments, eq(tournaments.tournamentId, tournamentSlots.tournamentId))
+      .where(sql`${tournamentSlots.liveMatchId} in (select value from json_each(${JSON.stringify(matchIds)}))`)
 
     for (const row of rows) {
       const slotNumber = v.parse(PositiveInteger, row.slotNumber)

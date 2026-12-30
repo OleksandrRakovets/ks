@@ -494,7 +494,7 @@ async function setup(
   const store: Pick<TournamentStorage, keyof TournamentStorage> = {
     readHead: unused,
     create: async (record) => {
-      snapshot = { ...record, participants: [], matches: [] }
+      snapshot = { ...record, participants: [], slots: [] }
     },
     find: async () => snapshot,
     publish: async (record) => {
@@ -530,7 +530,7 @@ async function setup(
         revision: snapshot.revision + 1,
         status: status ?? before.status,
         endedAt: endedAt === undefined ? before.endedAt : endedAt,
-        matches: [...snapshot.matches.filter((match) => match.slotNumber !== row.slotNumber), row],
+        slots: [...snapshot.slots.filter((slot) => slot.slotNumber !== row.slotNumber), row],
       }
 
       return true

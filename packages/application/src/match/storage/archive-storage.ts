@@ -2,7 +2,7 @@ import type { MatchId } from '@ks/core'
 import { eq, sql } from 'drizzle-orm'
 
 import type { ApplicationDatabase } from '../../d1/client'
-import { sparringMatchArchives } from '../../d1/schema'
+import { matchArchives } from '../../d1/schema'
 import { MatchFinalizationError } from '../contract'
 import type { MatchRoomArchiveTransfer } from '../match-room'
 import {
@@ -27,13 +27,13 @@ export class MatchArchiveStorage {
   async findFinished(matchId: MatchId): Promise<FinishedMatchArchiveRecord | null> {
     const row = await this.#db
       .select({
-        matchId: sparringMatchArchives.matchId,
-        sourceLatestSeq: sparringMatchArchives.sourceLatestSeq,
-        stateJson: sparringMatchArchives.stateJson,
-        gameResultJson: sparringMatchArchives.gameResultJson,
+        matchId: matchArchives.matchId,
+        sourceLatestSeq: matchArchives.sourceLatestSeq,
+        stateJson: matchArchives.stateJson,
+        gameResultJson: matchArchives.gameResultJson,
       })
-      .from(sparringMatchArchives)
-      .where(eq(sparringMatchArchives.matchId, matchId))
+      .from(matchArchives)
+      .where(eq(matchArchives.matchId, matchId))
       .get()
 
     return row ? finishedMatchArchiveRecordFromRow(row) : null
@@ -53,7 +53,7 @@ export class MatchArchiveStorage {
     const row = encodeProtocolArchive(transfer)
 
     return this.#db
-      .insert(sparringMatchArchives)
+      .insert(matchArchives)
       .select(
         sql`select ${row.matchId}, ${row.sourceLatestSeq}, ${row.protocolVersion}, ${row.rowsJson}, ${row.stateJson}, ${row.gameResultJson}, ${row.createdAt} where changes() = 1`,
       )
@@ -69,11 +69,7 @@ export class MatchArchiveStorage {
       )
   }
 
-  #selectRow(matchId: MatchId): Promise<typeof sparringMatchArchives.$inferSelect | undefined> {
-    return this.#db
-      .select()
-      .from(sparringMatchArchives)
-      .where(eq(sparringMatchArchives.matchId, matchId))
-      .get()
+  #selectRow(matchId: MatchId): Promise<typeof matchArchives.$inferSelect | undefined> {
+    return this.#db.select().from(matchArchives).where(eq(matchArchives.matchId, matchId)).get()
   }
 }

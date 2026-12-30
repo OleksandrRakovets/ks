@@ -13,7 +13,7 @@ import {
 import { GameKey, isPointsRace } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
-import type { tournamentMatches, tournamentParticipants, tournaments } from '../../d1/schema'
+import type { tournamentParticipants, tournaments, tournamentSlots } from '../../d1/schema'
 import {
   beforePlay,
   FrameTargets,
@@ -136,7 +136,7 @@ export const SlotRecord = v.pipe(
 export type SlotRecord = v.InferOutput<typeof SlotRecord>
 
 export type TournamentSnapshot = TournamentRecord &
-  Readonly<{ participants: ReadonlyArray<ParticipantRecord>; matches: ReadonlyArray<SlotRecord> }>
+  Readonly<{ participants: ReadonlyArray<ParticipantRecord>; slots: ReadonlyArray<SlotRecord> }>
 
 export function participantRecord(
   { tournamentId, participants }: TournamentSnapshot,
@@ -173,7 +173,7 @@ export function slotFromRow({
   manualFramesJson,
   frameTargetsOverrideJson,
   ...row
-}: typeof tournamentMatches.$inferSelect) {
+}: typeof tournamentSlots.$inferSelect) {
   return v.parse(SlotRecord, {
     ...row,
     manualFrames: json(manualFramesJson),

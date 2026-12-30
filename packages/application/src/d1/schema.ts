@@ -55,8 +55,8 @@ export const tournamentParticipants = sqliteTable(
   (t) => [index('tournament_participants_seed_idx').on(t.tournamentId, t.seedOrder)],
 )
 
-export const tournamentMatches = sqliteTable(
-  'tournament_matches',
+export const tournamentSlots = sqliteTable(
+  'tournament_slots',
   {
     tournamentId: text('tournament_id')
       .$type<TournamentId>()
@@ -116,7 +116,7 @@ export const sparringMatches = sqliteTable(
   ],
 )
 
-export const sparringMatchArchives = sqliteTable('sparring_match_archives', {
+export const matchArchives = sqliteTable('match_archives', {
   matchId: text('match_id').$type<MatchId>().primaryKey(),
   sourceLatestSeq: integer('source_latest_seq').notNull(),
   protocolVersion: integer('protocol_version').notNull(),

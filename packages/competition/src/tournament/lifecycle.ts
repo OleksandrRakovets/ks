@@ -30,7 +30,7 @@ export type TournamentFacts = Readonly<{
   roundTargets: Readonly<Partial<Record<BracketRoundKey, number>>>
   /** Only slots that have been written; a result outlives its Live Match link. A started slot without a
    * result or a Live Match is scored in the console. */
-  matches: ReadonlyArray<
+  slots: ReadonlyArray<
     Readonly<{
       slotNumber: number
       winnerSide: Seat | null
@@ -55,13 +55,13 @@ export function evaluateTournament({
   bracketFormat,
   drawSeeds,
   roundTargets,
-  matches,
+  slots: slotRecords,
 }: TournamentFacts): EvaluatedTournament {
   const bracket = drawSeeds
     ? evaluateBracket(
         bracketFormat,
         drawSeeds,
-        matches.flatMap(({ slotNumber, winnerSide }) => (winnerSide ? [{ slotNumber, winnerSide }] : [])),
+        slotRecords.flatMap(({ slotNumber, winnerSide }) => (winnerSide ? [{ slotNumber, winnerSide }] : [])),
       )
     : null
 
@@ -69,7 +69,7 @@ export function evaluateTournament({
     bracket?.slots.map((slot) =>
       slotLifecycle(
         slot,
-        matches.find((match) => match.slotNumber === slot.slotNumber),
+        slotRecords.find((record) => record.slotNumber === slot.slotNumber),
       ),
     ) ?? []
 
@@ -78,7 +78,7 @@ export function evaluateTournament({
 
 function slotLifecycle(
   { slotNumber, status, winnerSide, sides: { A, B } }: EvaluatedBracketSlot,
-  match: TournamentFacts['matches'][number] | undefined,
+  record: TournamentFacts['slots'][number] | undefined,
 ): SlotLifecycle {
   if (status === 'completed') {
     if (winnerSide === null) throw new InvalidBracketError(`Completed slot ${slotNumber} without a winner`)
@@ -86,8 +86,8 @@ function slotLifecycle(
     return { phase: 'completed', winnerSide }
   }
 
-  const liveMatchId = match?.liveMatchId ?? null
-  const startedAt = match?.startedAt ?? null
+  const liveMatchId = record?.liveMatchId ?? null
+  const startedAt = record?.startedAt ?? null
 
   if (status === 'ready' && A.kind === 'participant' && B.kind === 'participant') {
     if (liveMatchId !== null) return { phase: 'playing', mode: 'live', liveMatchId }

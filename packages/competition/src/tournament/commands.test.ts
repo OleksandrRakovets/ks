@@ -39,7 +39,7 @@ function facts(
     bracketFormat: '16-4',
     drawSeeds: createBracketDraw('16-4', participants.slice(0, 9), { mode: 'manual' }),
     roundTargets: { R1: 3, WB1: 3, LB2: 3 },
-    matches: [
+    slots: [
       ...won.map((slotNumber) => ({ slotNumber, winnerSide: 'A' as const, liveMatchId: null, startedAt })),
       ...Object.entries(live).map(([slot, id]) => ({
         slotNumber: Number(slot),
@@ -320,25 +320,25 @@ test('completion predicted from the state before a result matches the evaluator'
     for (let count = size / 2 + 1; count <= size; count++) {
       const drawSeeds = createBracketDraw(key, participants.slice(0, count), { mode: 'manual' })
 
-      const matches: Array<{
+      const slots: Array<{
         slotNumber: number
         winnerSide: Seat
         liveMatchId: null
         startedAt: typeof startedAt
       }> = []
 
-      let tournament = evaluateTournament({ ...facts([]), bracketFormat: key, drawSeeds, matches })
+      let tournament = evaluateTournament({ ...facts([]), bracketFormat: key, drawSeeds, slots })
 
       while (!tournament.bracket!.isComplete) {
         const slotNumber = tournament.slots.findIndex((slot) => slot.phase === 'ready') + 1
         const predicted = completesTournament(tournament, slotNumber)
-        matches.push({ slotNumber, winnerSide: 'B', liveMatchId: null, startedAt })
-        const outcomes = matches.map(({ slotNumber, winnerSide }) => ({ slotNumber, winnerSide }))
+        slots.push({ slotNumber, winnerSide: 'B', liveMatchId: null, startedAt })
+        const outcomes = slots.map(({ slotNumber, winnerSide }) => ({ slotNumber, winnerSide }))
         expect(predicted).toBe(evaluateBracket(key, drawSeeds, outcomes).isComplete)
-        tournament = evaluateTournament({ ...facts([]), bracketFormat: key, drawSeeds, matches })
+        tournament = evaluateTournament({ ...facts([]), bracketFormat: key, drawSeeds, slots })
       }
 
       // Editing any played result of a finished bracket leaves it finished.
-      expect(completesTournament(tournament, matches[0]!.slotNumber)).toBe(true)
+      expect(completesTournament(tournament, slots[0]!.slotNumber)).toBe(true)
     }
 })
