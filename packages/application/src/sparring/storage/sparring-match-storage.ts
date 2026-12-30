@@ -5,37 +5,26 @@ import { alias } from 'drizzle-orm/sqlite-core'
 import * as v from 'valibot'
 
 import type { ApplicationDatabase } from '../../d1/client'
-import {
-  guestPlayers,
-  sparringMatchArchives,
-  sparringMatches,
-  StoredMatchStatus,
-  verifiedPlayers,
-} from '../../d1/schema'
+import { guestPlayers, sparringMatches, StoredMatchStatus, verifiedPlayers } from '../../d1/schema'
+import { MatchFinalizationError } from '../../match/contract'
 import type { MatchRoomArchiveTransfer } from '../../match/match-room'
+import type { MatchArchiveStorage } from '../../match/storage/archive-storage'
 import {
-  encodeProtocolArchive,
-  finishedMatchArchiveRecordFromRow,
-  MatchFinalizationError,
-  protocolArchiveRecordFromRow,
-  semanticArchiveEqual,
-} from './protocol-archive'
-import {
-  type FinishedMatchArchiveRecord,
   type MatchCreationRecord,
   type MatchListRecord,
   matchListRecordFromRow,
   type MatchRecord,
   matchRecordFromRow,
   MatchRow,
-  type ProtocolArchiveRecord,
 } from './records'
 
 export class SparringMatchStorage {
   readonly #db: ApplicationDatabase
+  readonly #archives: Pick<MatchArchiveStorage, 'insert' | 'confirm'>
 
-  constructor(db: ApplicationDatabase) {
+  constructor(db: ApplicationDatabase, archives: Pick<MatchArchiveStorage, 'insert' | 'confirm'>) {
     this.#db = db
+    this.#archives = archives
   }
 
   async beginCreation(input: MatchCreationRecord): Promise<void> {
@@ -182,118 +171,60 @@ export class SparringMatchStorage {
     return row?.createdAt ?? null
   }
 
-  async findFinishedArchive(matchId: MatchId): Promise<FinishedMatchArchiveRecord | null> {
+  /** Marks the Match finished and inserts its archive in one batch; a repeat with the same transfer succeeds. */
+  async finish(input: MatchRoomArchiveTransfer): Promise<void> {
+    const finalScoreJson = JSON.stringify(projectMatchScore(input.finalState))
+
+    const [finished] = await this.#db.batch([
+      this.#db
+        .update(sparringMatches)
+        .set({
+          status: StoredMatchStatus.finished,
+          endedAt: input.endedAt,
+          finalSourceLatestSeq: input.sourceLatestSeq,
+          finalScoreJson,
+        })
+        .where(
+          and(
+            eq(sparringMatches.matchId, input.matchId),
+            eq(sparringMatches.gameKey, input.gameKey),
+            eq(sparringMatches.createdAt, input.createdAt),
+            eq(sparringMatches.status, StoredMatchStatus.active),
+            isNull(sparringMatches.endedAt),
+            isNull(sparringMatches.finalSourceLatestSeq),
+            isNull(sparringMatches.finalScoreJson),
+          ),
+        )
+        .returning({ matchId: sparringMatches.matchId }),
+      this.#archives.insert(input),
+    ])
+
+    if (finished.length === 1) return
+
+    // A repeat finish changes nothing: the row must already hold this transfer's result.
     const row = await this.#db
       .select({
-        matchId: sparringMatchArchives.matchId,
-        sourceLatestSeq: sparringMatchArchives.sourceLatestSeq,
-        stateJson: sparringMatchArchives.stateJson,
-        gameResultJson: sparringMatchArchives.gameResultJson,
-      })
-      .from(sparringMatchArchives)
-      .where(eq(sparringMatchArchives.matchId, matchId))
-      .get()
-
-    return row ? finishedMatchArchiveRecordFromRow(row) : null
-  }
-
-  async findProtocolArchive(matchId: MatchId): Promise<ProtocolArchiveRecord | null> {
-    const row = await this.#selectArchiveRow(matchId)
-
-    return row ? protocolArchiveRecordFromRow(row) : null
-  }
-
-  async archiveFinished(input: MatchRoomArchiveTransfer): Promise<void> {
-    const archive = encodeProtocolArchive(input)
-
-    const storedMatch = await this.#db
-      .select({
-        matchId: sparringMatches.matchId,
         gameKey: sparringMatches.gameKey,
-        status: sparringMatches.status,
         createdAt: sparringMatches.createdAt,
+        status: sparringMatches.status,
         endedAt: sparringMatches.endedAt,
+        finalSourceLatestSeq: sparringMatches.finalSourceLatestSeq,
+        finalScoreJson: sparringMatches.finalScoreJson,
       })
       .from(sparringMatches)
       .where(eq(sparringMatches.matchId, input.matchId))
       .get()
 
     if (
-      !storedMatch ||
-      storedMatch.matchId !== input.matchId ||
-      storedMatch.gameKey !== input.gameKey ||
-      storedMatch.createdAt !== input.createdAt
+      row?.gameKey !== input.gameKey ||
+      row.createdAt !== input.createdAt ||
+      row.status !== StoredMatchStatus.finished ||
+      row.endedAt !== input.endedAt ||
+      row.finalSourceLatestSeq !== input.sourceLatestSeq ||
+      row.finalScoreJson !== finalScoreJson
     )
-      throw new MatchFinalizationError('Finished match identity conflicts with D1')
-
-    if (storedMatch.status !== StoredMatchStatus.active && storedMatch.status !== StoredMatchStatus.finished)
-      throw new MatchFinalizationError('Finished match is not ready to archive')
-
-    const inserted = await this.#db
-      .insert(sparringMatchArchives)
-      .values(archive)
-      .onConflictDoNothing({ target: sparringMatchArchives.matchId })
-      .returning()
-
-    const persistedArchive = inserted[0] ?? (await this.#selectArchiveRow(input.matchId))
-
-    if (!persistedArchive || !semanticArchiveEqual(persistedArchive, archive))
-      throw new MatchFinalizationError('Finished match archive conflicts with existing data')
-  }
-
-  async markFinished(input: MatchRoomArchiveTransfer): Promise<void> {
-    const finalScoreJson = JSON.stringify(projectMatchScore(input.finalState))
-
-    const result = await this.#db
-      .update(sparringMatches)
-      .set({
-        status: StoredMatchStatus.finished,
-        endedAt: input.endedAt,
-        finalSourceLatestSeq: input.sourceLatestSeq,
-        finalScoreJson,
-      })
-      .where(
-        and(
-          eq(sparringMatches.matchId, input.matchId),
-          or(
-            and(
-              eq(sparringMatches.status, StoredMatchStatus.active),
-              isNull(sparringMatches.endedAt),
-              isNull(sparringMatches.finalSourceLatestSeq),
-              isNull(sparringMatches.finalScoreJson),
-            ),
-            and(
-              eq(sparringMatches.status, StoredMatchStatus.finished),
-              eq(sparringMatches.endedAt, input.endedAt),
-              eq(sparringMatches.finalSourceLatestSeq, input.sourceLatestSeq),
-              eq(sparringMatches.finalScoreJson, finalScoreJson),
-            ),
-          ),
-        ),
-      )
-      .returning({
-        status: sparringMatches.status,
-        endedAt: sparringMatches.endedAt,
-        finalSourceLatestSeq: sparringMatches.finalSourceLatestSeq,
-        finalScoreJson: sparringMatches.finalScoreJson,
-      })
-
-    if (
-      result.length !== 1 ||
-      result[0]?.status !== StoredMatchStatus.finished ||
-      result[0].endedAt !== input.endedAt ||
-      result[0].finalSourceLatestSeq !== input.sourceLatestSeq ||
-      result[0].finalScoreJson !== finalScoreJson
-    )
-      throw new MatchFinalizationError('Finished match is not ready to mark finished')
-  }
-
-  #selectArchiveRow(matchId: MatchId): Promise<typeof sparringMatchArchives.$inferSelect | undefined> {
-    return this.#db
-      .select()
-      .from(sparringMatchArchives)
-      .where(eq(sparringMatchArchives.matchId, matchId))
-      .get()
+      throw new MatchFinalizationError(`Finished Match ${input.matchId} conflicts with its D1 row`)
+    await this.#archives.confirm(input)
   }
 
   /** Match only the ref's player kind; strip its prefix on the match side so each player PK stays indexed. */

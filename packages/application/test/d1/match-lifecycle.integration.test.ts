@@ -1,7 +1,7 @@
 import {
   buildMatchConfig,
   createMatch,
-  CreateMatchRequest,
+  MatchCreationDefinition,
   projectMatchScore,
   ProtocolEntry,
 } from '@ks/competition'
@@ -22,10 +22,11 @@ import { beforeEach, describe, expect, test } from 'vitest'
 
 import { createApplicationDatabaseClient } from '../../src/d1/client'
 import { guestPlayers, sparringMatches, verifiedPlayers } from '../../src/d1/schema'
+import { MatchFinalizationError } from '../../src/match/contract'
 import type { MatchRoomArchiveTransfer } from '../../src/match/match-room'
+import { MatchArchiveStorage } from '../../src/match/storage/archive-storage'
 import { PlayerStorage } from '../../src/player/storage/player-storage'
 import { createApplication } from '../../src/server'
-import { MatchFinalizationError } from '../../src/sparring/storage/protocol-archive'
 import type { MatchCreationRecord } from '../../src/sparring/storage/records'
 import { SparringMatchStorage } from '../../src/sparring/storage/sparring-match-storage'
 
@@ -43,14 +44,10 @@ const seatBPlayerRef = v.parse(PlayerRef, 'gp_01HX0000000000000000000001')
 
 const createdAt = v.parse(UnixEpochMilliseconds, 1000)
 
-const createRequest = v.parse(CreateMatchRequest, {
+const createRequest = v.parse(MatchCreationDefinition, {
   gameKey: 'free-pyramid',
   targets: { frameTargetPointsBySeat: { A: 2, B: 2 }, matchTargetFrames: 1 },
   firstBreakerSeat: 'A',
-  participants: [
-    { seat: 'A', playerRef: seatAPlayerRef },
-    { seat: 'B', playerRef: seatBPlayerRef },
-  ],
 })
 
 function catalogInput(id = matchId, timestamp = createdAt): MatchCreationRecord {
@@ -118,7 +115,7 @@ beforeEach(async () => {
 
 describe('real D1 match lifecycle', () => {
   test('soft deletion preserves the row, excludes it from both lists and day navigation, and creates no archive', async () => {
-    const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
+    const { matches, archives } = storages()
     const endedAt = v.parse(UnixEpochMilliseconds, 5000)
     await matches.beginCreation(catalogInput())
     await expect(matches.markDiscarded(matchId, endedAt)).rejects.toThrow('cannot mark Match')
@@ -127,13 +124,13 @@ describe('real D1 match lifecycle', () => {
     await matches.markDiscarded(matchId, endedAt)
     await matches.activate(matchId)
     expect(await matches.findMatch(matchId)).toEqual({ ...catalogInput(), status: 'discarded', endedAt })
-    expect(await matches.findProtocolArchive(matchId)).toBeNull()
-    expect(await matches.findFinishedArchive(matchId)).toBeNull()
+    expect(await archives.findProtocol(matchId)).toBeNull()
+    expect(await archives.findFinished(matchId)).toBeNull()
     await expect(matches.markDiscarded(matchId, v.parse(UnixEpochMilliseconds, endedAt + 1))).rejects.toThrow(
       'cannot mark Match',
     )
-    await expect(matches.archiveFinished(finishedMatchTransfer())).rejects.toThrow(MatchFinalizationError)
-    await expect(matches.markFinished(finishedMatchTransfer())).rejects.toThrow(MatchFinalizationError)
+    await expect(matches.finish(finishedMatchTransfer())).rejects.toThrow(MatchFinalizationError)
+    expect(await archives.findProtocol(matchId)).toBeNull()
     await expect(matches.beginCreation(catalogInput())).rejects.toThrow(
       'Match row conflicts with room creation',
     )
@@ -142,8 +139,7 @@ describe('real D1 match lifecycle', () => {
     await matches.beginCreation(catalogInput(otherMatchId, otherCreatedAt))
     await matches.activate(otherMatchId)
     const archive = finishedMatchTransfer(otherMatchId, otherCreatedAt)
-    await matches.archiveFinished(archive)
-    await matches.markFinished(archive)
+    await matches.finish(archive)
     await expect(matches.markDiscarded(otherMatchId, endedAt)).rejects.toThrow('cannot mark Match')
     await matches.beginCreation(catalogInput(newestMatchId, v.parse(UnixEpochMilliseconds, 4000)))
     await matches.activate(newestMatchId)
@@ -197,7 +193,7 @@ describe('real D1 match lifecycle', () => {
   })
 
   test('creates, lists, archives, and finishes a match idempotently', async () => {
-    const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
+    const { matches, archives } = storages()
     const input = catalogInput()
     await matches.beginCreation(input)
     await matches.beginCreation(input)
@@ -210,8 +206,7 @@ describe('real D1 match lifecycle', () => {
     await matches.beginCreation(catalogInput(otherMatchId, otherCreatedAt))
     await matches.activate(otherMatchId)
     const otherArchive = finishedMatchTransfer(otherMatchId, otherCreatedAt)
-    await matches.archiveFinished(otherArchive)
-    await matches.markFinished(otherArchive)
+    await matches.finish(otherArchive)
     await matches.beginCreation(catalogInput(newestMatchId, v.parse(UnixEpochMilliseconds, 4000)))
     await matches.activate(newestMatchId)
     await matches.beginCreation(catalogInput(creatingMatchId, v.parse(UnixEpochMilliseconds, 5000)))
@@ -238,21 +233,16 @@ describe('real D1 match lifecycle', () => {
       endedAt: v.parse(UnixEpochMilliseconds, 4500),
     }
 
-    await matches.archiveFinished(archive)
-    expect(await matches.findMatch(matchId)).toMatchObject({ status: 'active' })
-    expect(await matches.findProtocolArchive(matchId)).toMatchObject({
+    await matches.finish(archive)
+    await matches.finish(archive)
+    await expect(matches.finish({ ...archive, sourceLatestSeq: archive.sourceLatestSeq + 1 })).rejects.toThrow(
+      MatchFinalizationError,
+    )
+    expect(await archives.findProtocol(matchId)).toMatchObject({
       sourceLatestSeq: archive.sourceLatestSeq,
       protocolVersion: 1,
       state: archive.finalState,
     })
-    await matches.archiveFinished(archive)
-    await expect(
-      matches.archiveFinished({ ...archive, sourceLatestSeq: archive.sourceLatestSeq + 1 }),
-    ).rejects.toThrow(MatchFinalizationError)
-    expect(await matches.findMatch(matchId)).toMatchObject({ status: 'active' })
-
-    await matches.markFinished(archive)
-    await matches.markFinished(archive)
     expect(await matches.findMatch(matchId)).toMatchObject({
       status: 'finished',
       finalSourceLatestSeq: archive.sourceLatestSeq,
@@ -315,12 +305,11 @@ describe('real D1 match lifecycle', () => {
   })
 
   test('rejects unmigrated archives and scores instead of inferring winners on reads or retries', async () => {
-    const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
+    const { matches, archives } = storages()
     await matches.beginCreation(catalogInput())
     await matches.activate(matchId)
     const archive = finishedMatchTransfer()
-    await matches.archiveFinished(archive)
-    await matches.markFinished(archive)
+    await matches.finish(archive)
     const legacyStateJson = JSON.stringify({ ...archive.finalState, winnerSeat: undefined })
     const legacyScoreJson = JSON.stringify({ ...projectMatchScore(archive.finalState), winnerSeat: undefined })
     await env.DB.prepare('UPDATE sparring_match_archives SET state_json = ? WHERE match_id = ?')
@@ -330,16 +319,15 @@ describe('real D1 match lifecycle', () => {
       .bind(legacyScoreJson, matchId)
       .run()
 
-    await expect(matches.findFinishedArchive(matchId)).rejects.toThrow('Protocol archive storage corruption')
-    await expect(matches.findProtocolArchive(matchId)).rejects.toThrow('Protocol archive storage corruption')
+    await expect(archives.findFinished(matchId)).rejects.toThrow('Protocol archive storage corruption')
+    await expect(archives.findProtocol(matchId)).rejects.toThrow('Protocol archive storage corruption')
     await expect(matches.findMatch(matchId)).rejects.toThrow(
       'Invalid key: Expected "winnerSeat" but received undefined',
     )
     await expect(matches.listFinished({ start: createdAt, end: archive.endedAt })).rejects.toThrow(
       'Invalid key: Expected "winnerSeat" but received undefined',
     )
-    await expect(matches.archiveFinished(archive)).rejects.toThrow(MatchFinalizationError)
-    await expect(matches.markFinished(archive)).rejects.toThrow(MatchFinalizationError)
+    await expect(matches.finish(archive)).rejects.toThrow(MatchFinalizationError)
     expect(
       (
         await env.DB.prepare('SELECT state_json FROM sparring_match_archives WHERE match_id = ?')
@@ -350,7 +338,7 @@ describe('real D1 match lifecycle', () => {
   })
 
   test('persists an explicit winner independent of frame scores and rejects a changed winner on retry', async () => {
-    const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
+    const { matches, archives } = storages()
     await matches.beginCreation(catalogInput())
     await matches.activate(matchId)
     const base = finishedMatchTransfer()
@@ -360,19 +348,17 @@ describe('real D1 match lifecycle', () => {
       finalState: { ...base.finalState, status: 'finished' as const, winnerSeat: 'B' as const },
     }
 
-    await matches.archiveFinished(archive)
-    await matches.markFinished(archive)
-    expect(await matches.findFinishedArchive(matchId)).toMatchObject({
+    await matches.finish(archive)
+    expect(await archives.findFinished(matchId)).toMatchObject({
       state: { winnerSeat: 'B', framesWonBySeat: { A: 1, B: 0 } },
     })
     expect(await matches.findMatch(matchId)).toMatchObject({ finalScore: { winnerSeat: 'B' } })
-    await expect(matches.archiveFinished(base)).rejects.toThrow(MatchFinalizationError)
-    await expect(matches.markFinished(base)).rejects.toThrow(MatchFinalizationError)
+    await expect(matches.finish(base)).rejects.toThrow(MatchFinalizationError)
   })
 
   test('lists a finished-match day with localized guest and verified names and missing-player fallback', async () => {
     const db = createApplicationDatabaseClient(env.DB)
-    const matches = new SparringMatchStorage(db)
+    const matches = new SparringMatchStorage(db, new MatchArchiveStorage(db))
     const verifiedRef = v.parse(PlayerRef, 'vp_01HX0000000000000000000002')
     const missingRef = v.parse(PlayerRef, 'gp_01HX0000000000000000000003')
 
@@ -464,7 +450,7 @@ describe('real D1 match lifecycle', () => {
   })
 
   test('rejects conflicting persisted archive data without changing the active match row', async () => {
-    const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
+    const { matches } = storages()
     await matches.beginCreation(catalogInput())
     await matches.activate(matchId)
     const archive = finishedMatchTransfer()
@@ -473,7 +459,8 @@ describe('real D1 match lifecycle', () => {
     )
       .bind(matchId, archive.sourceLatestSeq, 1, '[]', '{}', archive.endedAt)
       .run()
-    await expect(matches.archiveFinished(archive)).rejects.toThrow(MatchFinalizationError)
+    // The archive insert fails the batch, so the row update rolls back with it.
+    await expect(matches.finish(archive)).rejects.toThrow('UNIQUE constraint failed')
     expect(await matches.findMatch(matchId)).toMatchObject({ status: 'active' })
     expect(
       (
@@ -484,27 +471,27 @@ describe('real D1 match lifecycle', () => {
     ).toBe('{}')
   })
 
-  test('rejects finishing a matching archive when the match row has a conflicting endedAt', async () => {
-    const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
+  test('rejects a finish without archiving when the match row has a conflicting endedAt', async () => {
+    const { matches, archives } = storages()
     await matches.beginCreation(catalogInput())
     await matches.activate(matchId)
     const archive = finishedMatchTransfer()
-    await matches.archiveFinished(archive)
     const conflictingEndedAt = archive.endedAt + 1
     await env.DB.prepare('UPDATE sparring_matches SET ended_at = ? WHERE match_id = ?')
       .bind(conflictingEndedAt, matchId)
       .run()
 
-    await expect(matches.markFinished(archive)).rejects.toThrow(MatchFinalizationError)
+    await expect(matches.finish(archive)).rejects.toThrow(MatchFinalizationError)
     expect(await matches.findMatch(matchId)).toMatchObject({ status: 'active' })
+    expect(await archives.findProtocol(matchId)).toBeNull()
     expect(
       (await env.DB.prepare('SELECT ended_at FROM sparring_matches WHERE match_id = ?').bind(matchId).first())
         ?.ended_at,
     ).toBe(conflictingEndedAt)
   })
 
-  test('concurrent conflicting archive attempts converge on one immutable archive', async () => {
-    const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
+  test('concurrent conflicting finishes converge on one immutable archive', async () => {
+    const { matches, archives } = storages()
     await matches.beginCreation(catalogInput())
     await matches.activate(matchId)
     const first = finishedMatchTransfer()
@@ -522,13 +509,11 @@ describe('real D1 match lifecycle', () => {
       },
     ]
 
-    const results = await Promise.allSettled(
-      candidates.map(async (candidate) => matches.archiveFinished(candidate)),
-    )
+    const results = await Promise.allSettled(candidates.map(async (candidate) => matches.finish(candidate)))
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1)
-    expect(await matches.findMatch(matchId)).toMatchObject({ status: 'active' })
+    expect(await matches.findMatch(matchId)).toMatchObject({ status: 'finished' })
     expect(
       candidates.map((candidate) => ({
         sourceLatestSeq: candidate.sourceLatestSeq,
@@ -537,11 +522,11 @@ describe('real D1 match lifecycle', () => {
         state: candidate.finalState,
         gameResult: candidate.gameResult,
       })),
-    ).toContainEqual(await matches.findProtocolArchive(matchId))
+    ).toContainEqual(await archives.findProtocol(matchId))
   })
 
   test('reads the long-game result without loading Protocol rows and rejects a changed archive retry', async () => {
-    const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
+    const { matches, archives } = storages()
     await matches.beginCreation({ ...catalogInput(), gameKey: 'free-pyramid-long' })
     await matches.activate(matchId)
     const base = finishedMatchTransfer()
@@ -556,10 +541,10 @@ describe('real D1 match lifecycle', () => {
       },
     }
 
-    await matches.archiveFinished(archive)
-    await matches.archiveFinished(archive)
+    await matches.finish(archive)
+    await matches.finish(archive)
     await expect(
-      matches.archiveFinished({
+      matches.finish({
         ...archive,
         gameResult: { ...archive.gameResult, racks: [{ rackNumber: 1, scoreBySeat: { A: 1, B: 1 } }] },
       }),
@@ -569,31 +554,38 @@ describe('real D1 match lifecycle', () => {
       .bind('[', matchId)
       .run()
 
-    expect(await matches.findFinishedArchive(matchId)).toMatchObject({
+    expect(await archives.findFinished(matchId)).toMatchObject({
       state: archive.finalState,
       gameResult: archive.gameResult,
     })
-    await expect(matches.findProtocolArchive(matchId)).rejects.toThrow('Protocol archive storage corruption')
+    await expect(archives.findProtocol(matchId)).rejects.toThrow('Protocol archive storage corruption')
   })
 
   test.each([
     ['malformed JSON', '[', '{}', 1, `Protocol archive storage corruption for match ${matchId}`],
     ['unsupported version', '[]', '{}', 2, `Unsupported protocol archive version 2 for match ${matchId}`],
   ])('reports %s in a persisted archive', async (_label, rowsJson, stateJson, version, message) => {
-    const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
+    const { archives } = storages()
     await seedArchive(rowsJson, stateJson, version)
-    await expect(matches.findProtocolArchive(matchId)).rejects.toThrow(message)
+    await expect(archives.findProtocol(matchId)).rejects.toThrow(message)
   })
 
   test('rejects a persisted zero source sequence', async () => {
-    const matches = new SparringMatchStorage(createApplicationDatabaseClient(env.DB))
+    const { archives } = storages()
     const state = finishedMatchTransfer().finalState
     await seedArchive('[]', JSON.stringify(state), 1, 0)
-    await expect(matches.findProtocolArchive(matchId)).rejects.toThrow(
+    await expect(archives.findProtocol(matchId)).rejects.toThrow(
       `Protocol archive storage corruption for match ${matchId}`,
     )
   })
 })
+
+function storages() {
+  const db = createApplicationDatabaseClient(env.DB)
+  const archives = new MatchArchiveStorage(db)
+
+  return { matches: new SparringMatchStorage(db, archives), archives }
+}
 
 async function seedArchive(
   rowsJson: string,

@@ -4,7 +4,7 @@ import { GameResult } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
 import type { sparringMatchArchives } from '../../d1/schema'
-import type { MatchRoomArchiveTransfer } from '../../match/match-room'
+import type { MatchRoomArchiveTransfer } from '../match-room'
 import type { FinishedMatchArchiveRecord, ProtocolArchiveRecord } from './records'
 
 const PROTOCOL_ARCHIVE_VERSION = 1 as const
@@ -22,13 +22,6 @@ export class ProtocolArchiveCorruptionError extends Error {
   constructor(matchId: MatchId) {
     super(`Protocol archive storage corruption for match ${matchId}`)
     this.name = 'ProtocolArchiveCorruptionError'
-  }
-}
-
-export class MatchFinalizationError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'MatchFinalizationError'
   }
 }
 

@@ -4,6 +4,10 @@ import { createMatch } from '@ks/competition'
 import { FixedClock, newCommandId, newMatchId } from '@ks/core'
 
 import {
+  ProtocolArchiveCorruptionError,
+  UnsupportedProtocolArchiveVersionError,
+} from '../match/storage/protocol-archive'
+import {
   createdAt,
   matchId,
   playerRefA,
@@ -13,10 +17,6 @@ import {
   state,
   transfer,
 } from './sparring.fixtures'
-import {
-  ProtocolArchiveCorruptionError,
-  UnsupportedProtocolArchiveVersionError,
-} from './storage/protocol-archive'
 
 describe('sparring match and Protocol reads', () => {
   test('returns unknown-match for missing, wrong-game, and creating rows without selecting a source', async () => {
@@ -47,9 +47,9 @@ describe('sparring match and Protocol reads', () => {
   test('rejects missing finished archives instead of returning a domain failure', async () => {
     const app = sparring(selectedClient(), [], {
       initialStatus: 'finished',
-      matches: {
-        findFinishedArchive: async () => null,
-        findProtocolArchive: async () => null,
+      archives: {
+        findFinished: async () => null,
+        findProtocol: async () => null,
       },
     })
 
@@ -64,11 +64,11 @@ describe('sparring match and Protocol reads', () => {
 
     const app = sparring(selectedClient(), [], {
       initialStatus: 'finished',
-      matches: {
-        findFinishedArchive: async () => {
+      archives: {
+        findFinished: async () => {
           throw defect
         },
-        findProtocolArchive: async () => {
+        findProtocol: async () => {
           throw defect
         },
       },
@@ -83,11 +83,11 @@ describe('sparring match and Protocol reads', () => {
 
     const app = sparring(selectedClient(), [], {
       initialStatus: 'finished',
-      matches: {
-        findFinishedArchive: async () => {
+      archives: {
+        findFinished: async () => {
           throw defect
         },
-        findProtocolArchive: async () => {
+        findProtocol: async () => {
           throw defect
         },
       },
@@ -106,9 +106,9 @@ describe('sparring match and Protocol reads', () => {
 
       const app = sparring(selectedClient(), [], {
         initialStatus: 'finished',
-        matches: {
-          findFinishedArchive: async () => archive,
-          findProtocolArchive: async () => ({ ...archive, protocolVersion: 1, entries: [] }),
+        archives: {
+          findFinished: async () => archive,
+          findProtocol: async () => ({ ...archive, protocolVersion: 1, entries: [] }),
         },
       })
 
@@ -371,18 +371,16 @@ describe('sparring match and Protocol reads', () => {
 
     const app = sparring(selectedClient(), events, {
       initialStatus: 'finished',
-      overrides: {
-        matchRoomClient: () => {
-          throw new Error('Finished reads must not select MatchRoom')
-        },
+      matchRoomClient: () => {
+        throw new Error('Finished reads must not select MatchRoom')
       },
-      matches: {
-        findFinishedArchive: async () => {
+      archives: {
+        findFinished: async () => {
           events.push('finished-read')
 
           return { sourceLatestSeq: 2, state: transfer.finalState, gameResult: null }
         },
-        findProtocolArchive: async () => {
+        findProtocol: async () => {
           events.push('protocol-read')
 
           return {

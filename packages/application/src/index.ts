@@ -16,14 +16,9 @@ export { BracketFormatKey, compatibleBracketFormats, listBracketTemplates } from
 
 export type Application = { sparring: SparringApplication; tournaments: TournamentApplication }
 
-export type {
-  HydratedMatchParticipants,
-  MatchListEntry,
-  MatchListPage,
-  MatchReadFacts,
-  ReadMatchResult,
-  ReadMatchProtocolResult,
-} from './sparring/contract'
+export type { HydratedMatchParticipants, MatchListEntry, MatchListPage } from './sparring/contract'
+
+export type { MatchReadFacts, ReadMatchResult, ReadMatchProtocolResult } from './match/contract'
 
 export { DisplayName } from './player/contract'
 

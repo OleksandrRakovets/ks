@@ -34,16 +34,6 @@ export const GameConfiguration = v.pipe(
 
 export type GameConfiguration = v.InferOutput<typeof GameConfiguration>
 
-export const MatchSeatAssignment = v.pipe(
-  v.object({
-    seat: Seat,
-    playerRef: PlayerRef,
-  }),
-  v.readonly(),
-)
-
-export type MatchSeatAssignment = v.InferOutput<typeof MatchSeatAssignment>
-
 export const HydratedMatchParticipant = v.pipe(
   v.object({
     playerRef: PlayerRef,

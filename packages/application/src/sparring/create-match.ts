@@ -1,4 +1,3 @@
-import type { CreateMatchRequest } from '@ks/competition'
 import type { MatchCreationDefinition } from '@ks/competition/definitions'
 import type { TournamentId } from '@ks/core'
 import * as v from 'valibot'
@@ -42,14 +41,8 @@ export async function initializeMatch(
     deps.players.ensureGuestRef(b),
   ])
 
-  const participants: CreateMatchRequest['participants'] = [
-    { seat: 'A', playerRef: seatAPlayerRef },
-    { seat: 'B', playerRef: seatBPlayerRef },
-  ]
-
   const request: MatchRoomInitializationInput = {
     ...requestInput,
-    participants,
     matchId,
     controlSecret,
     createdAt,
@@ -62,9 +55,9 @@ export async function initializeMatch(
     participantRefs: { A: seatAPlayerRef, B: seatBPlayerRef },
     createdAt,
   })
-  const result = await deps.matchRoomClient(matchId).initialize(request)
 
-  if (result._tag === 'initialization-conflict') return { ok: false, reason: 'initialization-conflict' }
+  if ((await deps.lifecycle.createRoom(request)) === 'conflict')
+    return { ok: false, reason: 'initialization-conflict' }
   await deps.matches.activate(matchId)
 
   return { ok: true, matchId }

@@ -3,8 +3,8 @@ import { describe, expect, test } from 'bun:test'
 import type { MatchState } from '@ks/competition'
 import { FixedClock } from '@ks/core'
 
-import { presentFinishedMatch, projectMatchFacts } from './projections'
-import { createdAt, participants, state, transfer } from './sparring.fixtures'
+import { presentFinishedMatch, projectMatchFacts } from './match-projection'
+import { createdAt, participants, state, transfer } from './match.fixtures'
 
 const clock = new FixedClock(new Date(createdAt), 'Europe/Kyiv')
 
@@ -12,7 +12,7 @@ const endedAt = clock.instantPresentation(transfer.endedAt)
 
 const now = clock.nowPresentation()
 
-describe('sparring Match projections', () => {
+describe('Match projections', () => {
   test('selects the indexed awarded frame and preserves Owed Balls', () => {
     const current: MatchState = {
       ...state,

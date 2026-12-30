@@ -5,7 +5,9 @@ import type { TournamentLive } from '@ks/tournament-live'
 
 import { createApplicationDatabaseClient } from './d1/client'
 import type { Application } from './index'
+import { createMatchLifecycle } from './match/match-lifecycle'
 import type { MatchRoomNamespace } from './match/match-room'
+import { MatchArchiveStorage } from './match/storage/archive-storage'
 import { PlayerStorage } from './player/storage/player-storage'
 import { createSparringApplication } from './sparring/sparring-application'
 import type { SparringDependencies } from './sparring/sparring-application'
@@ -42,14 +44,20 @@ export function createApplication(
     schedule(announce(tournamentId, revision)),
   )
 
+  const archives = new MatchArchiveStorage(db)
+
   const deps: SparringDependencies = {
     ...tournamentHooks(storage, clock),
     clock,
     newMatchId,
     newControlSecret,
     players: new PlayerStorage(db, clock),
-    matches: new SparringMatchStorage(db),
-    matchRoomClient: (matchId) => bindings.MATCH_ROOM.getByName(matchId),
+    matches: new SparringMatchStorage(db, archives),
+    lifecycle: createMatchLifecycle({
+      clock,
+      archives,
+      matchRoomClient: (matchId) => bindings.MATCH_ROOM.getByName(matchId),
+    }),
   }
 
   return { sparring: createSparringApplication(deps), tournaments: createTournamentApplication(storage, deps) }

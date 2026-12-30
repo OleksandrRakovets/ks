@@ -23,8 +23,7 @@ import * as v from 'valibot'
 
 import { splitGuestDisplayName } from '../player/participant'
 import { initializeMatch } from '../sparring/create-match'
-import { discardMatch } from '../sparring/discard-match'
-import type { SparringDependencies } from '../sparring/sparring-application'
+import { sparringCatalog, type SparringDependencies } from '../sparring/sparring-application'
 import {
   AddTournamentParticipantInput,
   beforePlay,
@@ -455,7 +454,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         if (linked) return result
       } catch (error) {
         try {
-          await discardMatch(deps, result.matchId, tournament.gameKey)
+          await deps.lifecycle.discard(sparringCatalog(deps), result.matchId, tournament.gameKey)
         } catch (cleanupError) {
           console.error({ event: 'tournament.cleanup-failed', matchId: result.matchId, cleanupError })
         }
@@ -463,7 +462,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         throw error
       }
 
-      await discardMatch(deps, result.matchId, tournament.gameKey)
+      await deps.lifecycle.discard(sparringCatalog(deps), result.matchId, tournament.gameKey)
 
       return fail('slot-changed')
     },
@@ -559,7 +558,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
 
       if (!decision.ok) return decision
 
-      return discardMatch(deps, liveMatchId, tournament.gameKey)
+      return deps.lifecycle.discard(sparringCatalog(deps), liveMatchId, tournament.gameKey)
     },
 
     /** Saves the current score of a playing slot; only `finishSlot` turns it into a result. */
@@ -648,7 +647,12 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         // The guarded result write replaces the usual discard hook, which clears the start time.
         const withoutReset = { ...deps }
         delete withoutReset.onMatchDiscarded
-        const discarded = await discardMatch(withoutReset, liveMatchId, tournament.gameKey)
+
+        const discarded = await deps.lifecycle.discard(
+          sparringCatalog(withoutReset),
+          liveMatchId,
+          tournament.gameKey,
+        )
 
         if (!discarded.ok) return fail('slot-changed')
 
@@ -787,7 +791,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
     await Promise.all(
       snapshot.matches.map(async (row) => {
         if (row.liveMatchId === null || row.resultSource) return
-        const room = await deps.matchRoomClient(row.liveMatchId).getScore()
+        const room = await deps.lifecycle.readScore(row.liveMatchId)
 
         if (room._tag !== 'discarded')
           scores.set(row.liveMatchId, { score: room.score, latestSeq: room.latestSeq })

@@ -1,6 +1,6 @@
-import { MatchScoreProjection, type MatchState, type ProtocolEntries } from '@ks/competition'
+import { MatchScoreProjection } from '@ks/competition'
 import { MatchId, NonNegativeInteger, PlayerRef, UnixEpochMilliseconds } from '@ks/core'
-import { GameKey, type GameResult } from '@ks/gameplay/definitions'
+import { GameKey } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
 import {
@@ -32,17 +32,6 @@ export type MatchRecord = MatchCreationRecord &
 
 export type MatchListRecord = MatchRecord &
   Readonly<{ participants: Readonly<{ A: ParticipantRecord; B: ParticipantRecord }> }>
-
-type ArchiveStateRecord = Readonly<{
-  sourceLatestSeq: number
-  state: Extract<MatchState, { status: 'finished' }>
-  gameResult: GameResult | null
-}>
-
-export type FinishedMatchArchiveRecord = ArchiveStateRecord & Readonly<{ entries?: never }>
-
-export type ProtocolArchiveRecord = ArchiveStateRecord &
-  Readonly<{ protocolVersion: number; entries: ProtocolEntries }>
 
 const MatchRowIdentity = {
   matchId: MatchId,

@@ -189,15 +189,17 @@ describe('sparring lists and score polling', () => {
       matches: {
         findMatch: async () => record,
         listMatches: async () => [record],
-        findFinishedArchive: async () => ({ sourceLatestSeq: 1, state: finalState, gameResult: null }),
-        findProtocolArchive: async () => ({
+        listFinished: async () => [record],
+      },
+      archives: {
+        findFinished: async () => ({ sourceLatestSeq: 1, state: finalState, gameResult: null }),
+        findProtocol: async () => ({
           sourceLatestSeq: 1,
           state: finalState,
           gameResult: null,
           entries: [],
           protocolVersion: 1,
         }),
-        listFinished: async () => [record],
       },
     })
 

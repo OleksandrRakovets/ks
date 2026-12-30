@@ -2,41 +2,41 @@ import type { MatchCommand, MatchId } from '@ks/core'
 import type { GameKey } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
-import type { MatchRoomClient } from '../match/match-room'
-import type { SubmitMatchCommandResult } from './contract'
-import type { SparringDependencies } from './sparring-application'
+import type { MatchCatalog, SubmitMatchCommandResult } from './contract'
+import type { MatchLifecycleDependencies } from './match-lifecycle'
+import type { MatchRoomClient } from './match-room'
 
 export async function submitMatchCommand(
-  deps: SparringDependencies,
+  deps: MatchLifecycleDependencies,
+  catalog: MatchCatalog,
   matchId: MatchId,
   command: MatchCommand,
   expectedGameKey: GameKey,
 ): Promise<SubmitMatchCommandResult> {
-  const record = await deps.matches.findMatch(matchId)
+  const entry = await catalog.find(matchId)
 
-  if (!record || record.gameKey !== expectedGameKey || record.status === 'discarded')
+  if (!entry || entry.gameKey !== expectedGameKey || entry.status === 'discarded')
     return { ok: false, reason: 'unknown-match' }
 
-  if (record.status === 'finished') return { ok: false, reason: 'match-finished' }
+  if (entry.status === 'finished') return { ok: false, reason: 'match-finished' }
 
-  if (record.status !== 'active') return { ok: false, reason: 'unknown-match' }
+  if (entry.status !== 'active') return { ok: false, reason: 'unknown-match' }
   const result = await callRoom(deps, matchId, (room) => room.submitCommand(command))
 
   if (result._tag === 'discarded') {
-    await deps.onMatchDiscarded?.(matchId)
-    await deps.matches.markDiscarded(matchId, result.endedAt)
+    await catalog.discard(matchId, result.endedAt)
 
     return { ok: false, reason: 'unknown-match' }
   }
 
   if (result._tag === 'accepted' && result.endsMatch) {
-    await archiveAndMarkFinished(deps, matchId)
+    await archiveAndFinish(deps, catalog, matchId)
 
     return { ok: true, outcome: { _tag: 'accepted', acceptedSeq: result.acceptedSeq } }
   }
 
   if (result._tag === 'finalizing') {
-    await archiveAndMarkFinished(deps, matchId)
+    await archiveAndFinish(deps, catalog, matchId)
 
     return { ok: false, reason: 'match-locked' }
   }
@@ -61,7 +61,7 @@ const ROOM_BACKOFF_BASE_MS = 50
  * attempt uses a fresh stub, because a failed stub stays broken.
  */
 async function callRoom<T>(
-  deps: SparringDependencies,
+  deps: MatchLifecycleDependencies,
   matchId: MatchId,
   call: (room: MatchRoomClient) => Promise<T>,
 ): Promise<T> {
@@ -96,18 +96,17 @@ const RoomFailureFlags = v.object({
   remote: v.optional(v.boolean()),
 })
 
-async function archiveAndMarkFinished(deps: SparringDependencies, matchId: MatchId): Promise<void> {
+async function archiveAndFinish(
+  deps: MatchLifecycleDependencies,
+  catalog: MatchCatalog,
+  matchId: MatchId,
+): Promise<void> {
   let stage = 'prepare-archive'
 
   try {
     const transfer = await callRoom(deps, matchId, (room) => room.prepareArchive())
-    stage = 'archive-in-d1'
-    await deps.matches.archiveFinished(transfer)
-    // Keep the catalog retryable until the bracket has accepted the result.
-    stage = 'sync-tournament'
-    await deps.onMatchFinished?.(matchId, transfer.finalState, transfer.endedAt)
-    stage = 'mark-d1-finished'
-    await deps.matches.markFinished(transfer)
+    stage = 'finish-in-d1'
+    await catalog.finish(transfer)
   } catch (error) {
     console.error({ event: 'match-archive.failed', matchId, stage, error })
     throw error

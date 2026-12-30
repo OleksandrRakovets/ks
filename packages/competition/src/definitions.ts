@@ -3,7 +3,6 @@ import {
   BySeatNumber,
   GameConfiguration,
   MatchId,
-  MatchSeatAssignment,
   MatchTargets,
   NonNegativeInteger,
   PositiveInteger,
@@ -43,22 +42,6 @@ export const MatchCreationDefinition = v.pipe(
 
 export type MatchCreationDefinition = v.InferOutput<typeof MatchCreationDefinition>
 
-export const CreateMatchRequest = v.pipe(
-  v.intersect([
-    MatchCreationDefinition,
-    v.object({
-      participants: v.pipe(v.tuple([MatchSeatAssignment, MatchSeatAssignment]), v.readonly()),
-    }),
-  ]),
-  v.check(
-    (value) => new Set(value.participants.map((participant) => participant.seat)).size === 2,
-    'Participants must include one A and one B seat',
-  ),
-  v.readonly(),
-)
-
-export type CreateMatchRequest = v.InferOutput<typeof CreateMatchRequest>
-
 export const MatchConfig = v.pipe(
   v.object({
     matchId: MatchId,
@@ -72,7 +55,7 @@ export const MatchConfig = v.pipe(
 
 export type MatchConfig = v.InferOutput<typeof MatchConfig>
 
-export function buildMatchConfig(matchId: MatchId, input: CreateMatchRequest): MatchConfig {
+export function buildMatchConfig(matchId: MatchId, input: MatchCreationDefinition): MatchConfig {
   const config = {
     matchId,
     gameKey: input.gameKey,
