@@ -595,7 +595,7 @@ async function setup(
   const store: Pick<TournamentStorage, keyof TournamentStorage> = {
     readHead: unused,
     create: async (record) => {
-      snapshot = { ...record, participants: [], slots: [] }
+      snapshot = { ...record, participants: [], slots: [], finalScores: new Map() }
     },
     find: async () => snapshot,
     publish: async (record) => {
@@ -643,16 +643,22 @@ async function setup(
         from: 'creating',
         to: { ...stored(matchId), status: 'active' },
       }),
-    finishMatch: async (before, finished, row, status, endedAt) =>
-      write(before, row, status, endedAt, {
+    finishMatch: async (before, finished, row, status, endedAt) => {
+      const finalScore = projectMatchScore(finished.finalState)
+
+      const saved = write(before, row, status, endedAt, {
         from: 'active',
-        to: {
-          ...stored(finished.matchId),
-          status: 'finished',
-          endedAt: finished.endedAt,
-          finalScore: projectMatchScore(finished.finalState),
-        },
-      }),
+        to: { ...stored(finished.matchId), status: 'finished', endedAt: finished.endedAt, finalScore },
+      })
+
+      if (saved)
+        snapshot = {
+          ...snapshot,
+          finalScores: new Map([...snapshot.finalScores, [finished.matchId, finalScore]]),
+        }
+
+      return saved
+    },
     discardMatch: async (before, matchId, row, status, endedAt) =>
       write(before, row, status, endedAt, { from: 'active', to: { ...stored(matchId), status: 'discarded' } }),
   }

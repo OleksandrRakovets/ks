@@ -93,10 +93,9 @@ function ScheduleRow({
   const t = useTranslator()
   const phase = slotPhase(slot)
   const pointsRace = isPointsRace(context.gameKey)
-  // A finished points race keeps only its 1:0 frame; only a manual result records the points. A
-  // forfeit shows its frames instead.
+  // A finished points race shows its points, captioned as such. A forfeit shows its frames instead.
   const pointsOnly = pointsRace && phase === 'completed' && !isForfeit(slot)
-  const points = pointsOnly ? (slot.manualFrames?.[0] ?? null) : null
+  const points = pointsOnly ? slot.points : null
   const scores = pointsOnly ? null : scoreFor(slot, phase, context.gameKey)
 
   return (

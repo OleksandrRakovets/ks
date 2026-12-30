@@ -318,8 +318,7 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
   const bye = slotPhase(slot) === 'bye'
   const won = bye || slot.winnerSide === mine
   const frames = slot.framesWonBySeat
-  // Only a manual result records a points race's points; a Live Match result keeps just the 1:0 frame.
-  const points = context.pointsRace ? (slot.manualFrames?.[0] ?? null) : null
+  const points = context.pointsRace ? slot.points : null
   const outcome = t(won ? keys.tournament.participant.won : keys.tournament.participant.lost)
 
   return (

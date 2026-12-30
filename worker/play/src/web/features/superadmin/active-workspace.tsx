@@ -28,7 +28,7 @@ import {
   RoundLabel,
   useConsoleAction,
 } from '@/features/superadmin/ui'
-import { placeLabel, slotPhase, type SlotPhase } from '@/features/tournament/presentation'
+import { isForfeit, placeLabel, slotPhase, type SlotPhase } from '@/features/tournament/presentation'
 import { tournamentMatchUrl } from '@/features/tournament/urls'
 
 type Filter = 'all' | 'ready' | 'live' | 'completed' | 'waiting'
@@ -116,11 +116,15 @@ function Pairing({
   names: ParticipantNames
   waitMsBySeat?: BySeatNumber
 }) {
+  // A completed points race shows its points, as the public views do; a forfeit keeps its frames.
+  const scores =
+    slotPhase(slot) === 'completed' && slot.points && !isForfeit(slot) ? slot.points : slot.framesWonBySeat
+
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5">
       {(['A', 'B'] as const).map((seat) => {
         const side = slot.sides[seat]
-        const score = slot.framesWonBySeat?.[seat]
+        const score = scores?.[seat]
         const frame = slotPhase(slot) === 'live' ? slot.liveScore?.activeFrame?.pointsBySeat[seat] : undefined
 
         return (
@@ -476,7 +480,8 @@ function SlotTableRow({
           {slot.resultSource === 'manual' ? (
             <span className="text-slate-500">
               вручну
-              {slot.manualFrames !== null && slot.manualFrames.length > 0
+              {/* A points race's one frame is the score beside the names. */}
+              {slot.points === null && slot.manualFrames !== null && slot.manualFrames.length > 0
                 ? ` · ${slot.manualFrames.map((f) => `${f.A}:${f.B}`).join(' · ')}`
                 : ''}
             </span>
