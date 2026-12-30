@@ -9,7 +9,7 @@ import { useTranslator } from '@/root'
 
 export function MatchProtocolPage<K extends GameKey>(props: { data: ProtocolPageData<K> }) {
   const t = useTranslator()
-  useProtocolLiveRevalidation(props.data.match)
+  useProtocolLiveRevalidation(props.data.match, props.data.links.live)
 
   const { match } = props.data
 
@@ -25,14 +25,14 @@ export function MatchProtocolPage<K extends GameKey>(props: { data: ProtocolPage
 
   if (props.data.page === 'result') {
     return (
-      <FinishedSurface active="protocol" data={props.data.match}>
+      <FinishedSurface active="protocol" data={props.data.match} links={props.data.links}>
         {content}
       </FinishedSurface>
     )
   }
 
   return (
-    <ActiveSurface active="protocol" layout="reading" data={props.data.match}>
+    <ActiveSurface active="protocol" layout="reading" data={props.data.match} links={props.data.links}>
       {content}
     </ActiveSurface>
   )

@@ -17,7 +17,7 @@ beforeEach(() => {
   browser = new LiveTestBrowser()
   matchId = newMatchId()
   reads = []
-  controller = new MatchLiveController(matchId, 'control', 4, () => {
+  controller = new MatchLiveController(matchId, `/api/sparring-match/${matchId}/live/`, 'control', 4, () => {
     const read = Promise.withResolvers<void>()
     reads.push(read)
 

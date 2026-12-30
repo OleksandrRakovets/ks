@@ -1,15 +1,18 @@
 import { MatchCommand, MatchId } from '@ks/core'
 import { type GameKey, registry } from '@ks/gameplay/definitions'
-import { keys } from '@ks/i18n'
+import { keys, type SupportedLocale } from '@ks/i18n'
 import { redirect } from 'react-router'
 import * as v from 'valibot'
 
 import type {
   ControlActionData,
+  FinishedMatchData,
   MatchPageData,
   MatchPageDecision,
+  MatchPageLinks,
   ProtocolPageData,
 } from '@/features/sparring/match/types'
+import { matchProtocolUrl, matchSetupUrl, matchUrl } from '@/features/sparring/urls'
 import { localeFromContext, localizedPath } from '@/i18n'
 import type { AppLoadContext } from '@/server/context.server'
 import { requireApplication } from '@/server/context.server'
@@ -41,10 +44,10 @@ export async function loadMatchPage<K extends GameKey>(
     }
   }
 
-  return decideMatchPage({
-    ...result,
-    gameTitle: registry[expectedGameKey].meta.title[locale],
-  })
+  return decideMatchPage(
+    { ...result, gameTitle: registry[expectedGameKey].meta.title[locale] },
+    sparringLinks(matchId, expectedGameKey, locale, result.lifecycle === 'finished' ? result : null),
+  )
 }
 
 export async function loadMatchProtocolPage<K extends GameKey>(
@@ -53,7 +56,10 @@ export async function loadMatchProtocolPage<K extends GameKey>(
 ): Promise<ProtocolPageData<K>> {
   const protocol = await loadMatchProtocol(args, expectedGameKey)
 
-  return decideMatchPage(protocol)
+  return decideMatchPage(
+    protocol,
+    sparringLinks(protocol.matchId, expectedGameKey, localeFromContext(args.context), null),
+  )
 }
 
 /** Match page action: a single `intent=discard` field selects discard; otherwise the form carries one Command. */
@@ -174,9 +180,48 @@ async function loadMatchProtocol<K extends GameKey>(args: RouteArgs, expectedGam
 
 function decideMatchPage<Data extends { lifecycle: 'active' | 'finished' }>(
   match: Data,
+  links: MatchPageLinks,
 ): MatchPageDecision<Data> {
   // SAFETY: lifecycle is the checked discriminant used by both Extract branches.
   return match.lifecycle === 'finished'
-    ? { page: 'result', match: match as Extract<Data, { lifecycle: 'finished' }> }
-    : { page: 'control', match: match as Extract<Data, { lifecycle: 'active' }> }
+    ? { page: 'result', match: match as Extract<Data, { lifecycle: 'finished' }>, links }
+    : { page: 'control', match: match as Extract<Data, { lifecycle: 'active' }>, links }
+}
+
+/**
+ * A sparring Match page's links. Operators always exit to the live list, wherever they entered the
+ * match from; a finished Match page offers a rematch, except for a long pyramid without its rollover.
+ */
+function sparringLinks(
+  matchId: MatchId,
+  gameKey: GameKey,
+  locale: SupportedLocale,
+  finished: Pick<FinishedMatchData, 'participants' | 'targets' | 'gameConfiguration'> | null,
+): MatchPageLinks {
+  return {
+    match: matchUrl(gameKey, matchId, locale),
+    protocol: matchProtocolUrl(gameKey, matchId, locale),
+    live: `/api/sparring-match/${matchId}/live/`,
+    exit: localizedPath('/sparring/matches/', locale),
+    rematch: finished === null ? null : rematchUrl(gameKey, locale, finished),
+  }
+}
+
+function rematchUrl(
+  gameKey: GameKey,
+  locale: SupportedLocale,
+  {
+    participants,
+    targets,
+    gameConfiguration,
+  }: Pick<FinishedMatchData, 'participants' | 'targets' | 'gameConfiguration'>,
+): string | null {
+  if (gameKey === 'free-pyramid-long' && gameConfiguration?.rackRollover === undefined) return null
+  const rematch = { playerNames: { A: participants.A.displayName, B: participants.B.displayName }, targets }
+
+  return matchSetupUrl(
+    gameKey,
+    locale,
+    gameConfiguration === undefined ? rematch : { ...rematch, gameConfiguration },
+  )
 }

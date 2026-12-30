@@ -42,6 +42,8 @@ export type SparringMatchLiveSubscription = {
  */
 export function subscribeSparringMatchLive(args: {
   matchId: MatchId
+  /** The live socket path from the page's links, without its query. */
+  livePath: string
   pageKind: 'control' | 'protocol'
   currentLatestSeq: () => number
   onUpdate(update: MatchStreamUpdate): void
@@ -91,7 +93,7 @@ export function subscribeSparringMatchLive(args: {
     const webSocketScheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
 
     const url = new URL(
-      `/api/sparring-match/${args.matchId}/live/?contract=1&view=${args.pageKind}`,
+      `${args.livePath}?contract=1&view=${args.pageKind}`,
       `${webSocketScheme}//${window.location.host}`,
     )
 
