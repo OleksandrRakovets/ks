@@ -28,15 +28,15 @@ export function sideName(side: SlotSide, names: ParticipantNames): string {
 
 /**
  * Starts a slot with a Live Match, or for console scoring only. Blank race and point fields keep the
- * round defaults; single-frame games such as long pyramid always race to 1.
+ * round defaults; points races such as long pyramid always race to 1.
  */
 export function StartSlotForm({
   slot,
-  singleFrame,
+  pointsRace,
   onDone,
 }: {
   slot: OrganizerSlot
-  singleFrame: boolean
+  pointsRace: boolean
   onDone: () => void
 }) {
   const { fetcher, error, busy } = useConsoleAction()
@@ -118,7 +118,7 @@ export function StartSlotForm({
         <div className="mt-2 grid grid-cols-3 gap-3">
           <label className="flex flex-col gap-1">
             <span>До перемог</span>
-            {singleFrame ? (
+            {pointsRace ? (
               <input type="number" value={1} disabled aria-readonly className={inputClass} />
             ) : (
               <input

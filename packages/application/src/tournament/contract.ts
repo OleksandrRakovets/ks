@@ -10,7 +10,7 @@ import {
   type TournamentId,
   UnixEpochMilliseconds,
 } from '@ks/core'
-import { GameKey } from '@ks/gameplay/definitions'
+import { GameKey, isPointsRace } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
 import type { projectTournament } from './projections'
@@ -147,10 +147,10 @@ export const CreateTournamentInput = v.pipe(
   }),
   v.check(
     (input) =>
-      input.gameKey !== 'free-pyramid-long' ||
-      (input.gameConfiguration?.rackRollover !== undefined &&
-        (input.defaultMatchTargetFrames ?? 1) === 1 &&
-        Object.values(input.roundTargets ?? {}).every((targetFrames) => targetFrames === 1)),
+      (input.gameKey !== 'free-pyramid-long' || input.gameConfiguration?.rackRollover !== undefined) &&
+      (!isPointsRace(input.gameKey) ||
+        ((input.defaultMatchTargetFrames ?? 1) === 1 &&
+          Object.values(input.roundTargets ?? {}).every((targetFrames) => targetFrames === 1))),
   ),
   v.readonly(),
 )

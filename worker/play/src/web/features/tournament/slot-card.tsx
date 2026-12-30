@@ -1,6 +1,6 @@
 import type { PublicDrawnView } from '@ks/application'
 import type { Seat, TournamentParticipantId } from '@ks/core'
-import type { GameKey } from '@ks/gameplay/definitions'
+import { type GameKey, isPointsRace } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
@@ -196,7 +196,7 @@ function Route({
   )
 }
 
-/** A manual result's per-frame scores, folded; long pyramid's one frame is in points. */
+/** A manual result's per-frame scores, folded; a points race's one frame is in points. */
 export function ManualFrames({ slot, gameKey }: { slot: TournamentSlot; gameKey: GameKey }) {
   const t = useTranslator()
 
@@ -208,7 +208,7 @@ export function ManualFrames({ slot, gameKey }: { slot: TournamentSlot; gameKey:
         <span className="transition-transform group-open:rotate-90" aria-hidden>
           ›
         </span>
-        {t(gameKey === 'free-pyramid-long' ? keys.tournament.pointDetails : keys.tournament.frameDetails)}
+        {t(isPointsRace(gameKey) ? keys.tournament.pointDetails : keys.tournament.frameDetails)}
       </summary>
       <p className="text-foreground tabular-nums">
         {slot.manualFrames.map((frame) => `${frame.A}:${frame.B}`).join(' · ')}

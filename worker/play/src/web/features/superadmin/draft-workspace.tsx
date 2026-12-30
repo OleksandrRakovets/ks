@@ -4,6 +4,7 @@ import {
   listBracketTemplates,
   type TournamentView,
 } from '@ks/application'
+import { isPointsRace } from '@ks/gameplay/definitions'
 import { useEffect, useRef, useState } from 'react'
 
 import { ParticipantsTable, RoundTargetsForm } from '@/features/superadmin/shared-panels'
@@ -78,7 +79,7 @@ function SettingsPanel({ tournament }: { tournament: TournamentView }) {
           Зберегти
         </Button>
       </fetcher.Form>
-      {tournament.gameKey !== 'free-pyramid-long' ? <RoundTargetsForm tournament={tournament} /> : null}
+      {!isPointsRace(tournament.gameKey) ? <RoundTargetsForm tournament={tournament} /> : null}
     </Panel>
   )
 }

@@ -1,5 +1,6 @@
 import type { PublicDrawnView, PublicRegistrationView, PublicTournamentView } from '@ks/application'
 import { opponentOf, type Seat, type TournamentParticipantId } from '@ks/core'
+import { isPointsRace } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
@@ -97,7 +98,7 @@ function DrawnParticipant({
     participantId,
     base,
     gameKey: tournament.gameKey,
-    longPyramid: tournament.gameKey === 'free-pyramid-long',
+    pointsRace: isPointsRace(tournament.gameKey),
   }
 
   const details = [
@@ -195,8 +196,8 @@ type Context = Readonly<{
   participantId: TournamentParticipantId
   base: string
   gameKey: PublicTournamentView['gameKey']
-  /** Long pyramid is one frame scored in points, so its scores read as points, not frames. */
-  longPyramid: boolean
+  /** A points race is scored in points, so its scores read as points, not frames. */
+  pointsRace: boolean
 }>
 
 /** The match being played now, or the next one with everyone who can still become the opponent. */
@@ -232,7 +233,7 @@ function Current({ slot, seat, context }: { slot: TournamentSlot; seat: Seat; co
         <p className="flex items-baseline gap-3 tabular-nums">
           <span className="text-muted-foreground">
             {t(
-              context.longPyramid && !isForfeit(slot)
+              context.pointsRace && !isForfeit(slot)
                 ? keys.tournament.pointDetails
                 : keys.tournament.frameDetails,
             )}
@@ -313,8 +314,8 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
   const bye = slotPhase(slot) === 'bye'
   const won = bye || slot.winnerSide === mine
   const frames = slot.framesWonBySeat
-  // Only a manual result records long pyramid points; a Live Match result keeps just the 1:0 frame.
-  const points = context.longPyramid ? (slot.manualFrames?.[0] ?? null) : null
+  // Only a manual result records a points race's points; a Live Match result keeps just the 1:0 frame.
+  const points = context.pointsRace ? (slot.manualFrames?.[0] ?? null) : null
   const outcome = t(won ? keys.tournament.participant.won : keys.tournament.participant.lost)
 
   return (
@@ -331,7 +332,7 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
         <span className={cn('font-semibold tabular-nums', won ? 'text-primary' : 'text-muted-foreground')}>
           {bye ? (
             t(keys.tournament.participant.walkover)
-          ) : context.longPyramid && !isForfeit(slot) ? (
+          ) : context.pointsRace && !isForfeit(slot) ? (
             points ? (
               <>
                 <span className="font-normal text-muted-foreground">{t(keys.tournament.pointDetails)}</span>{' '}
@@ -349,9 +350,9 @@ function Played({ slot, context }: { slot: TournamentSlot; context: Context }) {
           )}
         </span>
       </div>
-      {/* Long pyramid's one frame of points is the score above. */}
+      {/* A points race's one frame of points is the score above. */}
       {slot.resultSource === 'manual' &&
-      !context.longPyramid &&
+      !context.pointsRace &&
       slot.manualFrames !== null &&
       slot.manualFrames.length > 0 ? (
         <p className="text-muted-foreground tabular-nums">
@@ -487,7 +488,7 @@ function SourceState({ side, context }: { side: Extract<SlotSide, { kind: 'pendi
 
   return (
     <p className="text-muted-foreground tabular-nums">
-      {context.longPyramid && !isForfeit(source)
+      {context.pointsRace && !isForfeit(source)
         ? table === null
           ? t(keys.tournament.participant.sourcePoints, score)
           : t(keys.tournament.participant.sourcePointsAt, { ...score, table })

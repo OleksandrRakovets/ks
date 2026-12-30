@@ -35,6 +35,7 @@ export const registry = {
       },
       defaultFrameTargetPointsBySeat: { A: 9, B: 9 },
       maxFrameTargetPoints: 14,
+      matchRace: 'frames',
     },
     commandSchema: StrilaCommand,
     presentationSchema: StrilaGamePresentation,
@@ -52,6 +53,7 @@ export const registry = {
       },
       defaultFrameTargetPointsBySeat: { A: 8, B: 8 },
       maxFrameTargetPoints: 15,
+      matchRace: 'frames',
     },
     commandSchema: PyramidCommand,
     presentationSchema: FreePyramidGamePresentation,
@@ -69,6 +71,7 @@ export const registry = {
       },
       defaultFrameTargetPointsBySeat: { A: 30, B: 30 },
       maxFrameTargetPoints: 101,
+      matchRace: 'points',
     },
     commandSchema: LongFreePyramidCommand,
     presentationSchema: LongFreePyramidGamePresentation,
@@ -86,6 +89,7 @@ export const registry = {
       },
       defaultFrameTargetPointsBySeat: { A: 8, B: 8 },
       maxFrameTargetPoints: 15,
+      matchRace: 'frames',
     },
     commandSchema: PyramidCommand,
     presentationSchema: CombinedPyramidGamePresentation,
@@ -103,6 +107,7 @@ export const registry = {
       },
       defaultFrameTargetPointsBySeat: { A: 8, B: 8 },
       maxFrameTargetPoints: 15,
+      matchRace: 'frames',
     },
     commandSchema: PyramidCommand,
     presentationSchema: CombinedPyramidOldGamePresentation,
@@ -162,4 +167,9 @@ export type GameCommandFor<K extends GameKey> = v.InferOutput<(typeof registry)[
 
 export function isGameKey(value: string): value is GameKey {
   return v.is(GameKey, value)
+}
+
+/** Whether the game's Matches are points races, as the registry declares. */
+export function isPointsRace(gameKey: GameKey): boolean {
+  return registry[gameKey].meta.matchRace === 'points'
 }

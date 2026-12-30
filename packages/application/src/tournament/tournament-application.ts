@@ -17,7 +17,7 @@ import {
   type TournamentParticipantId,
   type UnixEpochMilliseconds,
 } from '@ks/core'
-import { registry } from '@ks/gameplay/definitions'
+import { isPointsRace, registry } from '@ks/gameplay/definitions'
 import type { SupportedLocale } from '@ks/i18n'
 import * as v from 'valibot'
 
@@ -267,7 +267,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         roundTargets: rounds(
           bracketFormat,
           roundTargets,
-          defaultMatchTargetFrames ?? (gameKey === 'free-pyramid-long' ? 1 : 3),
+          defaultMatchTargetFrames ?? (isPointsRace(gameKey) ? 1 : 3),
         ),
       })
 
@@ -300,7 +300,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
         return fail('participants-present')
       const bracketFormat = settings.bracketFormat ?? tournament.bracketFormat
       const gameConfiguration = settings.gameConfiguration ?? tournament.gameConfiguration
-      const isLongPyramid = tournament.gameKey === 'free-pyramid-long'
+      const pointsRace = isPointsRace(tournament.gameKey)
 
       if (settings.roundTargets) {
         const decision = decideTournamentCommand(evaluateTournament(tournament), {
@@ -312,9 +312,8 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       }
 
       if (
-        isLongPyramid &&
-        (!gameConfiguration?.rackRollover ||
-          Object.values(settings.roundTargets ?? {}).some((targetFrames) => targetFrames !== 1))
+        (tournament.gameKey === 'free-pyramid-long' && !gameConfiguration?.rackRollover) ||
+        (pointsRace && Object.values(settings.roundTargets ?? {}).some((targetFrames) => targetFrames !== 1))
       )
         return invalid
 
@@ -332,7 +331,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
           roundTargets: rounds(
             bracketFormat,
             { ...tournament.roundTargets, ...settings.roundTargets },
-            isLongPyramid ? 1 : 3,
+            pointsRace ? 1 : 3,
           ),
         },
         resized,
@@ -487,7 +486,7 @@ export function createTournamentApplication(store: Storage, deps: SparringDepend
       if (!parsed.success) return invalid
       const { tableLabel, matchTargetFrames } = parsed.output
 
-      if (tournament.gameKey === 'free-pyramid-long' && (matchTargetFrames ?? 1) !== 1) return invalid
+      if (isPointsRace(tournament.gameKey) && (matchTargetFrames ?? 1) !== 1) return invalid
       const now = clock.nowMs()
 
       const saved = await store.saveSlot(tournament, {

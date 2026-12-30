@@ -43,6 +43,11 @@ export type GameMeta = {
   readonly defaultFrameTargetPointsBySeat: BySeatNumber
   /** Setup input limit only; not a gameplay rule or server-side validation constraint. */
   readonly maxFrameTargetPoints: number
+  /**
+   * What decides a Match: frame wins, or a point target in one Frame scored across Racks. A points race
+   * fixes the Match target at one Frame.
+   */
+  readonly matchRace: 'frames' | 'points'
 }
 
 export const GameControl = v.pipe(v.object({ ...Control.entries, source: v.literal('game') }), v.readonly())

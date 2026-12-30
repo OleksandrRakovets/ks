@@ -1,9 +1,8 @@
-import type { GameKey } from '@ks/gameplay/definitions'
+import { type GameKey, isPointsRace } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 
 import { useProtocolLiveRevalidation } from '@/features/sparring/match/live'
 import { ProtocolPanel } from '@/features/sparring/match/protocol/protocol-panel'
-import { gameShowsFrames } from '@/features/sparring/match/shell/presentation'
 import { ActiveSurface, FinishedSurface } from '@/features/sparring/match/shell/surfaces'
 import type { ProtocolPageData } from '@/features/sparring/match/types'
 import { useTranslator } from '@/root'
@@ -18,7 +17,7 @@ export function MatchProtocolPage<K extends GameKey>(props: { data: ProtocolPage
     <ProtocolPanel
       rows={match.protocolRows}
       names={{ A: match.participants.A.displayName, B: match.participants.B.displayName }}
-      showsFrames={gameShowsFrames(match.gameKey)}
+      showsFrames={!isPointsRace(match.gameKey)}
       emptyLabel={t(keys.match.sparring.protocolEmpty)}
       newestFirst={props.data.page !== 'result'}
     />

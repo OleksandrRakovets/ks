@@ -1,4 +1,5 @@
 import type { Seat } from '@ks/core'
+import { isPointsRace } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 import { Link } from 'react-router'
 
@@ -91,10 +92,10 @@ function ScheduleRow({
 }) {
   const t = useTranslator()
   const phase = slotPhase(slot)
-  const longPyramid = context.gameKey === 'free-pyramid-long'
-  // A finished long pyramid keeps only its 1:0 frame; only a manual result records the points. A
+  const pointsRace = isPointsRace(context.gameKey)
+  // A finished points race keeps only its 1:0 frame; only a manual result records the points. A
   // forfeit shows its frames instead.
-  const pointsOnly = longPyramid && phase === 'completed' && !isForfeit(slot)
+  const pointsOnly = pointsRace && phase === 'completed' && !isForfeit(slot)
   const points = pointsOnly ? (slot.manualFrames?.[0] ?? null) : null
   const scores = pointsOnly ? null : scoreFor(slot, phase, context.gameKey)
 
@@ -135,8 +136,8 @@ function ScheduleRow({
         </span>
         <Side slot={slot} seat="B" phase={phase} slots={slots} context={context} />
       </div>
-      {/* Long pyramid's one frame of points is the score above. */}
-      {longPyramid ? null : <ManualFrames slot={slot} gameKey={context.gameKey} />}
+      {/* A points race's one frame of points is the score above. */}
+      {pointsRace ? null : <ManualFrames slot={slot} gameKey={context.gameKey} />}
     </li>
   )
 }

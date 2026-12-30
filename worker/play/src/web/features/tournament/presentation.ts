@@ -1,6 +1,6 @@
 import type { PublicDrawnView, PublicTournamentView } from '@ks/application'
 import type { Seat, TournamentParticipantId } from '@ks/core'
-import type { GameKey } from '@ks/gameplay/definitions'
+import { type GameKey, isPointsRace } from '@ks/gameplay/definitions'
 import { keys } from '@ks/i18n'
 
 import { presentMatchCard } from '@/features/sparring/matches/match-card-presentation'
@@ -39,9 +39,9 @@ export function scoreFor(
     return { score: card.score, frame: card.activeFrameScore }
   }
 
-  // While live without a Live Match score, this is the score the console saved. Long pyramid shows its
-  // one frame's points then, unless a side forfeited.
-  if (phase === 'live' && gameKey === 'free-pyramid-long' && !isForfeit(slot)) {
+  // While live without a Live Match score, this is the score the console saved. A points race
+  // shows its one frame's points then, unless a side forfeited.
+  if (phase === 'live' && isPointsRace(gameKey) && !isForfeit(slot)) {
     const points = slot.manualFrames?.[0]
 
     return points ? { score: points, frame: null } : null
@@ -52,7 +52,7 @@ export function scoreFor(
     : null
 }
 
-/** A side forfeited: its -1 is a frame score, even in long pyramid, and never reads as points. */
+/** A side forfeited: its -1 is a frame score, even in a points race, and never reads as points. */
 export function isForfeit({ framesWonBySeat }: Pick<TournamentSlot, 'framesWonBySeat'>) {
   return framesWonBySeat?.A === -1 || framesWonBySeat?.B === -1
 }

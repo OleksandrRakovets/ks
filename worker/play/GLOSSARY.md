@@ -7,6 +7,9 @@ Play records and presents cue-sports matches. Its current match mode is optimize
 **Match**:
 A contest whose winner is the first player to win the target number of frames.
 
+**Points Race**:
+A game whose Match is one Frame won by reaching a point target, scored across Racks, such as long Free Pyramid. A Match raced to one Frame is still a frame race. In code, `matchRace: 'points'`.
+
 **Active Match**:
 A Match that may accept Commands. Its authoritative history and current state remain in MatchRoom storage.
 _Avoid_: Live Match

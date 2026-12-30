@@ -1,5 +1,6 @@
 import type { MatchListEntry } from '@ks/application'
 import type { BySeatNumber } from '@ks/core'
+import { isPointsRace } from '@ks/gameplay/definitions'
 
 export type MatchCardPresentation = {
   readonly score: BySeatNumber
@@ -12,15 +13,15 @@ export type MatchCardPresentation = {
 }
 
 /**
- * Long pyramid is one Frame to a point target, so its card shows points against per-player targets.
- * Every other game races to Frame wins, whatever the number of Frames.
+ * A points race plays one Frame to a point target, so its card shows points against per-player
+ * targets. Every other game races to Frame wins, whatever the number of Frames.
  */
 export function presentMatchCard(
   match: Pick<MatchListEntry, 'gameKey' | 'status' | 'score' | 'hasCustomFrameTarget'>,
 ): MatchCardPresentation {
   const { score } = match
 
-  if (match.gameKey === 'free-pyramid-long')
+  if (isPointsRace(match.gameKey))
     return {
       score: score.singleFramePointsBySeat ?? { A: 0, B: 0 },
       activeFrameScore: null,
