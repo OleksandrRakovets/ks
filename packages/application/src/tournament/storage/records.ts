@@ -10,7 +10,7 @@ import {
   TournamentParticipantId,
   UnixEpochMilliseconds,
 } from '@ks/core'
-import { GameKey } from '@ks/gameplay/definitions'
+import { GameKey, isPointsRace } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
 import type { tournamentMatches, tournamentParticipants, tournaments } from '../../d1/schema'
@@ -67,8 +67,9 @@ export const TournamentRecord = v.pipe(
       beforePlay(tournament.status) === (tournament.startedAt === null) &&
       (tournament.status === 'finished') === (tournament.endedAt !== null) &&
       (tournament.gameKey !== 'free-pyramid-long' ||
-        (tournament.gameConfiguration?.rackRollover !== undefined &&
-          Object.values(tournament.roundTargets).every((targetFrames) => targetFrames === 1))),
+        tournament.gameConfiguration?.rackRollover !== undefined) &&
+      (!isPointsRace(tournament.gameKey) ||
+        Object.values(tournament.roundTargets).every((targetFrames) => targetFrames === 1)),
   ),
   v.readonly(),
 )

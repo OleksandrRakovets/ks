@@ -9,7 +9,7 @@ import {
   PositiveInteger,
   Seat,
 } from '@ks/core'
-import { GameKey } from '@ks/gameplay/definitions'
+import { GameKey, isPointsRace } from '@ks/gameplay/definitions'
 import * as v from 'valibot'
 
 export * from './tournament/contracts'
@@ -35,8 +35,8 @@ export const MatchCreationDefinition = v.pipe(
     'Long free pyramid requires rack rollover configuration',
   ),
   v.check(
-    (value) => value.gameKey !== 'free-pyramid-long' || value.targets.matchTargetFrames === 1,
-    'Long free pyramid requires a single frame',
+    (value) => !isPointsRace(value.gameKey) || value.targets.matchTargetFrames === 1,
+    'Points races require a single frame',
   ),
   v.readonly(),
 )

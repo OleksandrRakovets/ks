@@ -1,6 +1,6 @@
 import type { TournamentView } from '@ks/application'
 import type { BySeatNumber } from '@ks/core'
-import { registry } from '@ks/gameplay/definitions'
+import { isPointsRace, registry } from '@ks/gameplay/definitions'
 import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 
@@ -49,7 +49,7 @@ export function ActiveWorkspace({
 
   return (
     <div className="flex flex-col gap-6">
-      {active && tournament.gameKey !== 'free-pyramid-long' ? (
+      {active && !isPointsRace(tournament.gameKey) ? (
         <Panel title="Дистанція турів">
           <RoundTargetsForm tournament={tournament} compact />
         </Panel>
@@ -83,7 +83,7 @@ export function ActiveWorkspace({
                   key={entry.slotNumber}
                   entry={entry}
                   names={names}
-                  singleFrame={tournament.gameKey === 'free-pyramid-long'}
+                  pointsRace={isPointsRace(tournament.gameKey)}
                 />
               ))
             )}
@@ -321,11 +321,11 @@ function TableLabelForm({ slot }: { slot: OrganizerSlot }) {
 function QueueRow({
   entry,
   names,
-  singleFrame,
+  pointsRace,
 }: {
   entry: TournamentView['dispatchQueue'][number]
   names: ParticipantNames
-  singleFrame: boolean
+  pointsRace: boolean
 }) {
   const [open, setOpen] = useState(false)
 
@@ -340,7 +340,7 @@ function QueueRow({
       </header>
       <Pairing slot={entry} names={names} waitMsBySeat={entry.waitMsBySeat} />
       {open ? (
-        <StartSlotForm slot={entry} singleFrame={singleFrame} onDone={() => setOpen(false)} />
+        <StartSlotForm slot={entry} pointsRace={pointsRace} onDone={() => setOpen(false)} />
       ) : (
         <Button className="w-fit" size="sm" tone="primary" onClick={() => setOpen(true)}>
           Почати

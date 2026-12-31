@@ -5,7 +5,7 @@ import {
   TournamentTitle,
 } from '@ks/application'
 import { PositiveInteger } from '@ks/core'
-import { GameKey, registry } from '@ks/gameplay/definitions'
+import { GameKey, isPointsRace, registry } from '@ks/gameplay/definitions'
 import { useState } from 'react'
 import { Form, redirect, useActionData, useNavigation } from 'react-router'
 import * as v from 'valibot'
@@ -33,17 +33,14 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   if (!parsed.success) throw new Response('Invalid tournament form', { status: 400 })
   const { rackRollover, defaultMatchTargetFrames, ...fields } = parsed.output
-  const long = fields.gameKey === 'free-pyramid-long'
 
-  const result = await requireApplication(context).tournaments.createTournament(
-    long
-      ? {
-          ...fields,
-          defaultMatchTargetFrames: 1,
-          gameConfiguration: { rackRollover: rackRollover === '15' ? 15 : 14 },
-        }
-      : { ...fields, defaultMatchTargetFrames },
-  )
+  const result = await requireApplication(context).tournaments.createTournament({
+    ...fields,
+    defaultMatchTargetFrames: isPointsRace(fields.gameKey) ? 1 : defaultMatchTargetFrames,
+    ...(fields.gameKey === 'free-pyramid-long'
+      ? { gameConfiguration: { rackRollover: rackRollover === '15' ? 15 : 14 } }
+      : null),
+  })
 
   if (!result.ok) return { error: 'Перевірте поля: деякі значення некоректні.' }
 
@@ -56,7 +53,7 @@ export default function NewTournament() {
   const error = useActionData<typeof action>()?.error ?? null
   const busy = useNavigation().state !== 'idle'
   const [gameKey, setGameKey] = useState<GameKey>('combined-pyramid-old')
-  const long = gameKey === 'free-pyramid-long'
+  const pointsRace = isPointsRace(gameKey)
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -150,8 +147,8 @@ export default function NewTournament() {
                 type="number"
                 min={1}
                 required
-                defaultValue={long ? 1 : 3}
-                readOnly={long}
+                defaultValue={pointsRace ? 1 : 3}
+                readOnly={pointsRace}
                 className={inputClass}
               />
             </label>
@@ -166,7 +163,7 @@ export default function NewTournament() {
                 className={inputClass}
               />
             </label>
-            {long ? (
+            {gameKey === 'free-pyramid-long' ? (
               <label className="flex flex-col gap-1">
                 <span className="font-medium">Перезбирання</span>
                 <select name="rackRollover" defaultValue="14" className={inputClass}>

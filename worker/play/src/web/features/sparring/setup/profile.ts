@@ -1,5 +1,5 @@
 import type { BySeatNumber } from '@ks/core'
-import { type GameKey, registry } from '@ks/gameplay/definitions'
+import { type GameKey, isPointsRace, registry } from '@ks/gameplay/definitions'
 
 export type RackRolloverOption = 14 | 15
 
@@ -19,26 +19,13 @@ export type MatchCreateProfile = {
 export function createProfileForGame(gameKey: GameKey): MatchCreateProfile {
   const { defaultFrameTargetPointsBySeat, maxFrameTargetPoints } = registry[gameKey].meta
 
-  if (gameKey === 'free-pyramid-long') {
-    return {
-      gameKey,
-      defaultFrameTargetPointsBySeat,
-      maxFrameTargetPoints,
-      matchTargetFrames: {
-        mode: 'fixed',
-        fixedValue: 1,
-      },
-      rackRollover: {
-        defaultValue: 14,
-        options: [14, 15],
-      },
-    }
-  }
-
   return {
     gameKey,
     defaultFrameTargetPointsBySeat,
     maxFrameTargetPoints,
-    matchTargetFrames: { mode: 'editable', defaultValue: 3, maxValue: 20 },
+    matchTargetFrames: isPointsRace(gameKey)
+      ? { mode: 'fixed', fixedValue: 1 }
+      : { mode: 'editable', defaultValue: 3, maxValue: 20 },
+    ...(gameKey === 'free-pyramid-long' ? { rackRollover: { defaultValue: 14, options: [14, 15] } } : null),
   }
 }
